@@ -28,27 +28,52 @@ function ZoomOverlay({ src, alt, onClose }: { src: string; alt: string; onClose:
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const drag = useRef<{ x: number; y: number } | null>(null);
   const pinch = useRef<{ distance: number; scale: number } | null>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const image = useRef<HTMLImageElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const lastTap = useRef(0);
+
+  const boundPosition = useCallback((pan: { x: number; y: number }, zoom: number) => {
+    if (zoom <= MIN_SCALE || !stage.current || !image.current) return { x: 0, y: 0 };
+    const maxX = Math.max(0, (image.current.offsetWidth * zoom - stage.current.clientWidth) / 2);
+    const maxY = Math.max(0, (image.current.offsetHeight * zoom - stage.current.clientHeight) / 2);
+    return { x: clamp(pan.x, -maxX, maxX), y: clamp(pan.y, -maxY, maxY) };
+  }, []);
 
   const changeScale = useCallback((next: number) => {
     const value = clamp(next, MIN_SCALE, MAX_SCALE);
     setScale(value);
-    if (value === MIN_SCALE) setPosition({ x: 0, y: 0 });
+    setPosition((pan) => boundPosition(pan, value));
+  }, [boundPosition]);
+
+  useEffect(() => {
+    closeButton.current?.focus({ preventScroll: true });
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previousOverflow; };
   }, []);
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const surface = stage.current;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
-      if (event.key === "+" || event.key === "=") setScale((value) => clamp(value + 0.5, MIN_SCALE, MAX_SCALE));
-      if (event.key === "-") setScale((value) => clamp(value - 0.5, MIN_SCALE, MAX_SCALE));
+      if (event.key === "+" || event.key === "=") changeScale(scale + 0.5);
+      if (event.key === "-") changeScale(scale - 0.5);
     };
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      changeScale(scale + (event.deltaY < 0 ? 0.4 : -0.4));
+    };
+    const onResize = () => setPosition((pan) => boundPosition(pan, scale));
     window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("resize", onResize);
+    surface?.addEventListener("wheel", onWheel, { passive: false });
     return () => {
-      document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("resize", onResize);
+      surface?.removeEventListener("wheel", onWheel);
     };
-  }, [onClose]);
+  }, [boundPosition, changeScale, onClose, scale]);
 
   const touchDistance = (touches: React.TouchList) =>
     Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
@@ -61,21 +86,18 @@ function ZoomOverlay({ src, alt, onClose }: { src: string; alt: string; onClose:
           <button type="button" onClick={() => changeScale(scale - 0.5)} disabled={scale <= MIN_SCALE} aria-label="축소" className="h-9 min-w-9 rounded-lg border border-mist bg-white px-2 font-bold disabled:opacity-40">−</button>
           <button type="button" onClick={() => changeScale(scale + 0.5)} disabled={scale >= MAX_SCALE} aria-label="확대" className="h-9 min-w-9 rounded-lg border border-mist bg-white px-2 font-bold disabled:opacity-40">+</button>
           <button type="button" onClick={() => changeScale(MIN_SCALE)} disabled={scale === MIN_SCALE} aria-label="원래 크기" className="h-9 rounded-lg border border-mist bg-white px-3 font-display text-[12px] font-bold disabled:opacity-40">원래대로</button>
-          <button type="button" onClick={onClose} aria-label="닫기" className="h-9 min-w-9 rounded-lg border border-mist bg-white px-2 font-bold">✕</button>
+          <button ref={closeButton} type="button" onClick={onClose} aria-label="닫기" className="h-9 min-w-9 rounded-lg border border-mist bg-white px-2 font-bold">✕</button>
         </div>
       </div>
       <div
-        className="flex min-h-0 flex-1 touch-none items-center justify-center overflow-hidden bg-snow"
-        onWheel={(event) => {
-          event.preventDefault();
-          changeScale(scale + (event.deltaY < 0 ? 0.4 : -0.4));
-        }}
+        ref={stage}
+        className="flex min-h-0 min-w-0 flex-1 touch-none items-center justify-center overflow-hidden bg-snow p-2"
         onDoubleClick={() => changeScale(scale > MIN_SCALE ? MIN_SCALE : 2.5)}
         onMouseDown={(event) => {
           if (scale > MIN_SCALE) drag.current = { x: event.clientX - position.x, y: event.clientY - position.y };
         }}
         onMouseMove={(event) => {
-          if (drag.current) setPosition({ x: event.clientX - drag.current.x, y: event.clientY - drag.current.y });
+          if (drag.current) setPosition(boundPosition({ x: event.clientX - drag.current.x, y: event.clientY - drag.current.y }, scale));
         }}
         onMouseUp={() => { drag.current = null; }}
         onMouseLeave={() => { drag.current = null; }}
@@ -83,21 +105,30 @@ function ZoomOverlay({ src, alt, onClose }: { src: string; alt: string; onClose:
           if (event.touches.length === 2) {
             pinch.current = { distance: touchDistance(event.touches), scale };
             drag.current = null;
-          } else if (event.touches.length === 1 && scale > MIN_SCALE) {
-            drag.current = { x: event.touches[0].clientX - position.x, y: event.touches[0].clientY - position.y };
+          } else if (event.touches.length === 1) {
+            if (lastTap.current && event.timeStamp - lastTap.current < 300) {
+              lastTap.current = 0;
+              changeScale(scale > MIN_SCALE ? MIN_SCALE : 2.5);
+              return;
+            }
+            lastTap.current = event.timeStamp;
+            if (scale > MIN_SCALE) {
+              drag.current = { x: event.touches[0].clientX - position.x, y: event.touches[0].clientY - position.y };
+            }
           }
         }}
         onTouchMove={(event) => {
           if (event.touches.length === 2 && pinch.current) {
             changeScale(pinch.current.scale * (touchDistance(event.touches) / pinch.current.distance));
           } else if (event.touches.length === 1 && drag.current) {
-            setPosition({ x: event.touches[0].clientX - drag.current.x, y: event.touches[0].clientY - drag.current.y });
+            setPosition(boundPosition({ x: event.touches[0].clientX - drag.current.x, y: event.touches[0].clientY - drag.current.y }, scale));
           }
         }}
         onTouchEnd={() => { pinch.current = null; drag.current = null; }}
+        onTouchCancel={() => { pinch.current = null; drag.current = null; }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={src} alt={alt} draggable={false} className="max-h-full max-w-full select-none bg-[#fff] transition-transform duration-75" style={{ transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`, cursor: scale > MIN_SCALE ? "grab" : "zoom-in" }} />
+        <img ref={image} src={src} alt={alt} draggable={false} className="h-auto max-h-full w-auto max-w-full select-none bg-white object-contain transition-transform duration-75" style={{ transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`, cursor: scale > MIN_SCALE ? "grab" : "zoom-in" }} />
       </div>
       <p className="shrink-0 px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-center font-display text-[11px] text-smoke">두 손가락으로 벌리거나 두 번 누르면 커집니다 · 끌어서 이동</p>
     </div>,
@@ -125,6 +156,11 @@ export function ExamMaterialFigure({
   expandable?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => {
+    setOpen(false);
+    trigger.current?.focus({ preventScroll: true });
+  }, []);
   if (!material?.image) return null;
   const original = material.originalPaper;
   const alt = `${questionNo}번 ${original ? "원본 시험지 자료" : "문항 자료"}`;
@@ -135,14 +171,14 @@ export function ExamMaterialFigure({
   return (
     <>
       <figure className={original ? undefined : "mb-6 overflow-hidden rounded-[var(--radius-cards)] border border-mist bg-white"}>
-        {expandable ? <button type="button" onClick={() => setOpen(true)} aria-label={`${alt} 크게 보기`} className={original ? "group block w-full cursor-zoom-in rounded-sm focus-visible:outline-2 focus-visible:outline-carbon" : "group relative block w-full cursor-zoom-in bg-white p-3"}>
+        {expandable ? <button ref={trigger} type="button" onClick={() => setOpen(true)} aria-label={`${alt} 크게 보기`} className={original ? "group block w-full cursor-zoom-in rounded-sm focus-visible:outline-2 focus-visible:outline-carbon" : "group relative block w-full cursor-zoom-in bg-white p-3"}>
           {figure}
           <span className={(original ? "ml-auto mt-1.5 flex w-fit " : "absolute bottom-2 right-2 inline-flex ") + "items-center gap-1 rounded-full border border-mist bg-white/95 px-2 py-1 font-display text-[11px] font-bold text-smoke shadow-sm transition group-hover:border-carbon group-hover:text-carbon"} aria-hidden>
             <ZoomIcon className="h-3.5 w-3.5" /> 크게
           </span>
         </button> : figure}
       </figure>
-      {open ? <ZoomOverlay src={material.image} alt={alt} onClose={() => setOpen(false)} /> : null}
+      {open ? <ZoomOverlay src={material.image} alt={alt} onClose={close} /> : null}
     </>
   );
 }

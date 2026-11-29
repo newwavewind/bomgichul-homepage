@@ -1,0 +1,478 @@
+{
+  "realestate-2016-q6": {
+    "file": "realestate-2016-q06.png",
+    "width": 2149,
+    "height": 402
+  },
+  "realestate-2016-q8": {
+    "file": "realestate-2016-q08.png",
+    "width": 2148,
+    "height": 581,
+    "promptSuffix": "(단, 주어진 조건에 한함) (단위: 명)"
+  },
+  "realestate-2016-q13": {
+    "file": "realestate-2016-q13.png",
+    "width": 2149,
+    "height": 763
+  },
+  "realestate-2016-q23": {
+    "file": "realestate-2016-q23.png",
+    "width": 2147,
+    "height": 1425
+  },
+  "realestate-2016-q25": {
+    "file": "realestate-2016-q25.png",
+    "width": 2149,
+    "height": 781
+  },
+  "realestate-2016-q29": {
+    "file": "realestate-2016-q29.png",
+    "width": 2147,
+    "height": 1768
+  },
+  "realestate-2016-q33": {
+    "file": "realestate-2016-q33.png",
+    "width": 2149,
+    "height": 632
+  },
+  "realestate-2016-q37": {
+    "file": "realestate-2016-q37.png",
+    "width": 2147,
+    "height": 875
+  },
+  "realestate-2016-q38": {
+    "file": "realestate-2016-q38.png",
+    "width": 2147,
+    "height": 691
+  },
+  "realestate-2017-q13": {
+    "file": "realestate-2017-q13.png",
+    "width": 2149,
+    "height": 1352
+  },
+  "realestate-2017-q23": {
+    "file": "realestate-2017-q23.png",
+    "width": 2147,
+    "height": 453
+  },
+  "realestate-2017-q27": {
+    "file": "realestate-2017-q27.png",
+    "width": 2149,
+    "height": 992
+  },
+  "realestate-2017-q29": {
+    "file": "realestate-2017-q29.png",
+    "width": 2148,
+    "height": 1145
+  },
+  "realestate-2017-q37": {
+    "file": "realestate-2017-q37.png",
+    "width": 2147,
+    "height": 993
+  },
+  "realestate-2017-q40": {
+    "file": "realestate-2017-q40.png",
+    "width": 2149,
+    "height": 1360
+  },
+  "realestate-2018-q14": {
+    "file": "realestate-2018-q14.png",
+    "width": 2148,
+    "height": 1114
+  },
+  "realestate-2018-q24": {
+    "file": "realestate-2018-q24.png",
+    "width": 2149,
+    "height": 984
+  },
+  "realestate-2018-q28": {
+    "file": "realestate-2018-q28.png",
+    "width": 2148,
+    "height": 855
+  },
+  "realestate-2018-q34": {
+    "file": "realestate-2018-q34.png",
+    "width": 2148,
+    "height": 725
+  },
+  "realestate-2018-q36": {
+    "file": "realestate-2018-q36.png",
+    "width": 2149,
+    "height": 854
+  },
+  "realestate-2018-q39": {
+    "file": "realestate-2018-q39.png",
+    "width": 2148,
+    "height": 1115
+  },
+  "realestate-2018-q40": {
+    "file": "realestate-2018-q40.png",
+    "width": 2148,
+    "height": 2218
+  },
+  "realestate-2019-q6": {
+    "file": "realestate-2019-q06.png",
+    "width": 2145,
+    "height": 519
+  },
+  "realestate-2019-q16": {
+    "file": "realestate-2019-q16.png",
+    "width": 2139,
+    "height": 908
+  },
+  "realestate-2019-q26": {
+    "file": "realestate-2019-q26.png",
+    "width": 2145,
+    "height": 650
+  },
+  "realestate-2019-q29": {
+    "file": "realestate-2019-q29.png",
+    "width": 2149,
+    "height": 1013
+  },
+  "realestate-2019-q32": {
+    "file": "realestate-2019-q32.png",
+    "width": 2149,
+    "height": 839
+  },
+  "realestate-2019-q34": {
+    "file": "realestate-2019-q34.png",
+    "width": 2148,
+    "height": 645
+  },
+  "realestate-2019-q37": {
+    "file": "realestate-2019-q37.png",
+    "width": 2149,
+    "height": 1193
+  },
+  "realestate-2019-q39": {
+    "file": "realestate-2019-q39.png",
+    "width": 2148,
+    "height": 2701
+  },
+  "realestate-2020-q8": {
+    "file": "realestate-2020-q08.png",
+    "width": 2148,
+    "height": 690
+  },
+  "realestate-2020-q9": {
+    "file": "realestate-2020-q09.png",
+    "width": 2149,
+    "height": 463
+  },
+  "realestate-2020-q27": {
+    "file": "realestate-2020-q27.png",
+    "width": 2148,
+    "height": 724
+  },
+  "realestate-2020-q31": {
+    "file": "realestate-2020-q31.png",
+    "width": 2149,
+    "height": 854
+  },
+  "realestate-2020-q34": {
+    "file": "realestate-2020-q34.png",
+    "width": 2148,
+    "height": 723
+  },
+  "realestate-2020-q38": {
+    "file": "realestate-2020-q38.png",
+    "width": 2149,
+    "height": 1377
+  },
+  "realestate-2020-q39": {
+    "file": "realestate-2020-q39.png",
+    "width": 2148,
+    "height": 1956
+  },
+  "realestate-2021-q12": {
+    "file": "realestate-2021-q12.png",
+    "width": 2148,
+    "height": 622
+  },
+  "realestate-2021-q19": {
+    "file": "realestate-2021-q19.png",
+    "width": 2146,
+    "height": 725
+  },
+  "realestate-2021-q24": {
+    "file": "realestate-2021-q24.png",
+    "width": 2144,
+    "height": 678
+  },
+  "realestate-2021-q26": {
+    "file": "realestate-2021-q26.png",
+    "width": 2139,
+    "height": 1172
+  },
+  "realestate-2021-q27": {
+    "file": "realestate-2021-q27.png",
+    "width": 2148,
+    "height": 723
+  },
+  "realestate-2021-q38": {
+    "file": "realestate-2021-q38.png",
+    "width": 2148,
+    "height": 617
+  },
+  "realestate-2021-q40": {
+    "file": "realestate-2021-q40.png",
+    "width": 2148,
+    "height": 1658
+  },
+  "realestate-2022-q8": {
+    "file": "realestate-2022-q08.png",
+    "width": 2149,
+    "height": 633
+  },
+  "realestate-2022-q12": {
+    "file": "realestate-2022-q12.png",
+    "width": 2148,
+    "height": 1173
+  },
+  "realestate-2022-q16": {
+    "file": "realestate-2022-q16.png",
+    "width": 2149,
+    "height": 371,
+    "includesItemLabels": true
+  },
+  "realestate-2022-q25": {
+    "file": "realestate-2022-q25.png",
+    "width": 2148,
+    "height": 975
+  },
+  "realestate-2022-q26": {
+    "file": "realestate-2022-q26.png",
+    "width": 2148,
+    "height": 893
+  },
+  "realestate-2022-q29": {
+    "file": "realestate-2022-q29.png",
+    "width": 2149,
+    "height": 725
+  },
+  "realestate-2022-q37": {
+    "file": "realestate-2022-q37.png",
+    "width": 2149,
+    "height": 1134
+  },
+  "realestate-2022-q39": {
+    "file": "realestate-2022-q39.png",
+    "width": 2148,
+    "height": 2179
+  },
+  "realestate-2023-q11": {
+    "file": "realestate-2023-q11.png",
+    "width": 2598,
+    "height": 966
+  },
+  "realestate-2023-q12": {
+    "file": "realestate-2023-q12.png",
+    "width": 2609,
+    "height": 2009
+  },
+  "realestate-2023-q18": {
+    "file": "realestate-2023-q18.png",
+    "width": 2609,
+    "height": 668
+  },
+  "realestate-2023-q22": {
+    "file": "realestate-2023-q22.png",
+    "width": 2607,
+    "height": 785
+  },
+  "realestate-2023-q23": {
+    "file": "realestate-2023-q23.png",
+    "width": 2609,
+    "height": 1124
+  },
+  "realestate-2023-q25": {
+    "file": "realestate-2023-q25.png",
+    "width": 2609,
+    "height": 752
+  },
+  "realestate-2023-q35": {
+    "file": "realestate-2023-q35.png",
+    "width": 2607,
+    "height": 2989
+  },
+  "realestate-2023-q36": {
+    "file": "realestate-2023-q36.png",
+    "width": 2609,
+    "height": 1968
+  },
+  "realestate-2023-q37": {
+    "file": "realestate-2023-q37.png",
+    "width": 2609,
+    "height": 769
+  },
+  "realestate-2024-q14": {
+    "file": "realestate-2024-q14.png",
+    "width": 2607,
+    "height": 769
+  },
+  "realestate-2024-q17": {
+    "file": "realestate-2024-q17.png",
+    "width": 2609,
+    "height": 1231
+  },
+  "realestate-2024-q23": {
+    "file": "realestate-2024-q23.png",
+    "width": 2609,
+    "height": 1390
+  },
+  "realestate-2024-q24": {
+    "file": "realestate-2024-q24.png",
+    "width": 2618,
+    "height": 1147
+  },
+  "realestate-2024-q28": {
+    "file": "realestate-2024-q28.png",
+    "width": 2607,
+    "height": 1471
+  },
+  "realestate-2024-q29": {
+    "file": "realestate-2024-q29.png",
+    "width": 2609,
+    "height": 1047
+  },
+  "realestate-2024-q36": {
+    "file": "realestate-2024-q36.png",
+    "width": 2609,
+    "height": 1207
+  },
+  "realestate-2024-q37": {
+    "file": "realestate-2024-q37.png",
+    "width": 2609,
+    "height": 3262
+  },
+  "realestate-2025-q16": {
+    "file": "realestate-2025-q16.png",
+    "width": 2611,
+    "height": 2461
+  },
+  "realestate-2025-q18": {
+    "file": "realestate-2025-q18.png",
+    "width": 2611,
+    "height": 572
+  },
+  "realestate-2025-q27": {
+    "file": "realestate-2025-q27.png",
+    "width": 2608,
+    "height": 1209
+  },
+  "realestate-2025-q28": {
+    "file": "realestate-2025-q28.png",
+    "width": 2608,
+    "height": 1208
+  },
+  "realestate-2025-q29": {
+    "file": "realestate-2025-q29.png",
+    "width": 2608,
+    "height": 1048
+  },
+  "realestate-2025-q31": {
+    "file": "realestate-2025-q31.png",
+    "width": 2611,
+    "height": 1049
+  },
+  "realestate-2025-q32": {
+    "file": "realestate-2025-q32.png",
+    "width": 2611,
+    "height": 889
+  },
+  "realestate-2025-q37": {
+    "file": "realestate-2025-q37.png",
+    "width": 2560,
+    "height": 3576
+  },
+  "realestate-2025-q39": {
+    "file": "realestate-2025-q39.png",
+    "width": 2608,
+    "height": 1923
+  },
+  "realestate-2025-q40": {
+    "file": "realestate-2025-q40.png",
+    "width": 2608,
+    "height": 1241
+  },
+  "broker-law-2016-q22": {
+    "file": "broker-law-2016-q22.png",
+    "width": 2149,
+    "height": 1740
+  },
+  "realestate-public-law-2016-q58": {
+    "file": "realestate-public-law-2016-q58.png",
+    "width": 2147,
+    "height": 840
+  },
+  "realestate-public-law-2018-q53": {
+    "file": "realestate-public-law-2018-q53.png",
+    "width": 2149,
+    "height": 627
+  },
+  "realestate-public-law-2023-q77": {
+    "file": "realestate-public-law-2023-q77.png",
+    "width": 2607,
+    "height": 1321
+  },
+  "realestate-tax-2017-q30": {
+    "file": "realestate-tax-2017-q30.png",
+    "width": 2177,
+    "height": 907
+  },
+  "realestate-tax-2018-q30": {
+    "file": "realestate-tax-2018-q30.png",
+    "width": 2149,
+    "height": 1740
+  },
+  "realestate-tax-2020-q29": {
+    "file": "realestate-tax-2020-q29.png",
+    "width": 2149,
+    "height": 701
+  },
+  "realestate-tax-2021-q36": {
+    "file": "realestate-tax-2021-q36.png",
+    "width": 2201,
+    "height": 993
+  },
+  "realestate-tax-2022-q31": {
+    "file": "realestate-tax-2022-q31.png",
+    "width": 2149,
+    "height": 1173
+  },
+  "realestate-tax-2022-q32": {
+    "file": "realestate-tax-2022-q32.png",
+    "width": 2149,
+    "height": 694,
+    "promptSuffix": "(단, 법령에 따른 적격증명서류를 수취·보관하고 있으며, 주어진 조건 이외에는 고려하지 않음)"
+  },
+  "realestate-tax-2023-q35": {
+    "file": "realestate-tax-2023-q35.png",
+    "width": 2609,
+    "height": 1052,
+    "promptSuffix": "(단, 법령에 따른 적격증명서류를 수취·보관하고 있고, 기획재정부령으로 정하는 이자율은 연 4%로 가정하며 주어진 조건 이외에는 고려하지 않음)"
+  },
+  "realestate-tax-2023-q40": {
+    "file": "realestate-tax-2023-q40.png",
+    "width": 2607,
+    "height": 1263,
+    "promptSuffix": "(단, 2023년에 A주택 외 양도한 자산은 없으며, 법령에 따른 적격증명서류를 수취·보관하고 있고 주어진 조건 이외에는 고려하지 않음)"
+  },
+  "realestate-tax-2024-q36": {
+    "file": "realestate-tax-2024-q36.png",
+    "width": 2609,
+    "height": 1904
+  },
+  "realestate-tax-2024-q40": {
+    "file": "realestate-tax-2024-q40.png",
+    "width": 2607,
+    "height": 1257,
+    "promptSuffix": "(단, 아래 자산 외의 양도자산은 없고, 양도소득과세표준 예정신고는 모두 하지 않았으며, 감면소득금액은 없다고 가정함)"
+  },
+  "realestate-tax-2025-q40": {
+    "file": "realestate-tax-2025-q40.png",
+    "width": 2608,
+    "height": 1552
+  }
+}

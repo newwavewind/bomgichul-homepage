@@ -12,9 +12,8 @@ import {
 import { examGlossaryTerms } from "@/lib/exam-glossary";
 import { ExamSeoExplanationDetails } from "@/components/exam/ExamSeoExplanationDetails";
 import { ExamQuestionJumpBar } from "@/components/exam/ExamQuestionJumpBar";
-import { QuestionStem } from "@/components/exam/QuestionStem";
-import { ExamStructuredMaterials } from "@/components/exam/ExamStructuredMaterials";
-import { ExamReferenceList } from "@/components/exam/ExamReferenceList";
+import { RealtorQuestionMaterials } from "@/components/exam/RealtorQuestionMaterials";
+import { getRealestateOriginalMaterial } from "@/lib/realestate-original-exam-materials";
 import { QuestionMemoPanel } from "@/components/exam/QuestionMemoPanel";
 import {
   ConceptReturnLoginGate,
@@ -117,6 +116,7 @@ export default async function ExamQuestionPage({ params }: ExamQuestionPageProps
   // 서버가 searchParams 를 읽을 수 없어서다. 개념 복귀 중 로그인이 필요한
   // 경우는 ConceptReturnLoginGate 가 from 을 이어붙여 따로 보낸다.
   const detailPath = `${listBase}/${questionNo}`;
+  const originalMaterial = getRealestateOriginalMaterial(question);
   const proAccess = { path: detailPath, offers: pcQuestionOffers(detailPath) };
 
   const breadcrumbJsonLd = buildBreadcrumbJsonLd([
@@ -204,15 +204,7 @@ export default async function ExamQuestionPage({ params }: ExamQuestionPageProps
             </div>
           </div>
           <div className="mt-5">
-            <QuestionStem stem={question.stem} questionNo={questionNo} />
-            {question.leadEntries?.length ? (
-              <div className="mb-6">
-                <ExamReferenceList entries={question.leadEntries} heading="시장 유형" />
-              </div>
-            ) : null}
-            {question.table ? (
-              <ExamStructuredMaterials table={question.table} />
-            ) : null}
+            <RealtorQuestionMaterials question={question} original={originalMaterial} />
           </div>
         </header>
 
@@ -220,6 +212,7 @@ export default async function ExamQuestionPage({ params }: ExamQuestionPageProps
           <ExamOxQuestion
             examId={`${subject}-${year}-${questionNo}`}
             revealEvent={{ subject, year, questionNo }}
+            originalPromptRendered={originalMaterial?.includesItemLabels}
             items={question.items}
             correctChoice={Number(question.correctChoice)}
             correctChoices={question.correctChoices}

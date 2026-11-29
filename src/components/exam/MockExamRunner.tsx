@@ -1,8 +1,8 @@
 "use client";
 
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
-import { QuestionStem } from "@/components/exam/QuestionStem";
-import { ExamStructuredMaterials } from "@/components/exam/ExamStructuredMaterials";
+import { RealtorQuestionMaterials } from "@/components/exam/RealtorQuestionMaterials";
+import { getRealestateOriginalMaterial } from "@/lib/realestate-original-exam-materials";
 import { ExamReferenceList } from "@/components/exam/ExamReferenceList";
 import { plainStudyText } from "@/lib/study-text";
 import { ExamAnswerList } from "@/components/exam/ExamAnswerList";
@@ -47,6 +47,7 @@ const MockQuestionCard = memo(function MockQuestionCard({
   onSelect: (questionNo: number, value: string) => void;
 }) {
   const { q, enriched, isStatementComposite, isTableComposite } = prepared;
+  const originalMaterial = getRealestateOriginalMaterial(q);
   const answerKey = answerKeyString(q);
   const isCorrect = submitted && matchesCorrectChoice(answerKey, selected);
   const isWrong = submitted && Boolean(selected) && !matchesCorrectChoice(answerKey, selected);
@@ -73,18 +74,12 @@ const MockQuestionCard = memo(function MockQuestionCard({
         )}
       </div>
 
-      <QuestionStem stem={q.stem} questionNo={q.questionNo} />
-      {q.leadEntries?.length ? (
-        <div className="mb-6">
-          <ExamReferenceList entries={q.leadEntries} heading="시장 유형" />
-        </div>
-      ) : null}
-      {q.table ? <ExamStructuredMaterials table={q.table} /> : null}
+      <RealtorQuestionMaterials question={q} original={originalMaterial} />
 
       {!submitted ? (
         isStatementComposite ? (
           <div className="space-y-4">
-            <div className="space-y-2">
+            {!originalMaterial?.includesItemLabels ? <div className="space-y-2">
               {q.items.map((item) => (
                 <div
                   key={item.key}
@@ -93,7 +88,7 @@ const MockQuestionCard = memo(function MockQuestionCard({
                   <span className="font-semibold">{item.label}</span> {plainStudyText(item.text)}
                 </div>
               ))}
-            </div>
+            </div> : null}
             <ExamReferenceList entries={q.referenceEntries} />
             <div className="space-y-2" role="group" aria-label="선택지">
               {isTableComposite ? (

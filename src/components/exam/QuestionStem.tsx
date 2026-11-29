@@ -1,3 +1,5 @@
+import { ExamMaterialFigure } from "@/components/exam/ExamMaterialFigure";
+import type { RealestateOriginalMaterial } from "@/lib/realestate-original-exam-materials";
 import { BOX_LABEL_AT_START, parseQuestionStem } from "@/lib/exam-stem";
 import { prepareRealestateStem, realestateStemHasBoxes } from "@/lib/realestate-stem-layout";
 import { RealestateStemView } from "@/components/exam/RealestateStemView";
@@ -71,6 +73,7 @@ export function QuestionStem({
    */
   keepLineBreaks = false,
   subject,
+  originalMaterial,
 }: {
   stem: string;
   questionNo?: number;
@@ -78,6 +81,7 @@ export function QuestionStem({
   underlines?: readonly UnderlineRange[] | null;
   keepLineBreaks?: boolean;
   subject?: string;
+  originalMaterial?: RealestateOriginalMaterial;
 }) {
   // 밑줄 offset 는 원문 기준이다. * 각주 표시를 지우면 자리가 밀리므로
   // 밑줄이 있는 문항에서는 원문을 그대로 쓴다.
@@ -102,6 +106,31 @@ export function QuestionStem({
       }
     : parseQuestionStem(cleanStem);
   const { intro, boxSections } = parsed;
+  if (originalMaterial && questionNo != null) {
+    const suffix = originalMaterial.promptSuffix;
+    const prompt = suffix && !intro.includes(suffix) ? `${intro} ${suffix}` : intro;
+    const transcript = suffix
+      ? parsed.boxLines.map((line) => line.startsWith(suffix) ? line.slice(suffix.length).trim() : line)
+      : parsed.boxLines;
+    return (
+      <>
+        <StemHeading
+          questionNo={questionNo}
+          text={prompt}
+          className="mb-4 max-w-3xl font-display text-body-lg font-normal leading-relaxed text-ink"
+          underlines={underlines}
+        />
+        <div className="mx-auto min-w-0 w-full max-w-[40rem]" data-original-exam-material>
+          <ExamMaterialFigure material={originalMaterial.figure} questionNo={questionNo} />
+        </div>
+        {transcript.some(Boolean) ? (
+          <ul className="sr-only">
+            {transcript.filter(Boolean).map((line, index) => <li key={index}>{line}</li>)}
+          </ul>
+        ) : null}
+      </>
+    );
+  }
   // 공무원 영어 문장 삽입·순서 배열 — 주어진 문장·글은 지문 첫 문단이다. 시험지처럼 따로 된 상자에 둔다.
   let boxLines = parsed.boxLines;
   let givenFirst = false;

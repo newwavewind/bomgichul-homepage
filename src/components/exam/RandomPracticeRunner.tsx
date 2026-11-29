@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { QuestionStem } from "@/components/exam/QuestionStem";
-import { ExamStructuredMaterials } from "@/components/exam/ExamStructuredMaterials";
-import { ExamReferenceList } from "@/components/exam/ExamReferenceList";
+import { RealtorQuestionMaterials } from "@/components/exam/RealtorQuestionMaterials";
+import { getRealestateOriginalMaterial } from "@/lib/realestate-original-exam-materials";
 import { ExamOxQuestion, type ExamAnswerState } from "@/components/exam/ExamOxQuestion";
 import { PracticeQuestionFrame } from "@/components/exam/PracticeQuestionFrame";
 import { trackEvent } from "@/lib/analytics";
@@ -78,6 +77,8 @@ export function RandomPracticeRunner({
     );
   }
 
+  const originalMaterial = getRealestateOriginalMaterial(question);
+
   return (
     <PracticeQuestionFrame index={index} total={total} onPrevious={() => setIndex(index - 1)} onNext={handleNext}>
       <div className="mb-4 flex items-center justify-between">
@@ -96,19 +97,14 @@ export function RandomPracticeRunner({
         />
       </div>
 
-      <QuestionStem stem={question.stem} questionNo={question.questionNo} />
-      {question.leadEntries?.length ? (
-        <div className="mb-6">
-          <ExamReferenceList entries={question.leadEntries} heading="시장 유형" />
-        </div>
-      ) : null}
-      {question.table ? <ExamStructuredMaterials table={question.table} /> : null}
+      <RealtorQuestionMaterials question={question} original={originalMaterial} />
 
       {/* 문항 화면과 같은 방식 — 선지를 고르고 「정답 확인」을 누르면 맞힘·틀림과 해설이 나온다(2026-10-21).
           예전엔 고를 수 없이 정답만 펼쳐 스스로 맞았다고 표시해야 했다. */}
       <ExamOxQuestion
         key={`${question.year}-${question.questionNo}`}
         examId={`${question.subject}-${question.year}-${question.questionNo}-random`}
+        originalPromptRendered={originalMaterial?.includesItemLabels}
         items={question.items}
         correctChoice={Number(question.correctChoice)}
         correctChoices={question.correctChoices}
