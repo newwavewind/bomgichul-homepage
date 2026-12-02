@@ -138,11 +138,8 @@ const MockQuestionCard = memo(function MockQuestionCard({
               >
                 <span className="font-semibold">{item.label}</span>
                 {originalMaterial?.choiceImages?.[item.key] ? (
-                  <span>
-                    <span className="sr-only">{plainStudyText(item.text)}</span>
-                    {/* eslint-disable-next-line @next/next/no-img-element -- 원본 시험지 선지 그림(수식) */}
-                    <img src={originalMaterial.choiceImages[item.key]} alt={plainStudyText(item.text)} loading="lazy" className="h-auto max-h-16 w-auto max-w-full bg-[#fff]" />
-                  </span>
+                  // 고르는 동안에는 발문 아래 식 묶음 그림이 선지를 보여 주므로 번호만 — 선지 그림은 채점 뒤에 나온다
+                  <span className="sr-only">{plainStudyText(item.text)}</span>
                 ) : (
                   <span>{plainStudyText(item.text)}</span>
                 )}

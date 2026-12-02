@@ -4,6 +4,7 @@ import { SelectedAnswerBadge } from "@/components/exam/SelectedAnswerBadge";
 import type { ExamComboChoice, ExamQuestionItem } from "@/lib/exam-questions";
 import { matchesCorrectChoice } from "@/lib/answer-key";
 import { plainStudyText } from "@/lib/study-text";
+import { ChoiceImageOrText } from "@/components/exam/ChoiceImageOrText";
 
 export function StatementRows({
   items,
@@ -44,7 +45,8 @@ export function ChoiceRows({
   revealed,
   selectedKey,
 }: {
-  items: ExamQuestionItem[];
+  /** `image`: 선지가 그림인 문항의 선지 그림(withOriginalChoiceImages) */
+  items: (ExamQuestionItem & { image?: string })[];
   correctChoice: string;
   revealed: boolean;
   free?: boolean;
@@ -75,7 +77,15 @@ export function ChoiceRows({
                 {item.answer}
               </span>
               <p className="flex-1 font-display text-body font-medium text-ink">
-                {item.label} {plainStudyText(item.text)}
+                {item.label}{" "}
+                {item.image ? (
+                  // 선지가 그림인 문항 — 채점 뒤에만 선지 그림을 보이고, 그 전에는 번호만(글은 화면 읽기용)
+                  revealed ? (
+                    <ChoiceImageOrText src={item.image} text={plainStudyText(item.text)} className="inline-block h-auto max-h-16 w-auto max-w-full bg-[#fff] align-middle" />
+                  ) : (
+                    <span className="sr-only">{plainStudyText(item.text)}</span>
+                  )
+                ) : plainStudyText(item.text)}
                 {isSelected ? (
                   <SelectedAnswerBadge correct={isCorrectChoice} className="ml-2" />
                 ) : (

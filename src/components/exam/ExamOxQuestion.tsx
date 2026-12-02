@@ -20,6 +20,7 @@ import { renderStudyText } from "@/lib/underlined-text";
 import { hasNativeEnterAction, questionShortcutTarget } from "@/lib/question-shortcuts";
 import { ExamReferenceList } from "@/components/exam/ExamReferenceList";
 import { OriginalExamChoiceHeader, OriginalExamChoiceImage } from "@/components/exam/OriginalExamChoiceImage";
+import { ChoiceImageOrText } from "@/components/exam/ChoiceImageOrText";
 import { itemsRepeatComboChoices } from "@/lib/daily-challenge/presentation";
 import type { OriginalExamChoices } from "@/lib/exam-track/original-paper";
 import type { ExamReferenceEntry } from "@/lib/exam-questions";
@@ -36,6 +37,8 @@ export type ExamOxItem = {
   explanation?: string;
   /** 그래프·도면처럼 글이 아닌 선지 — 산업안전지도사·공인노무사 몇 문항 */
   image?: string;
+  /** 선지 그림을 채점 뒤에만 보인다 — 고르기 전에는 발문 아래 원본 식 묶음 그림이 선지를 보여 주므로 단추는 번호만 둔다(2026 부동산학개론 33번) */
+  imageAfterReveal?: boolean;
   /** 선지 글 안 밑줄 자리 `[시작, 끝)` — 「밑줄 친 부분이 …」 문항(국어·영어) */
   underlines?: [number, number][];
 };
@@ -465,6 +468,15 @@ export function ExamOxQuestion({
                   {originalImage ? <OriginalExamChoiceImage image={originalImage} alt={plainStudyText(item.text)} /> : choiceHeaders.length >= 2 && item.text.split("/").length === choiceHeaders.length ? (
                     <span className="grid flex-1 gap-2 text-center font-system text-[length:var(--text-body-sm)] leading-[1.85] text-ink" style={{ gridTemplateColumns: `repeat(${choiceHeaders.length}, minmax(0, 1fr))` }}>
                       {item.text.split("/").map((cell, cellIndex) => <span key={cellIndex}>{plainStudyText(cell.trim())}</span>)}
+                    </span>
+                  ) : item.image && item.imageAfterReveal ? (
+                    <span className="flex-1 self-center">
+                      {/* 고르기 전에는 발문 아래 식 묶음 그림이 선지를 보여 주므로 번호만 — 글은 화면 읽기용으로 남긴다 */}
+                      {revealed ? (
+                        <ChoiceImageOrText src={item.image} text={plainStudyText(item.text)} className="block h-auto max-h-16 w-auto max-w-full bg-[#fff]" />
+                      ) : (
+                        <span className="sr-only">{plainStudyText(item.text)}</span>
+                      )}
                     </span>
                   ) : item.image ? (
                     <span className="flex-1">

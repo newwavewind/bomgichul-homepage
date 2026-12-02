@@ -42,12 +42,16 @@ export function getRealestateOriginalMaterial(
   };
 }
 
-/** 선지가 그림인 문항은 보기마다 원본 그림을 붙인다 — 글(옮겨 적은 식)은 화면 읽기·검색용으로 남는다 */
+/**
+ * 선지가 그림인 문항은 보기마다 원본 그림을 붙인다 — 글(옮겨 적은 식)은 화면 읽기·검색용으로 남는다.
+ * 고르기 전에는 발문 아래 원본 식 묶음 그림이 선지를 다 보여 주므로 선지 단추는 번호만 두고,
+ * 선지 그림은 채점 뒤에만 보인다(`imageAfterReveal`) — 앱(choicesInImage·choiceImages)과 같다.
+ */
 export function withOriginalChoiceImages<T extends { key: string }>(
   items: readonly T[],
   original: RealestateOriginalMaterial | undefined,
-): (T & { image?: string })[] {
+): (T & { image?: string; imageAfterReveal?: boolean })[] {
   const images = original?.choiceImages;
   if (!images) return [...items];
-  return items.map((item) => (images[item.key] ? { ...item, image: images[item.key] } : item));
+  return items.map((item) => (images[item.key] ? { ...item, image: images[item.key], imageAfterReveal: true } : item));
 }

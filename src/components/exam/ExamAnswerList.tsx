@@ -49,7 +49,7 @@ export function ExamAnswerList({
   selectedChoice,
   onRevealed,
 }: {
-  items: ExamQuestionItem[];
+  items: (ExamQuestionItem & { image?: string })[];
   correctChoice: string;
   questionType?: "correct" | "wrong" | "composite";
   comboChoices?: ExamComboChoice[];
