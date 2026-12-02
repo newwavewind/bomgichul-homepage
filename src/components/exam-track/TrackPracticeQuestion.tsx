@@ -32,7 +32,7 @@ export function TrackPracticeQuestion({
       />
       <ExamStructuredMaterials table={exam.table} stemTail={exam.stemTail} />
       <div className="mt-5">
-        <ExamMaterialFigure material={exam.material} questionNo={exam.questionNo} />
+        <ExamMaterialFigure material={exam.material} questionNo={exam.questionNo} transcript={exam.passageText} />
         <ExamOxQuestion
           examId={exam.id}
           loginNext={loginNext}

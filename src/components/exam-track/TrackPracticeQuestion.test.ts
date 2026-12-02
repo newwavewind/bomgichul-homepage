@@ -34,7 +34,10 @@ describe("practice question materials", () => {
     const exam = english.exams.find((q) => q.year === 2026 && q.sourceCode === "국가직" && q.questionNo === 7)!;
     const html = render(exam as ExamTrackExam);
     expect(html).toContain("national-2026-q6.webp");
-    expect(html).toContain("7번 문항 자료 크게 보기");
+    expect(html).toContain("7번 지문(시험지 그림) 크게 보기");
+    // 지문 글은 그림과 함께 숨은 글로 남아 화면 읽기·검색이 읽는다
+    expect(html).toContain('<figcaption class="sr-only">');
+    expect(html).toContain("residual (non-recyclable) waste");
     expect(html.indexOf("<figure")).toBeLessThan(html.indexOf("web-question-choices"));
     for (const item of exam.items) expect(html).toContain(item.text);
   });

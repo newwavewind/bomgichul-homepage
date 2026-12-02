@@ -33,7 +33,9 @@ function trackRows(label: string, base: string, ids: string[], getter: (id: stri
     return data.exams.map((exam) => ({
       eyebrow: `${label} · ${data.subject.label}`,
       title: `${data.subject.label} ${exam.year}년 ${exam.sourceCode} ${exam.questionNo}번`,
-      excerpt: exam.stem ?? exam.prompt ?? exam.explanationSummary ?? "기출문제와 정답 해설",
+      // 지문이 시험지 그림에 담긴 문항은 지문 글로도 찾히게 발문 뒤에 붙인다
+      excerpt: [exam.stem ?? exam.prompt ?? exam.explanationSummary ?? "기출문제와 정답 해설",
+        exam.material?.passageTextIsTranscript ? exam.passageText : ""].filter(Boolean).join(" "),
       href: `${base}/exam/${id}/${exam.year}/${encodeURIComponent(exam.sourceCode)}/${exam.questionNo}`,
     }));
   });

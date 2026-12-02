@@ -8,7 +8,7 @@ import { NavigationChevron } from "@/components/ui/backLinkShared";
 import type { ExamTrackExam } from "@/lib/exam-track/types";
 
 type RelatedExam = Pick<ExamTrackExam,
-  "id" | "questionNo" | "material" | "items" | "correctChoice" | "correctChoices" | "explanationSummary" | "translation">;
+  "id" | "questionNo" | "material" | "passageText" | "items" | "correctChoice" | "correctChoices" | "explanationSummary" | "translation">;
 
 export function EnglishSyntaxDetailStudyLinks({ practiceHref, examHref, examLabel, exam, stem }: {
   practiceHref: string;
@@ -51,7 +51,7 @@ export function EnglishSyntaxDetailStudyLinks({ practiceHref, examHref, examLabe
         {open && <>
           <h2 id={headingId} className="es-detail-exam-label">{examLabel}</h2>
           {stem}
-          <ExamMaterialFigure material={exam.material} questionNo={exam.questionNo} />
+          <ExamMaterialFigure material={exam.material} questionNo={exam.questionNo} transcript={exam.passageText} />
           <ExamOxQuestion examId={exam.id} items={exam.items} correctChoice={exam.correctChoice}
             correctChoices={exam.correctChoices} explanationSummary={exam.explanationSummary}
             embedded keyboardShortcuts answerState={answer} onAnswerStateChange={setAnswer} />

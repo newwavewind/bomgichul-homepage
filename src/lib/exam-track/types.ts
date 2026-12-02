@@ -111,6 +111,8 @@ export interface ExamTrackMaterial {
   height?: number;
   /** The original image contains the complete passageText transcription. */
   passageTextIsTranscript?: boolean;
+  /** 시험지 지문 그림(공무원 영어) — 칸 폭에 맞춰 그리되 이 폭(px)을 넘지 않는다. 글자가 본문 글 크기로 보이게 한 값. */
+  displayWidth?: number;
   /** 실제 시험지에서 발문과 자료 전체를 함께 추출한 이미지. */
   originalPaper?: boolean;
   /** 그림을 글로 옮긴 설명(감정평가사 figure_alt) — 대체 글 */

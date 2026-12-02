@@ -89,6 +89,7 @@ export async function renderTrackReviewPdfBuffer(
             </Text>
             <Text style={styles.stem}>{exam.stem ?? exam.prompt ?? ""}</Text>
             {exam.passage ? <Text style={styles.stem}>{exam.passage}</Text> : null}
+            {exam.material?.passageTextIsTranscript && exam.passageText ? <Text style={styles.stem}>{exam.passageText}</Text> : null}
             {exam.items.map((item) => (
               <View key={item.key}>
                 <View style={styles.item}>

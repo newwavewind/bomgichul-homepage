@@ -70,11 +70,12 @@ describe("웹 기출 데이터 무결성", () => {
     expectCompleteObjectiveQuestions(exams);
   });
 
-  it("영어 400문항과 보강 그림 16개가 모두 연결된다", () => {
+  it("영어 400문항과 시험지 지문 그림 310문항(302장)이 모두 연결된다", () => {
     const exams = allTrackExams(ENGLISH_SUBJECT_IDS, getEnglishSubject);
     expect(exams).toHaveLength(400);
     expectCompleteObjectiveQuestions(exams);
-    expect(exams.filter((exam) => exam.material)).toHaveLength(16);
+    expect(exams.filter((exam) => exam.material)).toHaveLength(310);
+    expect(new Set(exams.flatMap((exam) => exam.material ? [exam.material.image] : [])).size).toBe(302);
     expectMaterialFiles(exams);
   });
 

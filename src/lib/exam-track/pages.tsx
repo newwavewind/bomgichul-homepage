@@ -537,6 +537,13 @@ export function TrackExamSessionPage({
   );
 }
 
+/** 지문이 시험지 그림에 담긴 문항(공무원 영어·국어)은 발문 뒤에 그 지문 글을 붙여 설명·구조화 데이터에 쓴다 */
+function stemWithTranscript(exam: { stem?: string; passageText?: string; material?: { passageTextIsTranscript?: boolean } }) {
+  const stem = exam.stem ?? "";
+  const passage = exam.material?.passageTextIsTranscript ? exam.passageText?.trim() : "";
+  return passage ? `${stem}\n\n${passage}` : stem;
+}
+
 export function trackExamDetailMetadata(
   track: ExamTrackConfig,
   api: TrackApi,
@@ -554,7 +561,7 @@ export function trackExamDetailMetadata(
     title: `${exam.year}년 ${track.label} ${exam.sourceCode} ${data.subject.label} ${exam.questionNo}번 기출문제 해설`,
     description: buildExamPageDescription({
       category: exam.category,
-      stem: subjective ? [exam.prompt, exam.passage].filter(Boolean).join(" ") : exam.stem ?? "",
+      stem: subjective ? [exam.prompt, exam.passage].filter(Boolean).join(" ") : stemWithTranscript(exam),
       correctChoice: exam.correctChoice,
       explanationSummary: subjective
         ? (exam.blanks ?? [])
@@ -612,7 +619,7 @@ export async function TrackExamDetailPage({
   ]);
   const questionText = isSubjective
     ? [exam.prompt, exam.passage].filter(Boolean).join("\n")
-    : exam.stem ?? "";
+    : stemWithTranscript(exam);
   const quizJsonLd = buildExamQuizJsonLd({
     title,
     description: questionText,
@@ -737,7 +744,7 @@ export async function TrackExamDetailPage({
               {/* 자료 그림 — 한국사는 「밑줄 그은 (가) 시대」처럼 이것을 봐야만
                   풀리는 문항이 대부분이다. 예전에는 한국사 전용 화면 안에서만
                   그렸는데, 그 화면을 걷어낼 때 그림까지 함께 사라졌다. */}
-              <ExamMaterialFigure material={exam.material} questionNo={exam.questionNo} />
+              <ExamMaterialFigure material={exam.material} questionNo={exam.questionNo} transcript={exam.passageText} />
               {/* 전 과목이 같은 방식으로 푼다 — 하나를 고르고 「정답 확인」.
                   한국사만 선지마다 O/X 를 매기게 해 두었는데, 앱을 열어 재어
                   보니 앱도 그렇게 하지 않았다. 한 번 고르면 될 것을 다섯 번

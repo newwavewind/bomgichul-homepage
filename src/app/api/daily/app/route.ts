@@ -27,7 +27,7 @@ import {
 } from "@/lib/daily-challenge/pick";
 import { getKSTDateString } from "@/lib/exam";
 import { parseQuestionStem } from "@/lib/exam-stem";
-import { plainMathDeep } from "@/lib/daily-challenge/app-payload";
+import { appStemAndPassage, plainMathDeep } from "@/lib/daily-challenge/app-payload";
 
 function tableCell(cell: unknown): { text: string; colSpan?: number; rowSpan?: number } {
   if (typeof cell === "string") return { text: cell };
@@ -195,7 +195,15 @@ export async function POST(request: Request) {
         getTodayBoard(examSlug, subjectId, date),
         getCumulativeBoard(examSlug, subjectId),
       ]);
-      return { ...score, signedIn: Boolean(actor), today, cumulative };
+      // 채점 뒤 복습 칸의 발문도 문제 칸과 같게 — 영어 그림 지문은 발문 뒤에 지문 글을 붙인다
+      const review =
+        "review" in score && Array.isArray(score.review)
+          ? score.review.map((item) => ({
+              ...item,
+              stem: appStemAndPassage(examSlug, String(item.stem || ""), item.presentation || {}).stem,
+            }))
+          : undefined;
+      return { ...score, ...(review ? { review } : {}), signedIn: Boolean(actor), today, cumulative };
     }
 
     const todayDate = getKSTDateString();
@@ -214,24 +222,22 @@ export async function POST(request: Request) {
     const questionSet = getDailySetWithSchedule(examSlug, date, "ranked", subjectId);
     const questions = questionSet.map((view) => {
       const presentation = view.presentation || {};
-      const passage =
-        (typeof presentation.passageText === "string" && presentation.passageText) ||
-        (typeof presentation.passage === "string" && presentation.passage) ||
-        "";
+      // 영어 그림 지문은 발문 뒤에 지문 글을 다시 붙여 보낸다 — 옛 앱·새 앱 모두 지문이 한 번만 보이게(appStemAndPassage)
+      const { stem: viewStem, passage } = appStemAndPassage(examSlug, String(view.stem || ""), presentation);
       // 감정평가사 등 keepStemLines 문항은 material_lines 를 줄바꿈으로 붙인 발문이다.
       // 짐작 파서로 다시 나누면 ○ 없는 모형 식·단서가 깨지므로, 줄 그대로 상자에 넣는다.
       const stemLines = Boolean(presentation.keepStemLines)
-        ? String(view.stem || "")
+        ? viewStem
             .split("\n")
             .map((line) => line.trim())
             .filter(Boolean)
         : null;
       const parsedStem = stemLines
-        ? { intro: stemLines[0] || String(view.stem || ""), boxLines: stemLines.slice(1) }
-        : parseQuestionStem(view.stem);
+        ? { intro: stemLines[0] || viewStem, boxLines: stemLines.slice(1) }
+        : parseQuestionStem(viewStem);
       return {
         id: view.id,
-        stem: parsedStem.boxLines.length ? parsedStem.intro : view.stem,
+        stem: parsedStem.boxLines.length ? parsedStem.intro : viewStem,
         stemBoxLines: parsedStem.boxLines,
         passage,
         notice: presentation.notice || "",
