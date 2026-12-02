@@ -73,7 +73,7 @@ export const HISTORY_TRACK: ExamTrackConfig = {
   eyebrow: "봄기출 · 한국사능력검정시험",
   hubTitle: "한국사능력검정시험 심화 기출 학습의 모든 것",
   hubDescription:
-    "국사편찬위원회 한국사능력검정시험(한능검) 심화 최근 11회차(제70~80회) 550문항을 선지마다 정답·해설·근거와 함께 봅니다.",
+    "국사편찬위원회 한국사능력검정시험(한능검) 심화 최근 17회차(제65~81회) 850문항을 선지마다 정답·해설·근거와 함께 봅니다.",
   communityScope: "history",
   communityTitle: "한국사능력검정시험 수험생 커뮤니티",
   sessionEyebrow: "한국사능력검정시험 심화 기출",

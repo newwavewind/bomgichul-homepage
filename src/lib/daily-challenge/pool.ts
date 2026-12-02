@@ -147,10 +147,24 @@ type DailyPoolEra = { from: string; window: number; maxRound?: number };
 // 사용자 결정(2026-12-02): 앱 2.3.64(제37회) 스토어 출시에 맞춰 「지금 바로」 전환 — 배포 다음 날(KST)부터 11개년.
 // 오늘(12-02) 이미 연 문제·채점은 옛 10개년 그대로 두려고 다음 날로 잡았다.
 export const REAL_ESTATE_ELEVEN_YEAR_FROM = "2026-12-03";
+/**
+ * 한국사 2026-12 — 제81회를 넣어 최신 10회분이 제71~80회에서 제72~81회로 바뀐다.
+ * 그 전 날짜는 81회를 빼고(maxRound 80) 옛 10회분(71~80회).
+ * 사용자 결정(2026-12-02): 81회를 매일 10문제에 넣는다. 다만 스토어의 옛 한국사 앱(1.3.12)은
+ * 매일 10문제 자료 그림을 앱 안 문항(81회 없음)에서만 찾고 서버가 준 material 은 그리지 않아,
+ * 81회 문항이 나오면 자료(사료·지도 그림) 없이 발문만 보인다. 그래서 81회가 든 앱이 스토어에
+ * 나오기 전까지 먼 날짜로 묶어 둔다.
+ * 전환: 앱 출시 뒤 이 값을 전환일(KST, 배포 다음 날 이후)로 바꾸고 `npx vitest run src/lib/daily-challenge` 를 돌려 배포한다.
+ */
+export const HISTORY_ROUND_81_FROM = "2099-01-01";
 const DAILY_POOL_ERAS: Record<string, DailyPoolEra[]> = {
   "real-estate": [
     { from: "0000-00-00", window: DAILY_ELIGIBLE_WINDOW, maxRound: 36 },
     { from: REAL_ESTATE_ELEVEN_YEAR_FROM, window: 11 },
+  ],
+  history: [
+    { from: "0000-00-00", window: DAILY_ELIGIBLE_WINDOW, maxRound: 80 },
+    { from: HISTORY_ROUND_81_FROM, window: DAILY_ELIGIBLE_WINDOW },
   ],
 };
 
@@ -174,7 +188,8 @@ function subjectPoolOn(slug: string, subjectId: string, dateKey: string) {
 
 /**
  * 회차(제N회)가 있으면 최신 N회분, 없으면 최근 N개년 — 앱 매일 10문제와 같은 창.
- * N 은 보통 10, 공인중개사는 REAL_ESTATE_ELEVEN_YEAR_FROM 부터 11. dateKey 를 안 주면 오늘(KST).
+ * N 은 보통 10, 공인중개사는 REAL_ESTATE_ELEVEN_YEAR_FROM 부터 11. 한국사는 HISTORY_ROUND_81_FROM 전까지
+ * 81회를 뺀 최신 10회분(71~80회), 그날부터 72~81회. dateKey 를 안 주면 오늘(KST).
  */
 export function getDailyEligiblePool(
   slug: string,

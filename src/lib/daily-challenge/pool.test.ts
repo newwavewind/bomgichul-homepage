@@ -7,6 +7,9 @@ import {
   getDailyEligiblePool,
   getDailyExplanation,
   getDailyPool,
+  getDailyRotation,
+  getDailySet,
+  HISTORY_ROUND_81_FROM,
 } from "@/lib/daily-challenge/pool";
 
 describe("history daily eligible pool", () => {
@@ -30,8 +33,28 @@ describe("history daily eligible pool", () => {
 
   it("keeps salt subject id as history:simhwa via subjectId field", () => {
     const full = getDailyPool("history").filter((q) => q.subjectId === "simhwa");
-    expect(full.length).toBe(800);
+    expect(full.length).toBe(850);
     expect(full.every((q) => q.subjectId === "simhwa")).toBe(true);
+  });
+
+  it("keeps rounds 71–80 before the round-81 switch and moves to 72–81 from it", () => {
+    const roundsOn = (dateKey: string) =>
+      [...new Set(getDailyEligiblePool("history", "simhwa", dateKey).map((q) => q.round))].sort(
+        (a, b) => (b ?? 0) - (a ?? 0),
+      );
+    expect(roundsOn("2026-12-02")).toEqual([80, 79, 78, 77, 76, 75, 74, 73, 72, 71]);
+    expect(roundsOn(HISTORY_ROUND_81_FROM)).toEqual([81, 80, 79, 78, 77, 76, 75, 74, 73, 72]);
+    expect(getDailyEligiblePool("history", "simhwa", HISTORY_ROUND_81_FROM)).toHaveLength(500);
+  });
+
+  it("does not change today's official set or the earlier rotation by adding round 81", () => {
+    const rotation = getDailyRotation("history", "simhwa");
+    expect(rotation[0]?.ids).toHaveLength(500);
+    expect(rotation[0]?.ids.some((id) => id.includes(":제81회:"))).toBe(false);
+    expect(rotation.at(-1)?.from).toBe(HISTORY_ROUND_81_FROM);
+    const today = getDailySet("history", "2026-12-02", "ranked", "simhwa");
+    expect(today).toHaveLength(10);
+    expect(today.every((q) => q.round !== 81)).toBe(true);
   });
 });
 

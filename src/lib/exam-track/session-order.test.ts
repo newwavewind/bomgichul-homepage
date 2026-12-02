@@ -7,8 +7,8 @@ const session = (year: number, sourceCode: string) => ({ year, sourceCode });
 describe("latest exam sessions first", () => {
   it("orders the actual history rounds newest first without losing questions", () => {
     const sessions = getHistoryExamSessions("simhwa");
-    expect(sessions.slice(0, 4).map(s => s.sourceCode)).toEqual(["제80회", "제79회", "제78회", "제77회"]);
-    expect(sessions.reduce((n, s) => n + s.count, 0)).toBe(800);
+    expect(sessions.slice(0, 4).map(s => s.sourceCode)).toEqual(["제81회", "제80회", "제79회", "제78회"]);
+    expect(sessions.reduce((n, s) => n + s.count, 0)).toBe(850);
     expect(new Set(sessions.map(s => `${s.year}:${s.sourceCode}`)).size).toBe(sessions.length);
   });
 

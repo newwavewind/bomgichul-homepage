@@ -72,9 +72,9 @@ describe("search engine foundations", () => {
     expect(urls.some((url) => /\/history\/exam\/simhwa\/\d{4}\/제\d+회\/\d+$/.test(url))).toBe(
       true,
     );
-    // 800문항(제65~80회) 전량이 사이트맵에 들어간다 — 감정평가사·물류와 같은 신규 트랙 정책.
+    // 850문항(제65~81회) 전량이 사이트맵에 들어간다 — 감정평가사·물류와 같은 신규 트랙 정책.
     expect(urls.filter((url) => /\/history\/exam\/simhwa\/\d{4}\/제\d+회\/\d+$/.test(url)).length).toBe(
-      800,
+      850,
     );
   });
 

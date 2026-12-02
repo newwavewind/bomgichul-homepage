@@ -54,10 +54,10 @@ const TRACK_EXAM_SCHEDULE: Record<
   },
   // 국사편찬위원회 examSchedule 기준. 회차가 지나면 다음 회차 날짜로 직접 갱신.
   history: {
-    label: "2026년 제80회 한국사능력검정",
-    examDate: "2026-10-17",
-    registrationStart: "2026-09-15",
-    note: "심화만 시행. 다음 회차(제81회 11.28.)는 historyexam.go.kr 확인",
+    label: "2026년 제81회 한국사능력검정",
+    examDate: "2026-11-28",
+    registrationStart: "2026-11-03",
+    note: "심화만 시행. 다음 회차(2027년 일정)는 historyexam.go.kr 확인",
     examName: "한국사능력검정시험",
   },
   english: {
