@@ -12,6 +12,7 @@ import {
 } from "@/lib/daily-challenge/exams";
 import {
   getDailyEligiblePool,
+  getDailyRotation,
   getDailyExplanation,
   getDailyPool,
   getDailySet,
@@ -584,6 +585,8 @@ function buildInsights(
   pool: DailyQuestion[],
   today: string,
   monthDateKey = today,
+  /** 매일 10문제 창(getDailyEligiblePool). 주면 아래 「최근 10회·10년」 셈 대신 이것을 쓴다. */
+  eligible?: DailyQuestion[],
 ): DailyInsights {
   const ranked = rows.filter((row) => row.mode === "ranked");
   const calendar: DailyInsights["calendar"] = {};
@@ -644,8 +647,8 @@ function buildInsights(
         ),
     ),
   ].sort((a, b) => b - a);
-  const eligiblePool =
-    rounds.length > 0
+  const eligiblePool = eligible ??
+    (rounds.length > 0
       ? (() => {
           const keep = new Set(rounds.slice(0, 10));
           return pool.filter(
@@ -659,7 +662,7 @@ function buildInsights(
             ...pool.map((question) => question.year),
           );
           return pool.filter((question) => question.year >= newestYear - 9);
-        })();
+        })());
   const eligibleById = new Map(
     eligiblePool.map((question) => [question.id, question]),
   );
@@ -1116,6 +1119,8 @@ export async function submitDailyAttempt(input: {
           (question) => question.subjectId === subject.id,
         ),
         dateKey,
+        dateKey,
+        getDailyEligiblePool(input.exam, subject.id, dateKey),
       );
       return {
         ...base,
@@ -1194,6 +1199,8 @@ export async function submitDailyAttempt(input: {
             (question) => question.subjectId === subject.id,
           ),
           dateKey,
+          dateKey,
+          getDailyEligiblePool(input.exam, subject.id, dateKey),
         );
         return {
           ...base,
@@ -1297,6 +1304,8 @@ export async function submitDailyAttempt(input: {
         (question) => question.subjectId === subject.id,
       ),
       dateKey,
+      dateKey,
+      getDailyEligiblePool(input.exam, subject.id, dateKey),
     );
     const report = makeReport(
       review,
@@ -1477,7 +1486,8 @@ export async function getDailyInsights(
     const pool = getDailyPool(exam).filter(
       (question) => question.subjectId === subject,
     );
-    return buildInsights(rows, pool, getKSTDateString(), monthDateKey);
+    const today = getKSTDateString();
+    return buildInsights(rows, pool, today, monthDateKey, getDailyEligiblePool(exam, subject, today));
   } catch {
     return emptyInsights();
   }
@@ -1496,7 +1506,6 @@ export async function getDailyCoverage(
   if (!user) return null;
 
   const pool = getDailyEligiblePool(exam, subject);
-  const poolIds = pool.map((question) => question.id);
   const attempts: {
     quiz_date: string;
     question_ids: string[] | null;
@@ -1558,7 +1567,7 @@ export async function getDailyCoverage(
     solved: questions.length - remainingIds.length,
     remaining: remainingIds.length,
     daysToFinish: daysToCoverDailyIds(
-      poolIds,
+      getDailyRotation(exam, subject),
       remainingIds,
       getKSTDateString(),
       `${exam}:${subject}`,
@@ -1884,11 +1893,13 @@ export async function getPublicAttempt(id: string) {
       (attempt) =>
         attempt.mode === "ranked" && attempt.quiz_date < row.quiz_date,
     );
+    const today = getKSTDateString();
     const insights = buildInsights(
       identityRows,
       pool,
-      getKSTDateString(),
+      today,
       row.quiz_date,
+      getDailyEligiblePool(row.exam_slug, row.subject_id, today),
     );
     const subjectLabel =
       listDailySubjects(row.exam_slug).find(

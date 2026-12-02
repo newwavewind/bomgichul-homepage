@@ -112,4 +112,14 @@ describe("native app daily API", () => {
     expect((await POST(request({ ...base, action: "submit", timerToken: "signed-timer", picks }))).status).toBe(200);
     expect(mocks.submit).toHaveBeenCalledWith(expect.objectContaining({ timerToken: "signed-timer", picks }));
   });
+
+  it("submit: 해설 속 $…$ 수식을 평문으로 보낸다(스토어의 옛 앱은 수식을 그리지 못한다)", async () => {
+    mocks.submit.mockResolvedValue({
+      ok: true,
+      review: [{ id: "q", explanation: "월 감채기금계수 $\\frac{i}{(1+i)^{n}−1}×1억원$으로 적립한다." }],
+    });
+    const response = await POST(request({ action: "submit", examSlug: "real-estate", subjectId: "realestate", deviceId: "route-regression-test", picks: [] }));
+    const body = await response.json();
+    expect(body.review[0].explanation).toBe("월 감채기금계수 i/((1+i)ⁿ−1)×1억원으로 적립한다.");
+  });
 });

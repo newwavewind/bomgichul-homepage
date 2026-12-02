@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { RealtorQuestionMaterials } from "@/components/exam/RealtorQuestionMaterials";
-import { getRealestateOriginalMaterial } from "@/lib/realestate-original-exam-materials";
+import { getRealestateOriginalMaterial, withOriginalChoiceImages } from "@/lib/realestate-original-exam-materials";
 import { ExamReferenceList } from "@/components/exam/ExamReferenceList";
 import { plainStudyText } from "@/lib/study-text";
 import { ExamAnswerList } from "@/components/exam/ExamAnswerList";
@@ -137,7 +137,15 @@ const MockQuestionCard = memo(function MockQuestionCard({
                 }`}
               >
                 <span className="font-semibold">{item.label}</span>
-                <span>{plainStudyText(item.text)}</span>
+                {originalMaterial?.choiceImages?.[item.key] ? (
+                  <span>
+                    <span className="sr-only">{plainStudyText(item.text)}</span>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- 원본 시험지 선지 그림(수식) */}
+                    <img src={originalMaterial.choiceImages[item.key]} alt={plainStudyText(item.text)} loading="lazy" className="h-auto max-h-16 w-auto max-w-full bg-[#fff]" />
+                  </span>
+                ) : (
+                  <span>{plainStudyText(item.text)}</span>
+                )}
               </button>
             ))}
           </div>
@@ -153,7 +161,7 @@ const MockQuestionCard = memo(function MockQuestionCard({
             </span>
           </p>
           <ExamAnswerList
-            items={q.items}
+            items={withOriginalChoiceImages(q.items, originalMaterial)}
             correctChoice={answerKey}
             questionType={q.questionType}
             comboChoices={enriched.comboChoices}

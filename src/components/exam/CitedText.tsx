@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import { splitLawCites, type LawCitePart } from "@/lib/law-link";
-import { plainStudyText } from "@/lib/study-text";
+import { renderWithMath } from "@/components/exam/MathText";
 
 /** [개정]·[판례변경] 뒤는 현행 이야기다 — 그 뒤 근거는 시험일 판이 아니라 현행 조문을 연다(앱과 같다) */
 const CURRENT_NOTE = /\[(?:개정|판례변경)\]/;
@@ -41,7 +41,8 @@ export function CitedText({
       ? <span className="exam-glossary-underline" key={index}>{part}</span>
       : <Fragment key={index}>{part}</Fragment>)
     : value;
-  const plain = plainStudyText(text);
+  // 강조 기호만 걷는다 — 수식($…$)은 아래 renderWithMath 가 그린다(plainStudyText 는 수식을 평문으로 바꾼다)
+  const plain = text.replace(/\*+/g, "");
   const mark = plain.search(CURRENT_NOTE);
   const head = mark < 0 ? plain : plain.slice(0, mark);
   const tail = mark < 0 ? "" : plain.slice(mark);
@@ -60,7 +61,7 @@ export function CitedText({
             {part.text}
           </a>
         ) : (
-          <span key={i}>{part.text}</span>
+          <span key={i}>{renderWithMath(part.text)}</span>
         )
       );
     return (
@@ -79,7 +80,8 @@ export function CitedText({
     );
   }
   if (!headParts.length && !tailParts.length) {
-    return className ? <span className={className}>{withGlossary(plain)}</span> : <>{withGlossary(plain)}</>;
+    const body = renderWithMath(plain, (value, key) => <Fragment key={key}>{withGlossary(value)}</Fragment>);
+    return className ? <span className={className}>{body}</span> : <>{body}</>;
   }
   const parts: (LawCitePart & { examDay?: boolean })[] = [
     ...(headParts.length ? toExamDay(headParts, lawVersions) : [{ text: head }]),
@@ -100,7 +102,7 @@ export function CitedText({
             {part.text}
           </a>
         ) : (
-          <span key={i}>{withGlossary(part.text)}</span>
+          <span key={i}>{renderWithMath(part.text, (value, key) => <Fragment key={key}>{withGlossary(value)}</Fragment>)}</span>
         )
       )}
     </span>

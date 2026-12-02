@@ -49,7 +49,9 @@ import {
   DAILY_ROTATION_START_DATE,
   pickDailyIds,
   pickDailyIdsWithNextDate,
+  type DailyRotation,
 } from "@/lib/daily-challenge/pick";
+import { getKSTDateString } from "@/lib/exam";
 import { getDailyExam } from "@/lib/daily-challenge/exams";
 import type { PocketOriginal } from "@/lib/pc-access/study";
 import type { SeoExplanationQuestion } from "@/components/exam/ExamQuestionSeoExplanations";
@@ -70,7 +72,6 @@ import type {
   ExamReferenceEntry,
 } from "@/lib/exam-questions";
 import type { UnderlineRange } from "@/lib/underlined-text";
-import { plainStudyText } from "@/lib/study-text";
 import { itemsRepeatComboChoices } from "@/lib/daily-challenge/presentation";
 import { getPublicServiceOriginalPaper } from "@/lib/public-service-original-papers";
 import { originalPromptMaterial } from "@/lib/exam-track/original-paper";
@@ -135,11 +136,55 @@ export function getDailyPool(slug: string): DailyQuestion[] {
 
 const DAILY_ELIGIBLE_WINDOW = 10;
 
-/** 회차(제N회)가 있으면 최신 10회분, 없으면 최근 10개년 — 앱 매일 10문제와 같은 창. */
-export function getDailyEligiblePool(slug: string, subjectId: string) {
-  const subjectPool = getDailyPool(slug).filter(
-    (question) => question.subjectId === subjectId,
+/**
+ * 시험별 매일 10문제 창이 바뀐 날. 바꾸는 날 전 날짜는 옛 창 그대로 출제·채점한다.
+ *
+ * 공인중개사 2026-12 — 제37회(2026)를 넣어 최근 10회분(27~36회, 2,000문항)에서
+ * 최근 11회분(27~37회, 2,200문항)으로. 그 전 날짜는 37회를 빼고(maxRound 36) 옛 10회분.
+ * 배포는 from 전날까지 마쳐야 한다(그날 연 문제와 채점이 갈리지 않게).
+ */
+type DailyPoolEra = { from: string; window: number; maxRound?: number };
+// 사용자 결정(2026-12-02): 스토어 출시 날 전환 — 앱 업데이트(2026 문항·그림·수식)를 스토어에 올릴 때 11개년으로 바꾼다.
+// 그 전까지는 먼 날짜로 묶어 둔다(홈페이지 기출 페이지의 2026 문항은 이미 실려 있고, 매일 10문제만 10개년 그대로).
+// 전환: 이 값을 전환일(KST, 배포 다음 날 이후)로 바꾸고 `node scripts/sync-realestate-exams-from-civil-cell.mjs` 로
+// 문항을 civil-cell 최신으로 다시 맞춘 뒤 `npx vitest run src/lib/daily-challenge` 를 돌려 배포한다.
+export const REAL_ESTATE_ELEVEN_YEAR_FROM = "2099-01-01";
+const DAILY_POOL_ERAS: Record<string, DailyPoolEra[]> = {
+  "real-estate": [
+    { from: "0000-00-00", window: DAILY_ELIGIBLE_WINDOW, maxRound: 36 },
+    { from: REAL_ESTATE_ELEVEN_YEAR_FROM, window: 11 },
+  ],
+};
+
+function dailyEraOn(slug: string, dateKey: string): DailyPoolEra {
+  let era: DailyPoolEra = { from: "0000-00-00", window: DAILY_ELIGIBLE_WINDOW };
+  for (const candidate of DAILY_POOL_ERAS[slug] ?? []) {
+    if (candidate.from <= dateKey) era = candidate;
+  }
+  return era;
+}
+
+/** 그날 출제에 쓸 수 있는 과목 전체 문제(창 바꿈 전 날짜면 뒤에 더한 회차를 뺀다). */
+function subjectPoolOn(slug: string, subjectId: string, dateKey: string) {
+  const era = dailyEraOn(slug, dateKey);
+  return getDailyPool(slug).filter(
+    (question) =>
+      question.subjectId === subjectId &&
+      (era.maxRound == null || question.round == null || question.round <= era.maxRound),
   );
+}
+
+/**
+ * 회차(제N회)가 있으면 최신 N회분, 없으면 최근 N개년 — 앱 매일 10문제와 같은 창.
+ * N 은 보통 10, 공인중개사는 REAL_ESTATE_ELEVEN_YEAR_FROM 부터 11. dateKey 를 안 주면 오늘(KST).
+ */
+export function getDailyEligiblePool(
+  slug: string,
+  subjectId: string,
+  dateKey: string = getKSTDateString(),
+) {
+  const window = dailyEraOn(slug, dateKey).window;
+  const subjectPool = subjectPoolOn(slug, subjectId, dateKey);
   const rounds = [
     ...new Set(
       subjectPool
@@ -148,15 +193,41 @@ export function getDailyEligiblePool(slug: string, subjectId: string) {
     ),
   ].sort((a, b) => b - a);
   if (rounds.length > 0) {
-    const keep = new Set(rounds.slice(0, DAILY_ELIGIBLE_WINDOW));
+    const keep = new Set(rounds.slice(0, window));
     return subjectPool.filter(
       (question) => question.round != null && keep.has(question.round),
     );
   }
   const latestYear = Math.max(0, ...subjectPool.map((question) => question.year));
   return subjectPool.filter(
-    (question) => question.year >= latestYear - (DAILY_ELIGIBLE_WINDOW - 1),
+    (question) => question.year >= latestYear - (window - 1),
   );
+}
+
+/** 안내 문구의 「최근 N개년」 N — 보통 10, 공인중개사는 바꾸는 날부터 11. */
+export function dailyYearWindow(slug: string, dateKey: string = getKSTDateString()) {
+  return dailyEraOn(slug, dateKey).window;
+}
+
+const rotations = new Map<string, DailyRotation>();
+
+/** 공식 10문제 순환 구간 — 창이 바뀐 날마다 한 구간(pick.ts 의 이어 받기). */
+export function getDailyRotation(slug: string, subjectId: string): DailyRotation {
+  const key = `${slug}\u0000${subjectId}`;
+  const cached = rotations.get(key);
+  if (cached) return cached;
+  const starts = [
+    DAILY_ROTATION_START_DATE,
+    ...(DAILY_POOL_ERAS[slug] ?? [])
+      .map((era) => era.from)
+      .filter((from) => from > DAILY_ROTATION_START_DATE),
+  ];
+  const rotation = starts.map((from) => ({
+    from,
+    ids: getDailyEligiblePool(slug, subjectId, from).map((question) => question.id),
+  }));
+  rotations.set(key, rotation);
+  return rotation;
 }
 
 export function dailyPoolUsesRounds(slug: string, subjectId: string) {
@@ -217,13 +288,15 @@ export function getDailySet(
   practicePage = 1,
 ): DailyQuestion[] {
   const pool = dateKey < DAILY_ROTATION_START_DATE
-    ? getDailyPool(slug).filter((question) => question.subjectId === subjectId)
-    : getDailyEligiblePool(slug, subjectId);
+    ? subjectPoolOn(slug, subjectId, dateKey)
+    : getDailyEligiblePool(slug, subjectId, dateKey);
   const salt = `${slug}:${subjectId}`;
   const pageOffset =
     mode === "practice" ? normalizePracticePage(practicePage) : 0;
   const ids = pickDailyIds(
-    pool.map((question) => question.id),
+    dateKey < DAILY_ROTATION_START_DATE || pageOffset !== 0
+      ? pool.map((question) => question.id)
+      : getDailyRotation(slug, subjectId),
     dateKey,
     salt,
     10,
@@ -243,17 +316,17 @@ export function getDailySetWithSchedule(
   subjectId: string,
   practicePage = 1,
 ): DailyQuestionView[] {
-  const fullPool = getDailyPool(slug).filter(
-    (question) => question.subjectId === subjectId,
-  );
-  const eligiblePool = getDailyEligiblePool(slug, subjectId);
-  const pool = dateKey < DAILY_ROTATION_START_DATE ? fullPool : eligiblePool;
+  const legacy = dateKey < DAILY_ROTATION_START_DATE;
+  const pool = legacy
+    ? subjectPoolOn(slug, subjectId, dateKey)
+    : getDailyEligiblePool(slug, subjectId, dateKey);
+  const rotation = getDailyRotation(slug, subjectId);
   const salt = `${slug}:${subjectId}`;
   const pageOffset =
     mode === "practice" ? normalizePracticePage(practicePage) : 0;
   const picks = pickDailyIdsWithNextDate(
-    pool.map((question) => question.id),
-    eligiblePool.map((question) => question.id),
+    legacy || pageOffset !== 0 ? pool.map((question) => question.id) : rotation,
+    rotation,
     dateKey,
     salt,
     10,
@@ -568,10 +641,18 @@ function fromTrackExam(
   ];
 }
 
+/**
+ * 강조 기호(*)만 걷고 해설 속 `$…$` 수식은 남긴다 — 웹 매일 10문제는 DailyExplanationText(CitedText)가 수식을 그린다.
+ * 앱으로 보내는 /api/daily/app 은 보내기 직전에 평문(stripMath)으로 바꾼다(스토어의 옛 앱은 `$` 를 그리지 못한다).
+ */
+function keepMathStudyText(text: string): string {
+  return text.replace(/\*+/g, "");
+}
+
 function explainExam(exam: LooseExam): string {
   // 「①·정답 ㄱ, ㄴ이 옳으므로 정답은 ①이다.」 — 앞의 「①·정답」은 정답 칸 표식이라 해설 글에선 뗀다.
   const summary = exam.explanationSummary
-    ? plainStudyText(exam.explanationSummary).trim().replace(/^[①-⑩]\s*·\s*정답\s*/, "")
+    ? keepMathStudyText(exam.explanationSummary).trim().replace(/^[①-⑩]\s*·\s*정답\s*/, "")
     : "";
   const numericCorrect =
     typeof exam.correctChoice === "number"
@@ -585,7 +666,7 @@ function explainExam(exam: LooseExam): string {
     combos.length >= 2
       ? combos.flatMap((combo) => {
           const text = combo.explanation
-            ? plainStudyText(combo.explanation).trim()
+            ? keepMathStudyText(combo.explanation).trim()
             : "";
           return text ? [`${combo.label} ${text}`] : [];
         })
@@ -596,7 +677,7 @@ function explainExam(exam: LooseExam): string {
   const isStatementSet = combos.length >= 2;
   const itemNotes = (exam.items ?? []).flatMap((item) => {
     const text = item.explanation
-      ? plainStudyText(item.explanation).trim()
+      ? keepMathStudyText(item.explanation).trim()
       : "";
     if (!text) return [];
     const label = item.label?.trim() || String(item.key);

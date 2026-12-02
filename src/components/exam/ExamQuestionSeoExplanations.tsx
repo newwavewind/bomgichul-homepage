@@ -11,7 +11,7 @@ import { ExplanationSourceLinks } from "@/components/exam/ExplanationSourceLinks
 import { prepareExplanationSources, type AttachedExplanationSource } from "@/components/exam/ExamExplanationSources";
 import type { CommunityScope } from "@/types/database";
 import { CopyToClipboardButton } from "@/components/ui/CopyToClipboardButton";
-import { plainStudyText } from "@/lib/study-text";
+import { plainCopyText, plainStudyText } from "@/lib/study-text";
 import { renderStudyText, type UnderlineRange } from "@/lib/underlined-text";
 
 export type SeoExplanationQuestion = {
@@ -211,7 +211,7 @@ export function ExamQuestionSeoExplanations({
 
   const blocksForCopy: string[] = [];
   if (summary) {
-    blocksForCopy.push(`해설 요약\n${summary}`);
+    blocksForCopy.push(`해설 요약\n${plainCopyText(summary)}`);
   }
   const choiceNos = question.correctChoices?.length ? question.correctChoices : null;
   const single = String(question.correctChoice ?? "").trim();
@@ -243,7 +243,7 @@ export function ExamQuestionSeoExplanations({
         `${item.label ?? item.key} ${plainStudyText(item.text)}`,
         item.answer ? `정답: ${item.answer}` : "",
         item.explanation
-          ? `해설: ${plainStudyText(item.explanation)}`
+          ? `해설: ${plainCopyText(item.explanation)}`
           : "",
       ].filter(Boolean).join("\n")
     );
@@ -257,7 +257,7 @@ export function ExamQuestionSeoExplanations({
             ? "정답: O"
             : "정답: X"
           : "",
-        `해설: ${plainStudyText(choice.explanation ?? "")}`,
+        `해설: ${plainCopyText(choice.explanation ?? "")}`,
       ].filter(Boolean).join("\n")
     );
   }
@@ -367,7 +367,7 @@ export function ExamQuestionSeoExplanations({
           </ol>
         ) : null}
         <ExplanationAppTools notebookPro={notebookPro} noteTitle={question.subcategory || question.category || subjectLabel} questionPrompt={itemsWithAnswerOrExpl.length + comboWithExplanation.length === 0
-          ? [`${subjectLabel} ${question.year}년 ${question.questionNo}번 기출을 설명해 주세요.`, question.stem, summary].filter(Boolean).join("\n\n")
+          ? [`${subjectLabel} ${question.year}년 ${question.questionNo}번 기출을 설명해 주세요.`, question.stem, plainCopyText(summary)].filter(Boolean).join("\n\n")
           : undefined} />
       </ExplanationAppFeatures>
     </section>

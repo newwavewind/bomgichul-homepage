@@ -1,3 +1,4 @@
+import { stripMath } from "@/lib/math-text";
 import type { Metadata } from "next";
 import {
   PUBLISHER_CONTACT_EMAIL,
@@ -88,11 +89,12 @@ export function buildExamPageDescription({
   const correctKey = correctChoice == null ? null : String(correctChoice);
   const correctItem = correctKey ? items?.find((item) => item.key === correctKey) : undefined;
   const answerLabel = correctItem?.label || (correctChoice == null ? "" : `${correctChoice}번`);
-  const explanation =
+  const explanation = stripMath(
     explanationSummary?.trim() ||
     correctItem?.explanation?.trim() ||
     items?.find((item) => item.explanation?.trim())?.explanation?.trim() ||
-    "정답과 선지별 해설을 제공합니다.";
+    "정답과 선지별 해설을 제공합니다.",
+  );
   const answerText =
     answerLabel && !explanation.includes(`정답은 ${answerLabel}`)
       ? `정답은 ${answerLabel}입니다.`

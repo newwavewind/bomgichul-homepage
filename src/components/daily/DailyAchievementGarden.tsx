@@ -101,12 +101,15 @@ export function DailyAchievementGarden({
   subjectId,
   subjectLabel,
   variant = "summary",
+  yearWindow = 10,
 }: {
   stats: DailyAchievementStats;
   exam: string;
   subjectId: string;
   subjectLabel: string;
   variant?: Variant;
+  /** 「최근 N개년 수집」 N */
+  yearWindow?: number;
 }) {
   const tree = treeState(stats.learningDays);
   const collectionPercent = stats.poolCount
@@ -171,7 +174,7 @@ export function DailyAchievementGarden({
           <div className="flex items-center gap-3">
             <CollectionRing percent={collectionPercent} />
             <div className="min-w-0">
-              <p className="text-[11px] font-medium text-[color:light-dark(#718078,var(--color-smoke))]">최근 10개년 수집</p>
+              <p className="text-[11px] font-medium text-[color:light-dark(#718078,var(--color-smoke))]">최근 {yearWindow}개년 수집</p>
               <p className="mt-0.5 font-display text-lg font-semibold text-ink">
                 {stats.uniqueSolved.toLocaleString()}
                 <span className="ml-1 text-xs font-medium text-[color:light-dark(#7A8794,var(--color-smoke))]">

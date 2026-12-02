@@ -1,3 +1,4 @@
+import { stripMath } from "@/lib/math-text";
 import type { Concept } from "@/lib/concepts";
 import type { ExamQuestion, ExamQuestionItem } from "@/lib/exam-questions";
 
@@ -77,7 +78,7 @@ export function correctStatementFromExplanation(
   explanation: string,
   wrongText?: string
 ): string | null {
-  let e = normalizeText(explanation);
+  let e = normalizeText(stripMath(explanation));
   if (!e) return null;
 
   if (e.includes("→")) {
@@ -106,7 +107,7 @@ export function correctStatementFromExplanation(
 
   // 해설이 "6월 1일"처럼 짧은 교정값이면 틀린 지문 안의 대응 표현을 치환한다.
   if (wrongText) {
-    const fragment = normalizeText(explanation).replace(/[.。]$/, "");
+    const fragment = normalizeText(stripMath(explanation)).replace(/[.。]$/, "");
     if (fragment.length >= 2 && fragment.length <= 40) {
       const dateLike = fragment.match(/\d+월\s*\d+일/);
       const wrongDate = wrongText.match(/\d+월\s*\d+일/);

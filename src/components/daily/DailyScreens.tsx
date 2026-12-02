@@ -25,6 +25,7 @@ import { formatElapsed, formatKoreanDate } from "@/lib/daily-challenge/format";
 import {
   canonicalDailySubjectId,
   getDailyEligiblePool,
+  getDailyRotation,
   getDailySetWithSchedule,
   listDailySubjects,
 } from "@/lib/daily-challenge/pool";
@@ -176,7 +177,7 @@ export async function DailyPlayPage({
     poolCount: eligiblePool.length,
     rotationDays: Math.ceil(eligiblePool.length / 10),
     daysFromToday: daysToCoverDailyIds(
-      eligibleIds,
+      getDailyRotation(slug, subject.id),
       eligibleIds,
       todayDateKey,
       `${slug}:${subject.id}`,

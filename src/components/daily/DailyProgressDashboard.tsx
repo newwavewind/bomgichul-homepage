@@ -16,12 +16,15 @@ export function DailyProgressDashboard({
   exam,
   subjectId,
   subjectLabel,
+  yearWindow = 10,
 }: {
   coverage: DailyCoverage;
   achievements: DailyAchievementStats;
   exam: string;
   subjectId: string;
   subjectLabel: string;
+  /** 「최근 N개년」 N — 서버가 시험별로 준다 */
+  yearWindow?: number;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
@@ -57,6 +60,7 @@ export function DailyProgressDashboard({
         subjectId={subjectId}
         subjectLabel={subjectLabel}
         variant="dashboard"
+        yearWindow={yearWindow}
       />
       <Link
         href={`/${exam}/daily/wrong?subject=${encodeURIComponent(subjectId)}`}
@@ -78,7 +82,7 @@ export function DailyProgressDashboard({
       <section className="rounded-[28px] border border-[color:light-dark(#DBE8F7,var(--color-mist))] bg-white p-5 shadow-[0_10px_30px_rgba(15,23,42,0.04)] md:p-7">
         <div className="flex items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold text-fog">최근 10개년 · 내 학습 현황</p>
+            <p className="text-xs font-semibold text-fog">최근 {yearWindow}개년 · 내 학습 현황</p>
             <h2 className="mt-1 font-display text-2xl font-semibold text-ink">
               {coverage.solved.toLocaleString()} / {coverage.total.toLocaleString()}문제
             </h2>

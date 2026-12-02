@@ -10,10 +10,11 @@ import {
   hasExamQuestionSeoExplanations,
 } from "@/components/exam/ExamQuestionSeoExplanations";
 import { examGlossaryTerms } from "@/lib/exam-glossary";
+import { plainCopyText } from "@/lib/study-text";
 import { ExamSeoExplanationDetails } from "@/components/exam/ExamSeoExplanationDetails";
 import { ExamQuestionJumpBar } from "@/components/exam/ExamQuestionJumpBar";
 import { RealtorQuestionMaterials } from "@/components/exam/RealtorQuestionMaterials";
-import { getRealestateOriginalMaterial } from "@/lib/realestate-original-exam-materials";
+import { getRealestateOriginalMaterial, withOriginalChoiceImages } from "@/lib/realestate-original-exam-materials";
 import { QuestionMemoPanel } from "@/components/exam/QuestionMemoPanel";
 import {
   ConceptReturnLoginGate,
@@ -67,7 +68,7 @@ export async function generateMetadata({
   const title = `${question.year}년 공인중개사 ${label} ${question.questionNo}번 기출문제 해설`;
   const description = truncateDescription(
     `${question.category} · ${question.stem}${
-      question.explanationSummary ? ` ${question.explanationSummary}` : ""
+      question.explanationSummary ? ` ${plainCopyText(question.explanationSummary)}` : ""
     }`
   );
   const canonicalPath = `/exam/${subject}/${question.year}/${question.questionNo}`;
@@ -213,7 +214,7 @@ export default async function ExamQuestionPage({ params }: ExamQuestionPageProps
             examId={`${subject}-${year}-${questionNo}`}
             revealEvent={{ subject, year, questionNo }}
             originalPromptRendered={originalMaterial?.includesItemLabels}
-            items={question.items}
+            items={withOriginalChoiceImages(question.items, originalMaterial)}
             correctChoice={Number(question.correctChoice)}
             correctChoices={question.correctChoices}
             examDate={question.examDate}

@@ -1,4 +1,5 @@
 import React from "react";
+import { stripMath } from "@/lib/math-text";
 import {
   Document,
   Page,
@@ -137,7 +138,7 @@ export async function renderExamYearPdfBuffer(
                         {item.text} [{item.answer}]
                       </Text>
                     </View>
-                    <Text style={styles.explanation}>{item.explanation}</Text>
+                    <Text style={styles.explanation}>{stripMath(item.explanation)}</Text>
                   </View>
                 ))}
                 {q.referenceEntries?.length ? (
@@ -172,7 +173,7 @@ export async function renderExamYearPdfBuffer(
                       ) : null}
                     </Text>
                   </View>
-                  <Text style={styles.explanation}>{item.explanation}</Text>
+                  <Text style={styles.explanation}>{stripMath(item.explanation)}</Text>
                 </View>
               ))
             )}

@@ -8,7 +8,7 @@ import {
   getDailyInsights,
 } from "@/lib/daily-challenge/actions";
 import { getDailyExam } from "@/lib/daily-challenge/exams";
-import { listDailySubjects } from "@/lib/daily-challenge/pool";
+import { dailyYearWindow, listDailySubjects } from "@/lib/daily-challenge/pool";
 import { getUser } from "@/lib/auth";
 
 type Search = Record<string, string | string[] | undefined>;
@@ -49,7 +49,7 @@ export async function DailyProgressPage({
             {subject ? `${subject.label} 문제 현황` : "과목별 문제 현황"}
           </h1>
           <p className="mt-2 text-sm leading-6 text-fog">
-            최근 10개년 문제 중 내가 푼 문제와 아직 풀지 않은 문제를 확인하세요.
+            최근 {dailyYearWindow(slug)}개년 문제 중 내가 푼 문제와 아직 풀지 않은 문제를 확인하세요.
           </p>
         </header>
         {!subject ? (
@@ -120,6 +120,7 @@ async function ProgressContent({
       exam={slug}
       subjectId={subjectId}
       subjectLabel={subjectLabel}
+      yearWindow={dailyYearWindow(slug)}
     />
   );
 }

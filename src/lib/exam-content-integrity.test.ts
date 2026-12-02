@@ -32,10 +32,10 @@ function expectMaterialFiles(exams: ExamTrackExam[]) {
 }
 
 describe("웹 기출 데이터 무결성", () => {
-  it("공인중개사 2,000문항의 발문과 선지가 비어 있지 않다", () => {
+  it("공인중개사 2,200문항(2016~2026)의 발문과 선지가 비어 있지 않다", () => {
     const subjects: ExamSubject[] = ["civillaw", "realestate", "broker-law", "realestate-public-law", "registry-law", "realestate-tax"];
     const exams = subjects.flatMap(getExamQuestionsForSubject);
-    expect(exams).toHaveLength(2000);
+    expect(exams).toHaveLength(2200);
     expect(exams.filter((exam) => !exam.stem.trim() || exam.items.some((item) => !item.text.trim()))).toEqual([]);
   });
 

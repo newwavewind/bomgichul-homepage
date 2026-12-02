@@ -9,6 +9,7 @@ import {
 import {
   canonicalDailySubjectId,
   getDailyEligiblePool,
+  getDailyRotation,
   getDailySetWithSchedule,
   listDailySubjects,
 } from "@/lib/daily-challenge/pool";
@@ -26,6 +27,7 @@ import {
 } from "@/lib/daily-challenge/pick";
 import { getKSTDateString } from "@/lib/exam";
 import { parseQuestionStem } from "@/lib/exam-stem";
+import { plainMathDeep } from "@/lib/daily-challenge/app-payload";
 
 function tableCell(cell: unknown): { text: string; colSpan?: number; rowSpan?: number } {
   if (typeof cell === "string") return { text: cell };
@@ -285,7 +287,7 @@ export async function POST(request: Request) {
         topics: new Set(questionSet.map((view) => view.subcategory || view.category)).size,
         rotationDays: Math.ceil(eligiblePool.length / 10),
         daysFromToday: daysToCoverDailyIds(
-          eligibleIds,
+          getDailyRotation(examSlug, subjectId),
           eligibleIds,
           todayDate,
           `${examSlug}:${subjectId}`,
@@ -302,7 +304,7 @@ export async function POST(request: Request) {
   try {
     const bound = actor ?? guestFromNickname(payload.nickname);
     const result = bound ? await withDailyActor(bound, run) : await run();
-    return json(request, result);
+    return json(request, plainMathDeep(result));
   } catch (error) {
     const message = error instanceof Error ? error.message : "매일 10문제를 열지 못했습니다.";
     return json(request, { ok: false, message }, 500);

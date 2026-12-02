@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PocketOriginal, PocketQuestion } from '@/lib/pc-access/study';
 import { CitedText } from '@/components/exam/CitedText';
 import { plainStudyText } from '@/lib/study-text';
+import { speakMath } from '@/lib/math-text';
 import { PocketQuestionOriginal } from './PocketQuestionOriginal';
 import './pocket-audio.css';
 
@@ -103,7 +104,7 @@ export default function AudioStudyPanel({ items, originals, onClose }: {
         wait.current = null;
         if (token !== active.current) return;
         setPhase('answer');
-        speak(['정답은 ' + (current.answer ? '오입니다.' : '엑스입니다.'), current.explanation].filter(Boolean).join(' '), () => {
+        speak(['정답은 ' + (current.answer ? '오입니다.' : '엑스입니다.'), current.explanation && speakMath(current.explanation)].filter(Boolean).join(' '), () => {
           if (advance && position + 1 < session.length) play(position + 1);
           else setPlaying(false);
         });

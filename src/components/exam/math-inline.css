@@ -1,0 +1,39 @@
+/* 해설 글 속 수식(KaTeX) — 본문 글씨와 크기·색을 맞춘다. 색은 글자색(currentColor)을 따라 밝은/어두운 모드가 같이 바뀐다. */
+.mx-inline {
+  /* 수식 사이 연산자(＝·＋·×) 뒤에서만 줄이 바뀌고, 분수 한 덩어리는 쪼개지지 않는다 */
+  white-space: normal;
+}
+.mx-inline .katex {
+  font-size: 1.06em;
+  line-height: 1.2;
+  text-indent: 0;
+  text-rendering: auto;
+}
+/* 한글(\text{})은 본문 글꼴로 — 수·기호는 KaTeX 수식 글꼴, 낱말은 앞뒤 해설 글과 같은 고딕이라 한 줄에서 튀지 않는다 */
+.mx-inline .katex .text {
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
+}
+/* 목록·칩(<MathCompact>) — 글자 크기 분수(\textstyle)라 본문 글씨 크기에 맞춘다 */
+.mx-inline--compact .katex {
+  font-size: 1em;
+}
+/* 분수 좌우 숨 */
+.mx-inline .katex .mfrac {
+  padding: 0 0.04em;
+}
+/* 평문 대체(KaTeX 를 불러오는 짧은 사이) */
+.mx-inline--plain {
+  font-variant-numeric: tabular-nums;
+}
+/* 화면 읽기용 — 눈에는 안 보이고 읽기 도구만 읽는다 */
+.mx-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

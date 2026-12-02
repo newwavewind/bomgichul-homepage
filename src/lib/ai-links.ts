@@ -1,3 +1,4 @@
+import { stripMath } from "@/lib/math-text";
 /** 보기·해설을 묶어 외부 AI 채팅으로 보낼 프롬프트·URL */
 
 const MAX_URL_PROMPT_LEN = 1800;
@@ -111,7 +112,7 @@ export function buildExamItemAiPrompt({
   if (item.answer) lines.push(`【이 보기 O/X】 ${item.answer}`);
 
   if (includeExplanation && item.explanation) {
-    lines.push(`【해설】\n${item.explanation}`);
+    lines.push(`【해설】\n${stripMath(item.explanation)}`);
   }
 
   return lines.filter(Boolean).join("\n\n").slice(0, 6000);

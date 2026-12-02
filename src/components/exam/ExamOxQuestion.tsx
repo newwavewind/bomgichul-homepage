@@ -15,7 +15,7 @@ import {
 import { CitedText } from "@/components/exam/CitedText";
 import { recordWebStudy, scopeForPath, type StudyEntry } from "@/lib/web-study";
 import { trackEvent } from "@/lib/analytics";
-import { plainStudyText } from "@/lib/study-text";
+import { plainCopyText, plainStudyText } from "@/lib/study-text";
 import { renderStudyText } from "@/lib/underlined-text";
 import { hasNativeEnterAction, questionShortcutTarget } from "@/lib/question-shortcuts";
 import { ExamReferenceList } from "@/components/exam/ExamReferenceList";
@@ -193,7 +193,7 @@ export function ExamOxQuestion({
     if (!embedded && selected !== null && hasAnswerKey) {
       const result = acceptedChoices.includes(selected) ? "correct" : "wrong";
       const entry: Omit<StudyEntry,"day"> = {id: journalId, href: questionHref, title: document.querySelector("h1")?.textContent || examId, scope: scopeForPath(pathname), result,
-        answerSummary: [`정답: ${answerLabel}`, explanationSummary, ...items.filter(item => item.explanation).map(item => `${item.label ?? item.key}: ${plainStudyText(item.explanation!)}`)].filter(Boolean).join("\n")};
+        answerSummary: [`정답: ${answerLabel}`, explanationSummary && plainCopyText(explanationSummary), ...items.filter(item => item.explanation).map(item => `${item.label ?? item.key}: ${plainCopyText(item.explanation!)}`)].filter(Boolean).join("\n")};
       if(userId === undefined && me.pending) void fetchMe().then(session => recordWebStudy(session.user?.id ?? "guest", entry));
       else recordWebStudy(actor, entry);
       trackEvent("web_question_completed", {scope:scopeForPath(pathname),result});

@@ -24,6 +24,7 @@
     "@supabase/supabase-js": "^2.109.0",
     "botid": "^1.5.11",
     "html-to-image": "1.11.13",
+    "katex": "^0.16.47",
     "mermaid": "^11.17.2",
     "next": "16.2.10",
     "pdf-lib": "1.17.1",
