@@ -9,6 +9,7 @@
  *   node scripts/convert-app-track.mjs gamjeong   # 감정평가사(1차 다섯 과목, 5지선다)
  *   node scripts/convert-app-track.mjs mullyu     # 물류관리사(다섯 과목, 5지선다 — 감정평가사와 같은 rich 갈래)
  *   node scripts/convert-app-track.mjs youth      # 청소년상담사(1·2·3급 22과목, 5지선다 — rich 갈래, 급수로 묶는다)
+ *   node scripts/convert-app-track.mjs youth --app=~/bomgichul-work/cs-youth   # 앱 폴더를 바꿔 옮긴다
  *
  * ## 감정평가사부터 더 옮기는 것(`rich: true`)
  *
@@ -218,9 +219,12 @@ const key = process.argv[2];
 const EMPTY = process.argv.includes("--empty");
 const cfg = TRACKS[key];
 if (!cfg) {
-  console.error(`사용: node scripts/convert-app-track.mjs <${Object.keys(TRACKS).join("|")}>`);
+  console.error(`사용: node scripts/convert-app-track.mjs <${Object.keys(TRACKS).join("|")}> [--app=<앱 폴더>]`);
   process.exit(1);
 }
+// `--app=<폴더>` — 커밋 전 작업 트리(예: ~/bomgichul-work/cs-youth)에서 옮길 때. 없으면 위 기본 경로.
+const appArg = process.argv.find((a) => a.startsWith("--app="));
+if (appArg) cfg.app = path.resolve(appArg.slice("--app=".length).replace(/^~(?=\/)/, process.env.HOME ?? "~"));
 
 const OUT_DIR = path.join(HOME, "src", "data", key);
 const FIG_DIR = path.join(HOME, "public", "exam", key);

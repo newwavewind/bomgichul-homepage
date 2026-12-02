@@ -10,6 +10,8 @@ import {
   getDailyRotation,
   getDailySet,
   HISTORY_ROUND_81_FROM,
+  HOUSING_ROUND_29_FROM,
+  YOUTH_ROUND_25_FROM,
 } from "@/lib/daily-challenge/pool";
 
 describe("history daily eligible pool", () => {
@@ -55,6 +57,39 @@ describe("history daily eligible pool", () => {
     const today = getDailySet("history", "2026-12-02", "ranked", "simhwa");
     expect(today).toHaveLength(10);
     expect(today.every((q) => q.round !== 81)).toBe(true);
+  });
+});
+
+describe("youth and housing daily pools move to the latest 10 rounds on their switch days", () => {
+  const roundsOn = (slug: string, subjectId: string, dateKey: string) =>
+    [...new Set(getDailyEligiblePool(slug, subjectId, dateKey).map((q) => q.round))].sort(
+      (a, b) => (b ?? 0) - (a ?? 0),
+    );
+
+  it("keeps youth rounds 16–24 until the round-25 switch, then rounds 16–25 (2017–2026)", () => {
+    expect(YOUTH_ROUND_25_FROM).toBe("2099-01-01");
+    expect(roundsOn("youth", "g2_gajok", "2026-12-02")).toEqual([24, 23, 22, 21, 20, 19, 18, 17, 16]);
+    expect(roundsOn("youth", "g2_gajok", YOUTH_ROUND_25_FROM)).toEqual([25, 24, 23, 22, 21, 20, 19, 18, 17, 16]);
+    expect(getDailyEligiblePool("youth", "g2_gajok", YOUTH_ROUND_25_FROM)).toHaveLength(250);
+    const today = getDailySet("youth", "2026-12-02", "ranked", "g2_gajok");
+    expect(today).toHaveLength(10);
+    expect(today.every((q) => q.round !== 25)).toBe(true);
+    expect(getDailyRotation("youth", "g2_gajok")[0]?.ids.some((id) => id.includes(":제25회:"))).toBe(false);
+  });
+
+  it("keeps housing rounds 23–28 through 2026-12-02 and adds round 29 from 2026-12-03", () => {
+    expect(HOUSING_ROUND_29_FROM).toBe("2026-12-03");
+    expect(roundsOn("housing", "accounting", "2026-12-02")).toEqual([28, 27, 26, 25, 24, 23]);
+    expect(roundsOn("housing", "accounting", HOUSING_ROUND_29_FROM)).toEqual([29, 28, 27, 26, 25, 24, 23]);
+    expect(getDailyEligiblePool("housing", "accounting", HOUSING_ROUND_29_FROM)).toHaveLength(280);
+    // 2차는 주관식(단답형 16문항)을 매일 10문제에 내지 않는다 — 객관식 24문항씩
+    expect(getDailyEligiblePool("housing", "housing-law", HOUSING_ROUND_29_FROM)).toHaveLength(168);
+    const today = getDailySet("housing", "2026-12-02", "ranked", "accounting");
+    expect(today).toHaveLength(10);
+    expect(today.every((q) => q.round !== 29)).toBe(true);
+    const rotation = getDailyRotation("housing", "accounting");
+    expect(rotation.at(-1)?.from).toBe(HOUSING_ROUND_29_FROM);
+    expect(rotation[0]?.ids.some((id) => id.includes(":제29회:"))).toBe(false);
   });
 });
 

@@ -349,7 +349,8 @@ def social_keys(data, app, year, subjects, group, slug, archive):
 def housing_periods(year):
     yield '1-1', '1차 1교시', (f'{year}-1차-1교시-문제지-A형-*', f'{year}-1차-1교시-문제지-*'), [('accounting', 0), ('facilities', 0)]
     yield '1-2', '1차 2교시', (f'{year}-1차-2교시-문제지-A형-*', f'{year}-1차-2교시-문제지-*'), [('civil-law', 0)]
-    yield '2', '2차', (f'{year}-2차-문제지-고화질-*', f'{year}-2차-문제지-A형-*'), [('housing-law', 0), ('housing-admin', 0)]
+    # 2026 은 큐넷 원본 이름에 고화질·A형 표시가 없다(「2026-2차-문제지-85d338.pdf」) — 앞 두 꼴이 없을 때만 본다
+    yield '2', '2차', (f'{year}-2차-문제지-고화질-*', f'{year}-2차-문제지-A형-*', f'{year}-2차-문제지-*'), [('housing-law', 0), ('housing-admin', 0)]
 
 
 def housing_keys(data, app, year, subjects, group, slug, archive):

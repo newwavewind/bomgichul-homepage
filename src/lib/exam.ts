@@ -42,7 +42,7 @@ const TRACK_EXAM_SCHEDULE: Record<
     label: "2026년 제29회 주택관리사보 2차",
     examDate: "2026-09-19",
     registrationStart: "2026-08-10",
-    note: "1차는 2026.6.27. 완료. Q-Net 제29회 공고 기준",
+    note: "제29회 1차 2026.6.27.·2차 9.19. 시행 완료. 다음 회차(제30회)는 Q-Net 공고 확인",
     examName: "주택관리사보 자격시험",
   },
   social_worker: {
@@ -143,13 +143,13 @@ const TRACK_EXAM_SCHEDULE: Record<
     examName: "물류관리사 국가자격시험",
     scheduleUnconfirmed: true,
   },
-  // 다음 회차 시행계획은 확인 전이라 D-day 를 띄우지 않는다 — 공고가 나오면 날짜를 넣고
-  // scheduleUnconfirmed 를 뗀다.
+  // 2026년 제25회 필기는 9.12. 시행을 마쳤다(앱 data/exam_days.json). 2027년 제26회 시행계획은
+  // 아직 확인 전이라 D-day 를 띄우지 않는다 — 공고가 나오면 날짜를 넣고 scheduleUnconfirmed 를 뗀다.
   youth: {
     label: "청소년상담사 자격시험",
     examDate: "2026-12-31",
     registrationStart: "2026-01-01",
-    note: "회차별 일정은 Q-Net 최신 공고를 확인하세요.",
+    note: "2026년 제25회 필기는 9.12. 시행을 마쳤습니다. 다음 회차 일정은 Q-Net 공고를 확인하세요.",
     examName: "청소년상담사 자격시험",
     scheduleUnconfirmed: true,
   },
