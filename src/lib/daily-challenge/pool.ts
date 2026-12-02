@@ -144,11 +144,9 @@ const DAILY_ELIGIBLE_WINDOW = 10;
  * 배포는 from 전날까지 마쳐야 한다(그날 연 문제와 채점이 갈리지 않게).
  */
 type DailyPoolEra = { from: string; window: number; maxRound?: number };
-// 사용자 결정(2026-12-02): 스토어 출시 날 전환 — 앱 업데이트(2026 문항·그림·수식)를 스토어에 올릴 때 11개년으로 바꾼다.
-// 그 전까지는 먼 날짜로 묶어 둔다(홈페이지 기출 페이지의 2026 문항은 이미 실려 있고, 매일 10문제만 10개년 그대로).
-// 전환: 이 값을 전환일(KST, 배포 다음 날 이후)로 바꾸고 `node scripts/sync-realestate-exams-from-civil-cell.mjs` 로
-// 문항을 civil-cell 최신으로 다시 맞춘 뒤 `npx vitest run src/lib/daily-challenge` 를 돌려 배포한다.
-export const REAL_ESTATE_ELEVEN_YEAR_FROM = "2099-01-01";
+// 사용자 결정(2026-12-02): 앱 2.3.64(제37회) 스토어 출시에 맞춰 「지금 바로」 전환 — 배포 다음 날(KST)부터 11개년.
+// 오늘(12-02) 이미 연 문제·채점은 옛 10개년 그대로 두려고 다음 날로 잡았다.
+export const REAL_ESTATE_ELEVEN_YEAR_FROM = "2026-12-03";
 const DAILY_POOL_ERAS: Record<string, DailyPoolEra[]> = {
   "real-estate": [
     { from: "0000-00-00", window: DAILY_ELIGIBLE_WINDOW, maxRound: 36 },
