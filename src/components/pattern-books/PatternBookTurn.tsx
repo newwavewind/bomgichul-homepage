@@ -311,18 +311,35 @@ async function runRealisticTurn(options: {
   // Blank verso until destination arrives — same paper, no fake tint.
   back.style.background = "var(--paper)";
 
-  const previousVisibility = spread.style.visibility;
-  spread.style.visibility = "hidden";
+  let active = true;
+  const hiddenSpreads = new Set<HTMLElement>();
+  const hideSpread = (node: HTMLElement | null | undefined) => {
+    if (!node || !active) return;
+    if (!hiddenSpreads.has(node)) {
+      hiddenSpreads.add(node);
+      node.style.visibility = "hidden";
+    }
+  };
+  const showHiddenSpreads = () => {
+    hiddenSpreads.forEach((node) => {
+      node.style.visibility = "";
+    });
+    hiddenSpreads.clear();
+  };
+
+  hideSpread(spread);
 
   const leafAnim = animateLeaf(leaf, direction);
   animateLighting(shade, gloss, edge, direction);
 
   // Start routing while the leaf is still mostly covering the old page.
-  window.setTimeout(() => navigate(href), Math.round(TURN_MS * 0.18));
+  window.setTimeout(() => {
+    if (active) navigate(href);
+  }, Math.round(TURN_MS * 0.18));
 
   let filled = false;
   const applyPages = (left?: Element | null, right?: Element | null) => {
-    if (filled || (!left && !right)) return;
+    if (!active || filled || (!left && !right)) return;
     filled = true;
     fillDestination({ underLeft, underRight, back, direction, left, right });
   };
@@ -331,21 +348,22 @@ async function runRealisticTurn(options: {
     if (pages) applyPages(pages.left, pages.right);
   });
 
-  // Also prefer the live React tree once it mounts (exact same markup/styles).
+  // Prefer the live React tree once it mounts, but never leave it hidden after the turn ends.
   void waitForLiveSpread(href).then((nextSpread) => {
-    if (!nextSpread) return;
+    if (!nextSpread || !active || !overlay.isConnected) return;
     applyPages(pageFromSpread(nextSpread, "left"), pageFromSpread(nextSpread, "right"));
-    nextSpread.style.visibility = "hidden";
+    hideSpread(nextSpread);
   });
 
   try {
     await leafAnim.finished.catch(() => undefined);
-    // Tiny settle so the live page can show without a hard cut.
     await wait(16);
   } finally {
+    active = false;
+    showHiddenSpreads();
+    // Safety net for a spread that mounted after cleanup started.
     const next = liveSpread();
     if (next) next.style.visibility = "";
-    spread.style.visibility = previousVisibility;
     overlay.remove();
   }
 }
