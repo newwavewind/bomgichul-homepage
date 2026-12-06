@@ -80,6 +80,12 @@ export function TrackLearningTools({
   const [reviewMemos, setReviewMemos] = useState<ReviewMemo[]>([]);
   const [index, setIndex] = useState(0);
   const [personalDataLoaded, setPersonalDataLoaded] = useState(false);
+  /**
+   * 복습·오답·북마크 목록은 모드에 들어갈 때 한 번만 잡는다.
+   * 채점·북마크할 때마다 attempt/bookmark 로 다시 섞으면, 같은 자리에서
+   * 다른 문항이 나와 「정답 확인」 직후·북마크 직후에 다음 문제로 튕긴다.
+   */
+  const [sessionPool, setSessionPool] = useState<{ mode: Mode; exams: ExamTrackExam[] } | null>(null);
   const canLoadPersonalData = Boolean(userId) && isSupabaseConfigured();
   const loading = canLoadPersonalData && !personalDataLoaded;
   const prefix = `${scope}:${subjectId}:`;
@@ -107,7 +113,7 @@ export function TrackLearningTools({
   const bookmarkSet = useMemo(() => new Set(bookmarks.map(rowKey)), [bookmarks]);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
 
-  const pool = useMemo(() => {
+  const livePool = useMemo(() => {
     if (!mode) return [];
     // 선택지를 고르는 도구라 객관식만 담는다. 주관식(단답형)은 상세 페이지에서만 본다.
     const exams = allExams.filter((exam) => examRenderKind(exam) === "objective");
@@ -125,8 +131,26 @@ export function TrackLearningTools({
     return [];
   }, [allExams, attemptMap, bookmarkSet, mode, prefix, today]);
 
+  useEffect(() => {
+    if (!mode || mode === "stats" || mode === "random") return;
+    if (canLoadPersonalData && !personalDataLoaded) return;
+    setSessionPool((prev) => {
+      if (prev?.mode === mode) return prev;
+      return { mode, exams: livePool };
+    });
+  }, [mode, livePool, canLoadPersonalData, personalDataLoaded]);
+
+  const pool =
+    mode && mode !== "stats" && mode !== "random" && sessionPool?.mode === mode
+      ? sessionPool.exams
+      : livePool;
+
   const current = pool[index] ?? null;
-  const selectMode = (next: Mode) => { setMode(next); setIndex(0); };
+  const selectMode = (next: Mode) => {
+    setMode(next);
+    setIndex(0);
+    setSessionPool(null);
+  };
 
   const saveAttempt = async (exam: ExamTrackExam, result: "correct" | "wrong") => {
     if (!userId || !isSupabaseConfigured()) return;
