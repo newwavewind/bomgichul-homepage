@@ -39,19 +39,43 @@ export default async function AdminCommunityPage({
         ) : (
           <>
             <AdminTable
-              headers={["트랙", "카테고리", "제목", "작성자", "조회", "등록일", ""]}
+              headers={["트랙", "카테고리", "제목", "작성자", "조회", "답글", "등록일", ""]}
+              mobilePrimaryIndex={2}
               rows={posts.map((p) => {
                 const scope = isValidCommunityScope(p.communityScope)
                   ? p.communityScope
                   : "real_estate";
+                const replyCount = p.commentCount;
                 return [
                   scope,
                   p.categoryLabel,
-                  <span key={p.id} className="line-clamp-1 max-w-xs">
-                    {p.title}
+                  <span
+                    key={`title-${p.id}`}
+                    className="inline-flex max-w-md items-center gap-2"
+                  >
+                    <span className="min-w-0 line-clamp-1">{p.title}</span>
+                    {replyCount > 0 ? (
+                      <span
+                        className="inline-flex shrink-0 items-center rounded-md bg-[color:light-dark(#E8F2FF,color-mix(in_srgb,var(--color-snow)_90%,#E8F2FF))] px-1.5 py-0.5 font-display text-[11px] font-semibold text-[color:light-dark(#007AFF,var(--color-carbon))]"
+                        aria-label={`답글 ${replyCount}개`}
+                        title={`답글 ${replyCount}개`}
+                      >
+                        답글 {replyCount}
+                      </span>
+                    ) : null}
                   </span>,
                   p.authorNickname,
                   String(p.viewCount),
+                  replyCount > 0 ? (
+                    <span
+                      key={`replies-${p.id}`}
+                      className="font-semibold text-[color:light-dark(#007AFF,var(--color-carbon))]"
+                    >
+                      {replyCount}개
+                    </span>
+                  ) : (
+                    "없음"
+                  ),
                   formatDateTime(p.createdAt),
                   <span key={`actions-${p.id}`} className="inline-flex items-center gap-3">
                     <Link
