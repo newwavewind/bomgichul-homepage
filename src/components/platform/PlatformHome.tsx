@@ -5,6 +5,7 @@ import { PastExamPdfSearch } from "@/components/platform/PastExamPdfSearch";
 import { PersonalHomeGate } from "@/components/platform/PersonalHomeGate";
 import { AdRail } from "@/components/ads/AdRail";
 import { hasExamPrintEditions } from "@/lib/exam-print";
+import { patternBookCatalog, patternBookHref } from "@/lib/pattern-books/catalog";
 import { isPublicExamPathVisible } from "@/lib/public-exam-visibility";
 
 const exams = [
@@ -177,6 +178,7 @@ const exams = [
 ] as const;
 
 const visibleExams = exams.filter((exam) => isPublicExamPathVisible(exam.learnHref));
+const examsWithPatternBooks = new Set(patternBookCatalog.map(book => book.site));
 
 function ExamCardAction({
   href,
@@ -281,6 +283,9 @@ export function PlatformHome() {
                 {examId === "history" && historyLibraryLinks.map(({ key, title, href }) => (
                   <ExamCardAction key={key} href={href} label={title} examTitle={exam.title} prefetch={false}/>
                 ))}
+                {examsWithPatternBooks.has(examId) && (
+                  <ExamCardAction href={patternBookHref(examId)} label="패턴 기본서" examTitle={exam.title} prefetch={false} />
+                )}
               </div>
             </article>
             );

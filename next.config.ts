@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
     "/history/library": ["./data/history-library/*.json.gz"],
     "/api/pc-access/history-library": ["./data/history-library/records.json.gz"],
     "/api/pc-access/history-figures/**": ["./data/history-library/media/*"],
+    "/pattern-books/**": ["./data/pattern-books/*.json.gz"],
+    "/api/pc-access/pattern-book-figures/**": ["./data/pattern-books/firefighter--*.json.gz", "./data/pattern-books/media/**/*"],
     "/api/exam-sources": ["./data/exam-source-previews.json.gz", "./data/history-source-previews.json.gz"],
     "/api/pc-access/study": ["./data/pc-pro-study/*.json.gz"],
     "/api/pc-access/question-data": [

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PC_APPS } from "@/lib/pc-access/catalog";
 import { PC_STUDY_FEATURES } from "@/lib/pc-access/study-features";
+import { patternBookHref } from "@/lib/pattern-books/catalog";
 import { AppStoreButtons } from "@/components/ui/AppStoreButtons";
 import { appServiceFeatures } from "@/lib/app-service-features";
 import { appStoreLinksForScope } from "@/lib/constants";
@@ -79,6 +80,12 @@ export default function PcProPage() {
             앱에 새로 추가되는 핵심 학습 기능도 웹에서 이용할 수 있도록 PC Pro에 순차적으로 반영해 나갈 예정이에요.
           </p>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+            <li className="rounded-xl border border-mist bg-paper p-3">
+              <Link href={patternBookHref()} className="font-semibold text-carbon hover:underline">패턴 기본서</Link>
+              <p className="mt-1 text-body-sm leading-relaxed text-smoke">
+                기출을 판단하는 기준을 절별로 읽고 연결된 문제를 풀어 보세요. 첫 편을 미리 볼 수 있고, 연결한 과목은 전 범위를 읽을 수 있어요.
+              </p>
+            </li>
             <li className="rounded-xl border border-mist bg-paper p-3">
               <p className="font-semibold text-ink">칠판 강의·교재</p>
               <p className="mt-1 text-body-sm leading-relaxed text-smoke">

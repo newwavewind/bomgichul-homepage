@@ -1,0 +1,224 @@
+import Link from "next/link";
+import type { PatternBookContents, PatternEdition, PatternSection, PatternSectionSummary } from "@/lib/pattern-books/types";
+import { PatternBookControls, PatternBookPreface, PatternBookResume } from "./PatternBookControls";
+import { PatternReferences, PatternSources, PatternStudyRule, PatternVisuals } from "./PatternBookStudy";
+import styles from "./pattern-book.module.css";
+
+type BookNavigation = {
+  book: PatternBookContents;
+  edition: PatternEdition;
+  sectionHref: (id: string) => string;
+  editionHref: (edition: PatternEdition) => string;
+};
+
+const editions = [
+  { id: "basic", title: "기본서", description: "설명 · 비교표 · 기출 풀이" },
+  { id: "month", title: "1달 전", description: "모든 패턴 + 함정" },
+  { id: "week", title: "1주 전", description: "★★ 이상 · 한 줄씩" },
+] as const;
+
+function isSupplement(id: string) {
+  return id.endsWith("-tables-and-numbers");
+}
+
+function isInEdition(section: PatternSectionSummary, edition: PatternEdition, keepEmpty: boolean) {
+  if (isSupplement(section.id)) return edition === "basic";
+  return edition !== "week" || keepEmpty || section.frequentCount > 0;
+}
+
+function EditionSwitch({ edition, editionHref, compact = false }: Pick<BookNavigation, "edition" | "editionHref">
+  & { compact?: boolean }) {
+  return <nav className={styles.editions} aria-label="기본서 두께">
+    {editions.map(({ id, title, description }) => <Link href={editionHref(id)} prefetch={false} key={id} aria-current={edition === id ? "page" : undefined}>
+      <strong>{title}</strong>{!compact && <small>{description}</small>}
+    </Link>)}
+  </nav>;
+}
+
+function LockIcon() {
+  return <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none"
+    stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
+    <rect x="3.5" y="7.5" width="9" height="6" rx="1" /><path d="M5.5 7.5v-2a2.5 2.5 0 1 1 5 0v2" />
+  </svg>;
+}
+
+function TocRow({ section, edition, href, current, keepEmpty }: {
+  section: PatternSectionSummary; edition: PatternEdition; href: string; current?: boolean; keepEmpty: boolean;
+}) {
+  const count = edition === "week" ? section.frequentCount : section.patternCount;
+  if (!isInEdition(section, edition, keepEmpty)) return <span aria-disabled="true" className={styles.tocRow}>
+    <span className={styles.tocRowTitle}>{section.title}</span>
+    <span className={styles.tocRowCount}>{isSupplement(section.id) ? "기본서 두께에서" : "패턴 0"}</span>
+  </span>;
+  return <Link className={styles.tocRow} href={href} prefetch={false} aria-current={current ? "page" : undefined}>
+    <span className={styles.tocRowTitle}>{section.title}</span>
+    <span className={styles.tocRowCount}>
+      {section.locked && <><LockIcon /><span className="sr-only">잠김</span></>}
+      {!isSupplement(section.id) && `패턴 ${count.toLocaleString("ko-KR")}`}
+    </span>
+  </Link>;
+}
+
+function TableOfContents({ book, edition, sectionHref, active }: Pick<BookNavigation, "book" | "edition" | "sectionHref">
+  & { active?: string }) {
+  return <nav className={active ? styles.sidebar : styles.toc} aria-label="기본서 차례">
+    <h2 className={styles.tocTitle}>차 례</h2>
+    {book.volumes.map((volume, index) => {
+      const count = edition === "week" ? volume.frequentCount : volume.patternCount;
+      const title = <>
+        <span className={styles.volumeNumber}>제{index + 1}편</span>
+        <strong>{volume.title}</strong>
+        <span className={styles.volumeCount}>{count.toLocaleString("ko-KR")}패턴</span>
+      </>;
+      const sections = <ol className={styles.tocList}>
+        {volume.sections.map(section => <li key={section.id}>
+          <TocRow section={section} edition={edition} href={sectionHref(section.id)} current={section.id === active}
+            keepEmpty={book.site === "history"} />
+        </li>)}
+      </ol>;
+      return active ? <details key={volume.id} className={styles.volume} open={volume.sections.some(s => s.id === active)}>
+        <summary className={styles.volumeTitle}>{title}</summary>{sections}
+      </details> : <section key={volume.id} className={styles.volume}>
+        <h3 className={styles.volumeTitle}>{title}</h3>{sections}
+      </section>;
+    })}
+  </nav>;
+}
+
+function Preface({ preface }: { preface: NonNullable<PatternBookContents["preface"]> }) {
+  return <PatternBookPreface>
+    <p className={styles.kicker}>머리말</p>
+    <h2>{preface.title}</h2>
+    {preface.intro.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+    {preface.sections.map(({ title, paragraphs }, index) => <section key={index}>
+      <h3>{title}</h3>
+      {paragraphs.map((paragraph, i) => <p key={i}>{paragraph}</p>)}
+    </section>)}
+  </PatternBookPreface>;
+}
+
+function bookTitle(title: string) {
+  return title.endsWith("패턴 기본서") ? title : `${title} · 패턴 기본서`;
+}
+
+export function PatternBookCover({ book, edition, sectionHref, editionHref, subjectsHref }: BookNavigation & {
+  subjectsHref?: string;
+}) {
+  const available = (section: PatternSectionSummary) => !section.locked && isInEdition(section, edition, book.site === "history");
+  const first = book.volumes.find(volume => volume.sections.some(available));
+  const start = first?.sections.find(available);
+  return <div className={`${styles.book} ${styles.coverLayout}`}>
+    <div className={styles.coverGroup} data-subject-selector={subjectsHref ? "true" : undefined}>
+      <section className={styles.cover} aria-labelledby="pattern-book-cover-title">
+        <p className={styles.kicker}>봄기출 · 기출 판단 패턴집</p>
+        {subjectsHref && <Link className={styles.subjectSwitch} href={subjectsHref} prefetch={false}>과목 변경 <span aria-hidden="true">›</span></Link>}
+        <h1 id="pattern-book-cover-title">{bookTitle(book.title)}</h1>
+        <p className={styles.coverMeta}>
+          <span>{book.subtitle ?? book.examTitle}</span>
+          <span>패턴 <b>{book.patternCount.toLocaleString("ko-KR")}</b>개</span>
+          <span><span className={styles.coverStars} role="img" aria-label="별 세 개">★★★</span> <b>{book.threeStarCount.toLocaleString("ko-KR")}</b>개</span>
+          {book.examCount > 0 && <span>기출 <b>{book.examCount.toLocaleString("ko-KR")}</b>문항</span>}
+          <span>절 <b>{book.sectionCount.toLocaleString("ko-KR")}</b>개</span>
+        </p>
+        {first && start && <PatternBookResume bookKey={`${book.site}/${book.id}`} fallback={{
+          href: sectionHref(start.id), title: `${first.title} › ${start.title}`,
+        }} />}
+      </section>
+      {book.preface && <Preface preface={book.preface} />}
+    </div>
+    <EditionSwitch edition={edition} editionHref={editionHref} />
+    <TableOfContents book={book} edition={edition} sectionHref={sectionHref} />
+  </div>;
+}
+
+function ReaderPage({ book, section, edition, partNumber, partTitle, sectionNumber, pageNumber, pageCount }: {
+  book: PatternBookContents; section: PatternSection; edition: PatternEdition;
+  partNumber: number; partTitle: string; sectionNumber: number; pageNumber: number; pageCount: number;
+}) {
+  const supplement = isSupplement(section.id);
+  const view = supplement ? "basic" : edition;
+  const rules = view === "week" ? section.rules.filter(rule => (rule.occurrenceCount
+    ?? new Set(rule.references?.filter(reference => !reference.related).map(reference => reference.id.split("#")[0])).size) >= 2) : section.rules;
+  const directReferences = section.references ?? [];
+  const references = new Map(
+    [...directReferences, ...section.rules.flatMap(rule => rule.references ?? [])]
+      .filter(reference => !reference.related).map(reference => [reference.id.split("#")[0], reference]),
+  );
+  const sessions = new Set([...references.values()].flatMap(reference => reference.label.match(/제\d+회|\d{4}년/u)?.[0] ?? []));
+  const backgroundInConcept = book.site === "history" && rules.length > 0;
+  return <article className={styles.paper} aria-labelledby="pattern-section-title">
+    <p className={styles.running}>
+      <span>제{partNumber}편 {partTitle}</span><span>{bookTitle(book.title)}</span>
+    </p>
+    <header>
+      <p className={styles.sectionMeta}><span>{supplement ? "정리" : `제${sectionNumber}절`}</span><span>{pageNumber} / {pageCount}</span></p>
+      <h2 className={styles.sectionTitle} id="pattern-section-title">{section.title}</h2>
+      {view !== "week" && section.intro.map((paragraph, index) => <p className={styles.intro} key={index}>{paragraph}</p>)}
+      {view !== "week" && section.examFocus.length > 0 && <div className={styles.focus}>
+        <h3>출제 포인트</h3>
+        {section.examFocus.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+        {references.size > 0 && <small>이 절 근거 기출 {references.size}문항{
+          sessions.size > 0 && ` · ${sessions.size}${book.site === "history" ? "개 회차" : "개년"}`
+        }</small>}
+      </div>}
+      {view === "basic" && <>
+        <PatternVisuals visual={section.visual} visuals={section.visuals} />
+        {!backgroundInConcept && section.background?.length ? (
+          <div className={styles.background}>
+            {section.background.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+            <PatternSources sources={section.backgroundSources} />
+          </div>
+        ) : null}
+      </>}
+      {view !== "week" && <PatternReferences references={directReferences} />}
+    </header>
+    {rules.length ? (
+      <div className={styles.rules}>{rules.map((rule, index) => {
+        const showBackground = backgroundInConcept && index === 0;
+        return <PatternStudyRule key={rule.id} rule={rule} edition={view}
+          background={showBackground ? section.background : undefined}
+          backgroundSources={showBackground && section.background?.length ? section.backgroundSources : undefined} />;
+      })}</div>
+    ) : view === "week" ? <p className={styles.intro}>이 절에는 두 번 이상 출제된 패턴이 없습니다.</p> : null}
+    <p className={styles.folio} aria-label={`${pageNumber}쪽`}>{pageNumber}</p>
+  </article>;
+}
+
+export function PatternBookReader({ book, section, edition, sectionHref, editionHref, coverHref, homeHref }: BookNavigation & {
+  section: PatternSection; coverHref: string; homeHref?: string;
+}) {
+  const partIndex = book.volumes.findIndex(volume => volume.sections.some(candidate => candidate.id === section.id));
+  const volume = book.volumes[partIndex];
+  const sectionNumber = (volume?.sections.findIndex(candidate => candidate.id === section.id) ?? 0) + 1;
+  const sections = book.volumes.flatMap(candidate => candidate.sections).filter(candidate =>
+    section.id === candidate.id || isInEdition(candidate, edition, book.site === "history"),
+  );
+  const pageIndex = sections.findIndex(candidate => candidate.id === section.id);
+  const previous = sections[pageIndex - 1];
+  const next = sections[pageIndex + 1];
+
+  return <div className={styles.book}>
+    <PatternBookControls title="패턴 기본서" bookKey={`${book.site}/${book.id}`}
+      href={sectionHref(section.id)} sectionTitle={volume ? `${volume.title} › ${section.title}` : section.title} homeHref={homeHref}>
+      <div className={styles.readingBar}>
+        <Link className={styles.contentsLink} href={coverHref} prefetch={false}>
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
+            strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>
+          목차
+        </Link>
+        <EditionSwitch compact edition={edition} editionHref={editionHref} />
+      </div>
+      <div className={styles.readingLayout}>
+        <TableOfContents book={book} edition={edition} sectionHref={sectionHref} active={section.id} />
+        <div className={styles.readingMain}>
+          <ReaderPage key={`${section.id}/${edition}`} book={book} section={section} edition={edition} partNumber={partIndex + 1}
+            partTitle={volume?.title ?? ""} sectionNumber={sectionNumber} pageNumber={pageIndex + 1} pageCount={sections.length} />
+          {(previous || next) && <nav className={styles.pager} aria-label="절 넘기기">
+            {previous && <Link href={sectionHref(previous.id)} prefetch={false}><span>‹ 앞 절</span><strong>{previous.title}</strong></Link>}
+            {next && <Link className={styles.nextPage} href={sectionHref(next.id)} prefetch={false}><span>다음 절 ›</span><strong>{next.title}</strong></Link>}
+          </nav>}
+        </div>
+      </div>
+    </PatternBookControls>
+  </div>;
+}
