@@ -9,6 +9,8 @@ import HanjaCharsPanel from './HanjaCharsPanel';
 import './hanja-term.css';
 import './glossary.css';
 
+type HanjaEntry = Pick<GlossaryTerm, 'term' | 'hanja'>;
+
 function GlossaryDialog({ title, onClose, children, hanja }: {
   title: string; onClose: () => void; children: ReactNode; hanja?: boolean;
 }) {
@@ -29,7 +31,7 @@ function GlossaryDialog({ title, onClose, children, hanja }: {
   </dialog>;
 }
 
-function HanjaDialog({ term, siblings, onClose }: { term: string; siblings: GlossaryTerm[]; onClose: () => void }) {
+function HanjaDialog({ term, siblings, onClose }: { term: string; siblings: HanjaEntry[]; onClose: () => void }) {
   const terms = siblings.filter(value => value.hanja);
   const [index, setIndex] = useState(Math.max(terms.findIndex(value => value.term === term), 0));
   const active = terms[index];
@@ -50,7 +52,7 @@ function HanjaDialog({ term, siblings, onClose }: { term: string; siblings: Glos
   </GlossaryDialog>;
 }
 
-export function GlossaryHanjaButton({ entry, siblings }: { entry: GlossaryTerm; siblings: GlossaryTerm[] }) {
+export function GlossaryHanjaButton({ entry, siblings }: { entry: HanjaEntry; siblings: HanjaEntry[] }) {
   const [open, setOpen] = useState(false);
   if (!entry.hanja) return null;
   return <>
