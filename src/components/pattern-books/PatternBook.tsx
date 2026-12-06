@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { isPatternBookSupplement, isPatternSectionInEdition, type PatternReadingSpread } from "@/lib/pattern-books/reading";
 import type { PatternBookContents, PatternEdition, PatternSection, PatternSectionSummary } from "@/lib/pattern-books/types";
 import { PatternBookControls, PatternBookPreface, PatternBookResume } from "./PatternBookControls";
 import { PatternReferences, PatternSources, PatternStudyRule, PatternVisuals } from "./PatternBookStudy";
+import { PatternBookReadingSurface } from "./PatternBookTurn";
 import styles from "./pattern-book.module.css";
 
 type BookNavigation = {
@@ -16,15 +18,6 @@ const editions = [
   { id: "month", title: "1달 전", description: "모든 패턴 + 함정" },
   { id: "week", title: "1주 전", description: "★★ 이상 · 한 줄씩" },
 ] as const;
-
-function isSupplement(id: string) {
-  return id.endsWith("-tables-and-numbers");
-}
-
-function isInEdition(section: PatternSectionSummary, edition: PatternEdition, keepEmpty: boolean) {
-  if (isSupplement(section.id)) return edition === "basic";
-  return edition !== "week" || keepEmpty || section.frequentCount > 0;
-}
 
 function EditionSwitch({ edition, editionHref, compact = false }: Pick<BookNavigation, "edition" | "editionHref">
   & { compact?: boolean }) {
@@ -46,15 +39,15 @@ function TocRow({ section, edition, href, current, keepEmpty }: {
   section: PatternSectionSummary; edition: PatternEdition; href: string; current?: boolean; keepEmpty: boolean;
 }) {
   const count = edition === "week" ? section.frequentCount : section.patternCount;
-  if (!isInEdition(section, edition, keepEmpty)) return <span aria-disabled="true" className={styles.tocRow}>
+  if (!isPatternSectionInEdition(section, edition, keepEmpty)) return <span aria-disabled="true" className={styles.tocRow}>
     <span className={styles.tocRowTitle}>{section.title}</span>
-    <span className={styles.tocRowCount}>{isSupplement(section.id) ? "기본서 두께에서" : "패턴 0"}</span>
+    <span className={styles.tocRowCount}>{isPatternBookSupplement(section.id) ? "기본서 두께에서" : "패턴 0"}</span>
   </span>;
   return <Link className={styles.tocRow} href={href} prefetch={false} aria-current={current ? "page" : undefined}>
     <span className={styles.tocRowTitle}>{section.title}</span>
     <span className={styles.tocRowCount}>
       {section.locked && <><LockIcon /><span className="sr-only">잠김</span></>}
-      {!isSupplement(section.id) && `패턴 ${count.toLocaleString("ko-KR")}`}
+      {!isPatternBookSupplement(section.id) && `패턴 ${count.toLocaleString("ko-KR")}`}
     </span>
   </Link>;
 }
@@ -104,7 +97,7 @@ function bookTitle(title: string) {
 export function PatternBookCover({ book, edition, sectionHref, editionHref, subjectsHref }: BookNavigation & {
   subjectsHref?: string;
 }) {
-  const available = (section: PatternSectionSummary) => !section.locked && isInEdition(section, edition, book.site === "history");
+  const available = (section: PatternSectionSummary) => !section.locked && isPatternSectionInEdition(section, edition, book.site === "history");
   const first = book.volumes.find(volume => volume.sections.some(available));
   const start = first?.sections.find(available);
   return <div className={`${styles.book} ${styles.coverLayout}`}>
@@ -131,11 +124,11 @@ export function PatternBookCover({ book, edition, sectionHref, editionHref, subj
   </div>;
 }
 
-function ReaderPage({ book, section, edition, partNumber, partTitle, sectionNumber, pageNumber, pageCount }: {
+function ReaderPage({ book, section, edition, partNumber, partTitle, sectionNumber, pageNumber, pageCount, facing = false }: {
   book: PatternBookContents; section: PatternSection; edition: PatternEdition;
-  partNumber: number; partTitle: string; sectionNumber: number; pageNumber: number; pageCount: number;
+  partNumber: number; partTitle: string; sectionNumber: number; pageNumber: number; pageCount: number; facing?: boolean;
 }) {
-  const supplement = isSupplement(section.id);
+  const supplement = isPatternBookSupplement(section.id);
   const view = supplement ? "basic" : edition;
   const rules = view === "week" ? section.rules.filter(rule => (rule.occurrenceCount
     ?? new Set(rule.references?.filter(reference => !reference.related).map(reference => reference.id.split("#")[0])).size) >= 2) : section.rules;
@@ -146,13 +139,14 @@ function ReaderPage({ book, section, edition, partNumber, partTitle, sectionNumb
   );
   const sessions = new Set([...references.values()].flatMap(reference => reference.label.match(/제\d+회|\d{4}년/u)?.[0] ?? []));
   const backgroundInConcept = book.site === "history" && rules.length > 0;
-  return <article className={styles.paper} aria-labelledby="pattern-section-title">
+  const headingId = facing ? "pattern-facing-section-title" : "pattern-section-title";
+  return <article className={styles.paper} aria-labelledby={headingId}>
     <p className={styles.running}>
       <span>제{partNumber}편 {partTitle}</span><span>{bookTitle(book.title)}</span>
     </p>
     <header>
       <p className={styles.sectionMeta}><span>{supplement ? "정리" : `제${sectionNumber}절`}</span><span>{pageNumber} / {pageCount}</span></p>
-      <h2 className={styles.sectionTitle} id="pattern-section-title">{section.title}</h2>
+      <h2 className={styles.sectionTitle} id={headingId}>{section.title}</h2>
       {view !== "week" && section.intro.map((paragraph, index) => <p className={styles.intro} key={index}>{paragraph}</p>)}
       {view !== "week" && section.examFocus.length > 0 && <div className={styles.focus}>
         <h3>출제 포인트</h3>
@@ -176,6 +170,7 @@ function ReaderPage({ book, section, edition, partNumber, partTitle, sectionNumb
       <div className={styles.rules}>{rules.map((rule, index) => {
         const showBackground = backgroundInConcept && index === 0;
         return <PatternStudyRule key={rule.id} rule={rule} edition={view}
+          anchorPrefix={facing ? "pattern-facing" : undefined}
           background={showBackground ? section.background : undefined}
           backgroundSources={showBackground && section.background?.length ? section.backgroundSources : undefined} />;
       })}</div>
@@ -184,22 +179,14 @@ function ReaderPage({ book, section, edition, partNumber, partTitle, sectionNumb
   </article>;
 }
 
-export function PatternBookReader({ book, section, edition, sectionHref, editionHref, coverHref, homeHref }: BookNavigation & {
-  section: PatternSection; coverHref: string; homeHref?: string;
+export function PatternBookReader({ book, section, facingSection, spread, edition, sectionHref, editionHref, coverHref, homeHref }: BookNavigation & {
+  section: PatternSection; facingSection?: PatternSection; spread: PatternReadingSpread; coverHref: string; homeHref?: string;
 }) {
-  const partIndex = book.volumes.findIndex(volume => volume.sections.some(candidate => candidate.id === section.id));
-  const volume = book.volumes[partIndex];
-  const sectionNumber = (volume?.sections.findIndex(candidate => candidate.id === section.id) ?? 0) + 1;
-  const sections = book.volumes.flatMap(candidate => candidate.sections).filter(candidate =>
-    section.id === candidate.id || isInEdition(candidate, edition, book.site === "history"),
-  );
-  const pageIndex = sections.findIndex(candidate => candidate.id === section.id);
-  const previous = sections[pageIndex - 1];
-  const next = sections[pageIndex + 1];
+  const { current, facing, previous, previousSpread, nextSpread, pageNumber, pageCount } = spread;
 
-  return <div className={styles.book}>
+  return <div className={`${styles.book} ${styles.readerBook}`}>
     <PatternBookControls title="패턴 기본서" bookKey={`${book.site}/${book.id}`}
-      href={sectionHref(section.id)} sectionTitle={volume ? `${volume.title} › ${section.title}` : section.title} homeHref={homeHref}>
+      href={sectionHref(section.id)} sectionTitle={`${current.partTitle} › ${section.title}`} homeHref={homeHref}>
       <div className={styles.readingBar}>
         <Link className={styles.contentsLink} href={coverHref} prefetch={false}>
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
@@ -211,12 +198,29 @@ export function PatternBookReader({ book, section, edition, sectionHref, edition
       <div className={styles.readingLayout}>
         <TableOfContents book={book} edition={edition} sectionHref={sectionHref} active={section.id} />
         <div className={styles.readingMain}>
-          <ReaderPage key={`${section.id}/${edition}`} book={book} section={section} edition={edition} partNumber={partIndex + 1}
-            partTitle={volume?.title ?? ""} sectionNumber={sectionNumber} pageNumber={pageIndex + 1} pageCount={sections.length} />
-          {(previous || next) && <nav className={styles.pager} aria-label="절 넘기기">
-            {previous && <Link href={sectionHref(previous.id)} prefetch={false}><span>‹ 앞 절</span><strong>{previous.title}</strong></Link>}
-            {next && <Link className={styles.nextPage} href={sectionHref(next.id)} prefetch={false}><span>다음 절 ›</span><strong>{next.title}</strong></Link>}
-          </nav>}
+          <PatternBookReadingSurface
+            previous={previous ? { title: previous.summary.title, href: sectionHref(previous.summary.id) } : undefined}
+            next={facing ? { title: facing.summary.title, href: sectionHref(facing.summary.id) } : undefined}
+            previousSpread={previousSpread ? { title: previousSpread.summary.title, href: sectionHref(previousSpread.summary.id) } : undefined}
+            nextSpread={nextSpread ? { title: nextSpread.summary.title, href: sectionHref(nextSpread.summary.id) } : undefined}
+          >
+            <ReaderPage key={`${section.id}/${edition}`} book={book} section={section} edition={edition} partNumber={current.partNumber}
+              partTitle={current.partTitle} sectionNumber={current.sectionNumber} pageNumber={pageNumber} pageCount={pageCount} />
+            {facing && (facingSection || facing.summary.locked) && <div className={styles.facingPage}>
+              {facingSection ? <ReaderPage key={`${facingSection.id}/${edition}`} book={book} section={facingSection} edition={edition}
+                partNumber={facing.partNumber} partTitle={facing.partTitle} sectionNumber={facing.sectionNumber}
+                pageNumber={pageNumber + 1} pageCount={pageCount} facing />
+                : <article className={`${styles.paper} ${styles.lockedPaper}`} aria-labelledby="pattern-facing-section-title">
+                  <p className={styles.running}>
+                    <span>제{facing.partNumber}편 {facing.partTitle}</span><span>{bookTitle(book.title)}</span>
+                  </p>
+                  <p className={styles.sectionMeta}><span>{isPatternBookSupplement(facing.summary.id) ? "정리" : `제${facing.sectionNumber}절`}</span><span>{pageNumber + 1} / {pageCount}</span></p>
+                  <h2 className={styles.sectionTitle} id="pattern-facing-section-title">{facing.summary.title}</h2>
+                  <Link href={sectionHref(facing.summary.id)} prefetch={false}><LockIcon /> PC Pro로 열기</Link>
+                  <p className={styles.folio} aria-label={`${pageNumber + 1}쪽`}>{pageNumber + 1}</p>
+                </article>}
+            </div>}
+          </PatternBookReadingSurface>
         </div>
       </div>
     </PatternBookControls>

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { patternBookAccess } from "./access";
 import { patternBookContents, patternSectionForViewer } from "./content";
+import { patternReadingSpread } from "./reading";
 import type { PatternBook } from "./types";
 import { hasPcPro } from "@/lib/pc-access/pro";
 import { getPcViewer } from "@/lib/pc-access/session";
@@ -24,6 +25,8 @@ const book: PatternBook = {
   volumes: [
     { id: "early", title: "선사 시대", sections: [
       { id: "sample", title: "청동기", intro: ["공개 개괄"], examFocus: ["무료 출제 포인트"], rules: [rule] },
+      { id: "iron", title: "철기", intro: [], examFocus: [], rules: [] },
+      { id: "early-tables-and-numbers", title: "대비표", intro: [], examFocus: [], rules: [] },
     ] },
     { id: "ancient", title: "삼국 시대", sections: [
       { id: "paid", title: "고구려", intro: ["보호 개괄"], examFocus: ["보호 출제 포인트"], rules: [{ ...rule, statement: "보호 패턴 본문" }] },
@@ -49,6 +52,25 @@ describe("pattern book server projection", () => {
     expect(references?.[0].stem).toBe("무료 발문");
     expect(references?.[1]).toEqual({ id: "connected-exam", label: "제80회 1번", proOnly: true });
     expect(patternSectionForViewer(book, "sample", true)?.section?.rules[0].references?.[1].stem).toBe("보호 발문");
+  });
+
+  it("pairs sections in edition order and keeps the purchase boundary on the facing page", () => {
+    const contents = patternBookContents(book, false);
+    const first = patternReadingSpread(contents, "basic", "sample");
+    expect(first?.facing?.summary.id).toBe("iron");
+    expect(first?.nextSpread?.summary.id).toBe("early-tables-and-numbers");
+    expect(first?.previous).toBeUndefined();
+
+    const month = patternReadingSpread(contents, "month", "iron");
+    expect(month?.facing?.summary).toMatchObject({ id: "paid", locked: true });
+
+    const week = patternReadingSpread({ ...contents, site: "public-service" }, "week", "sample");
+    expect(week?.facing?.summary.id).toBe("paid");
+    expect(week?.nextSpread).toBeUndefined();
+
+    const end = patternReadingSpread(contents, "basic", "marked");
+    expect(end?.facing).toBeUndefined();
+    expect(end?.previousSpread?.summary.id).toBe("early-tables-and-numbers");
   });
 });
 

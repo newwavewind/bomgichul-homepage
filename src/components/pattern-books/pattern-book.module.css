@@ -172,6 +172,7 @@
 
 .prefacePaper,
 .paper,
+.lockedPaper,
 .toc,
 .sidebar {
   border: 1px solid var(--edge);
@@ -396,6 +397,7 @@
 .contentsLink { padding-inline: 12px; box-shadow: 0 1px 0 var(--edge); }
 .readingLayout { display: grid; grid-template-columns: minmax(220px, 28%) minmax(0, 1fr); gap: 20px; align-items: start; }
 .readingMain { min-width: 0; }
+.facingPage, .spreadPager { display: none; }
 
 .sidebar {
   position: sticky;
@@ -415,6 +417,25 @@
 .sidebar .tocRowCount { font-size: .68rem; }
 
 .paper { padding: clamp(20px, 3.7vw, 40px); }
+
+.lockedPaper {
+  display: flex;
+  flex-direction: column;
+  padding: 28px;
+}
+
+.lockedPaper a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+  margin-top: 14px;
+  color: var(--accent);
+  font-size: .85rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 
 .running, .sectionMeta {
   display: flex;
@@ -622,7 +643,7 @@
 .disclosureBody h4 { font-family: var(--sans); font-weight: 750; }
 .disclosureBody p + p { margin-top: 5px; }
 .disclosureBody .sourceLink { display: inline-block; margin-top: 5px; }
-.hanja { color: var(--sub); font-family: var(--serif); font-weight: 450; }
+.termHeading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px; }
 
 .references { margin-top: 8px; }
 .references > ul { display: grid; gap: 5px; margin: 7px 0 0; padding: 0; list-style: none; }
@@ -728,6 +749,234 @@
 .pager .nextPage { grid-column: 2; text-align: right; }
 .pager a:hover { border-color: var(--accent); }
 .pager span { color: var(--accent); font-size: .77rem; font-weight: 750; }
+
+.pager.spreadPager { display: none; }
+
+.spread {
+  position: relative;
+  perspective: 2800px;
+  perspective-origin: 50% 38%;
+  transform-style: preserve-3d;
+}
+
+.turnOverlay {
+  pointer-events: none;
+  position: fixed;
+  z-index: 80;
+  overflow: visible;
+  perspective: 2800px;
+  perspective-origin: 50% 38%;
+}
+
+.turnStage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+
+.turnUnder {
+  position: absolute;
+  overflow: hidden;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+  box-shadow: 0 1px 0 #00000008;
+}
+
+.turnOverlay[data-wide="true"] .turnUnderLeft {
+  border-radius: 5px 2px 2px 5px;
+  background:
+    linear-gradient(to left, #0000000a, transparent 18px),
+    var(--paper);
+}
+
+.turnOverlay[data-wide="true"] .turnUnderRight {
+  border-radius: 2px 5px 5px 2px;
+  background:
+    linear-gradient(to right, #0000000a, transparent 18px),
+    var(--paper);
+}
+
+.turnUnder > :is(.paper, .lockedPaper) {
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.turnSpine {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(90deg, #00000014, #00000008 45%, #00000014);
+  opacity: .55;
+}
+
+.turnLeaf {
+  position: absolute;
+  z-index: 4;
+  transform-style: preserve-3d;
+  will-change: transform;
+  border-radius: 5px;
+}
+
+.turnOverlay[data-wide="true"][data-direction="next"] .turnLeaf {
+  border-radius: 2px 5px 5px 2px;
+}
+
+.turnOverlay[data-wide="true"][data-direction="prev"] .turnLeaf {
+  border-radius: 5px 2px 2px 5px;
+}
+
+.turnFaceFront,
+.turnFaceBack {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: inherit;
+}
+
+.turnFaceFront {
+  z-index: 2;
+  transform: rotateY(0deg) translateZ(0.5px);
+}
+
+.turnFaceBack {
+  z-index: 1;
+  transform: rotateY(180deg) translateZ(0.5px);
+  background: var(--paper);
+}
+
+.turnFaceFront > :is(.paper, .lockedPaper),
+.turnFaceBack > :is(.paper, .lockedPaper) {
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.turnGloss {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  border-radius: inherit;
+  transform: translateZ(1px);
+  backface-visibility: hidden;
+  background:
+    linear-gradient(105deg, #ffffffb8 0%, #ffffff00 26%, #00000010 58%, #00000000 78%);
+  opacity: .2;
+}
+
+.turnOverlay[data-direction="prev"] .turnGloss {
+  background:
+    linear-gradient(255deg, #ffffffb8 0%, #ffffff00 26%, #00000010 58%, #00000000 78%);
+}
+
+.turnEdge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 4;
+  width: 14px;
+  pointer-events: none;
+  transform: translateZ(1.2px);
+  backface-visibility: hidden;
+  opacity: .2;
+}
+
+.turnOverlay[data-direction="next"] .turnEdge {
+  left: 0;
+  background: linear-gradient(90deg, #00000028, #00000000);
+}
+
+.turnOverlay[data-direction="prev"] .turnEdge {
+  right: 0;
+  background: linear-gradient(270deg, #00000028, #00000000);
+}
+
+.turnShade {
+  position: absolute;
+  inset: -4% -12%;
+  z-index: 0;
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 20% 50%, #00000038, transparent 66%);
+  filter: blur(14px);
+  opacity: 0;
+  transform: translateZ(-2px);
+}
+
+.turnOverlay[data-direction="prev"] .turnShade {
+  background: radial-gradient(ellipse at 80% 50%, #00000038, transparent 66%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turnOverlay { display: none !important; }
+}
+
+@media screen and (min-width: 1220px) {
+  .readerBook { max-width: 1540px; }
+
+  .readerBook .readingLayout {
+    grid-template-columns: clamp(220px, 17vw, 260px) minmax(0, 1fr);
+    gap: 22px;
+  }
+
+  .spread:has(> .facingPage) {
+    --spine: #3c2d1410;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  :global([data-theme="dark"]) .spread:has(> .facingPage) { --spine: #0004; }
+
+  .facingPage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  .spread:has(> .facingPage) > .paper,
+  .facingPage > :is(.paper, .lockedPaper) {
+    min-width: 0;
+    padding: 27px clamp(25px, 2.15vw, 34px) 24px;
+  }
+
+  .spread:has(> .facingPage) > .paper,
+  .facingPage > .paper {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .spread:has(> .facingPage) > .paper {
+    border-radius: 5px 2px 2px 5px;
+    background: linear-gradient(to left, var(--spine), transparent 18px), var(--paper);
+  }
+
+  .facingPage > :is(.paper, .lockedPaper) {
+    border-radius: 2px 5px 5px 2px;
+    background: linear-gradient(to right, var(--spine), transparent 18px), var(--paper);
+  }
+
+  .spread:has(> .facingPage) .folio { margin-top: auto; padding-top: 24px; }
+  .readerBook .singlePager { display: none; }
+  .readerBook .spreadPager { display: grid; }
+}
 
 @media (max-width: 760px) {
   .book { padding: 16px 13px 42px; }

@@ -6,7 +6,7 @@ import { gunzip } from "node:zlib";
 import { cache } from "react";
 import { findPatternBook } from "./catalog";
 import type {
-  PatternBook, PatternBookContents, PatternEdition, PatternExamReference, PatternRule, PatternSection,
+  PatternBook, PatternBookContents, PatternEdition, PatternExamReference, PatternRule,
 } from "./types";
 
 const decompress = promisify(gunzip);

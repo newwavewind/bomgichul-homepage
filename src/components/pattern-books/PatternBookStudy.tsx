@@ -1,6 +1,7 @@
 import type {
   PatternEdition, PatternExamReference, PatternFigure, PatternRule, PatternSource, PatternTerm, PatternVisual,
 } from "@/lib/pattern-books/types";
+import { GlossaryHanjaButton } from "@/components/pc-pro/glossary/GlossaryDetails";
 import { PatternImageZoom, PatternKeyword } from "./PatternBookControls";
 import styles from "./pattern-book.module.css";
 
@@ -136,12 +137,16 @@ export function PatternReferences({ references }: { references?: PatternExamRefe
 
 function PatternTerms({ terms }: { terms?: PatternTerm[] }) {
   if (!terms?.length) return null;
+  const hanjaTerms = terms.flatMap(({ label, hanja }) => hanja ? [{ term: label, hanja }] : []);
   return <div className={styles.terms}>
     {terms.map(({ label, hanja, description, tip, sources }) => (
       <details key={label} className={styles.chipDisclosure}>
         <summary>용어 · {label}</summary>
         <div className={styles.disclosureBody}>
-          <h4>{label} {hanja && <span className={styles.hanja}>{hanja}</span>}</h4>
+          <div className={styles.termHeading}>
+            <h4>{label}</h4>
+            {hanja && <GlossaryHanjaButton entry={{ term: label, hanja }} siblings={hanjaTerms} />}
+          </div>
           {description && <p>{description}</p>}
           {tip && <p>{tip}</p>}
           <PatternSources sources={sources} />
@@ -160,8 +165,8 @@ function PatternStatement({ text, highlight }: { text: string; highlight?: strin
   </p>;
 }
 
-export function PatternStudyRule({ rule, edition, background, backgroundSources }: {
-  rule: PatternRule; edition: PatternEdition; background?: string[]; backgroundSources?: PatternSource[];
+export function PatternStudyRule({ rule, edition, background, backgroundSources, anchorPrefix = "pattern" }: {
+  rule: PatternRule; edition: PatternEdition; background?: string[]; backgroundSources?: PatternSource[]; anchorPrefix?: string;
 }) {
   const references = rule.references ?? [];
   const occurrences = new Map(references.filter(reference => !reference.related).map(reference => [reference.id.split("#")[0], reference]));
@@ -173,7 +178,7 @@ export function PatternStudyRule({ rule, edition, background, backgroundSources 
   const brief = edition === "week";
   const figures = rule.figures ?? [];
 
-  return <article className={styles.rule} id={`pattern-${rule.id}`}>
+  return <article className={styles.rule} id={`${anchorPrefix}-${rule.id}`}>
     {stars > 0 && <div className={styles.ruleStars}>
       <span role="img" aria-label={`중요도 별 ${stars}개`}>
         {"★".repeat(stars)}<span aria-hidden="true">{"★".repeat(3 - stars)}</span>

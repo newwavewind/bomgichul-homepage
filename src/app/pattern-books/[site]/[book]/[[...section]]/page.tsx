@@ -7,6 +7,7 @@ import { pcStudyPlanPath } from "@/lib/pc-access/study-context";
 import { findPatternBook, patternBookCatalog, patternBookHref } from "@/lib/pattern-books/catalog";
 import { patternBookAccess } from "@/lib/pattern-books/access";
 import { patternBookContents, patternEdition, patternSectionForViewer, readPatternBook } from "@/lib/pattern-books/content";
+import { patternReadingSpread } from "@/lib/pattern-books/reading";
 import type { PatternEdition } from "@/lib/pattern-books/types";
 
 export const dynamic = "force-dynamic";
@@ -43,8 +44,15 @@ export default async function PatternBookPage({ params, searchParams }: Props) {
 
   const selected = patternSectionForViewer(book, selectedId, entitled);
   if (!selected) notFound();
-  if (selected.section) return <PatternBookReader book={contents} section={selected.section} edition={edition}
-    sectionHref={sectionHref} editionHref={editionHref} coverHref={coverHref} homeHref={site === "history" ? undefined : coverHref} />;
+  if (selected.section) {
+    const spread = patternReadingSpread(contents, edition, selectedId);
+    if (!spread) notFound();
+    const facingSection = spread.facing && !spread.facing.summary.locked
+      ? patternSectionForViewer(book, spread.facing.summary.id, entitled)?.section
+      : undefined;
+    return <PatternBookReader book={contents} section={selected.section} facingSection={facingSection} spread={spread} edition={edition}
+      sectionHref={sectionHref} editionHref={editionHref} coverHref={coverHref} homeHref={site === "history" ? undefined : coverHref} />;
+  }
 
   const offer = book.offerIds.find(canLinkPcSubject);
   const planHref = offer ? pcStudyPlanPath(offer) : "/pc-pro";
