@@ -280,6 +280,7 @@ export function buildOrganizationJsonLd() {
       "https://play.google.com/store/apps/details?id=com.sanghyun.housing",
       "https://play.google.com/store/apps/details?id=com.sanghyun.socialworker",
       "https://play.google.com/store/apps/details?id=com.sanghyun.english",
+      "https://play.google.com/store/apps/details?id=com.sanghyun.history",
     ],
   };
 }

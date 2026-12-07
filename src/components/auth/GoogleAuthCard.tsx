@@ -176,7 +176,7 @@ export function GoogleAuthCard({
 
           <ul className="mb-6 grid gap-2 rounded-2xl bg-surface p-4 font-display text-body-sm text-ink">
             <li>✓ 웹 기능 전부 무료 · 구독·결제 없음</li>
-            <li>✓ 해설·오답노트·북마크·랜덤·복습</li>
+            <li>✓ 해설·오답노트·북마크·복습·모의고사</li>
             <li>✓ 복습 PDF 다운로드</li>
             <li>✓ 기기마다 이어서 학습 · Google·카카오 계정으로 시작</li>
           </ul>

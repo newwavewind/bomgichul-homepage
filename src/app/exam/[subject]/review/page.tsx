@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { EyebrowLabel, SectionHeading } from "@/components/ui/Typography";
 import { RandomPracticeRunner } from "@/components/exam/RandomPracticeRunner";
+import { StudyAnalyticsPanel } from "@/components/profile/StudyAnalyticsPanel";
 import { EXAM_SUBJECTS, ARCHIVE_SUBJECT_MAP, SITE_NAME } from "@/lib/constants";
 import { ROBOTS_NOINDEX } from "@/lib/seo";
 import type { ExamSubject } from "@/lib/exam-questions";
@@ -13,7 +14,7 @@ import { getBookmarksForUser } from "@/lib/bookmarks";
 import { buildDailyReviewQueue } from "@/lib/daily-review";
 import { getTodayDiary } from "@/lib/diary";
 import { getKSTDateString } from "@/lib/exam";
-import { getAttemptsForSubject, buildSubjectStudyStats } from "@/lib/study-analytics";
+import { getAttemptsForSubject, buildSubjectStudyStats, type SubjectStudyStats } from "@/lib/study-analytics";
 import { getUser } from "@/lib/auth";
 
 const VALID_SUBJECTS = EXAM_SUBJECTS.map((s) => s.value);
@@ -51,6 +52,7 @@ export default async function DailyReviewPage({ params }: ReviewPageProps) {
 
   let questions: ReturnType<typeof buildDailyReviewQueue> = [];
   let daysUntilExam: number | null = null;
+  let studyStats: SubjectStudyStats | null = null;
 
   if (user) {
     const [todayDiary, bookmarks, wrongAttempts, attempts] = await Promise.all([
@@ -61,7 +63,7 @@ export default async function DailyReviewPage({ params }: ReviewPageProps) {
     ]);
 
     daysUntilExam = todayDiary?.days_until_exam ?? null;
-    const stats = buildSubjectStudyStats(subject, attempts);
+    studyStats = buildSubjectStudyStats(subject, attempts);
     const subjectBookmarks = bookmarks.filter((b) => b.subject === subject);
 
     questions = buildDailyReviewQueue({
@@ -70,7 +72,7 @@ export default async function DailyReviewPage({ params }: ReviewPageProps) {
       daysUntilExam,
       wrongAttempts,
       bookmarks: subjectBookmarks,
-      stats,
+      stats: studyStats,
     });
   }
 
@@ -93,10 +95,20 @@ export default async function DailyReviewPage({ params }: ReviewPageProps) {
         </div>
 
         <div className="mb-6 flex flex-wrap gap-2"><PcSubjectTools site={"real-estate"} subject={subject} features={["ox", "audio"]} /></div>
+        {studyStats ? (
+          <div id="study-stats" className="mb-8 scroll-mt-24">
+            <StudyAnalyticsPanel
+              subject={subject}
+              categories={studyStats.categories}
+              years={studyStats.years}
+              totalAttempts={studyStats.totalAttempts}
+            />
+          </div>
+        ) : null}
         {!user ? (
           <div className="rounded-[var(--radius-cards)] border border-carbon bg-paper p-8 text-center">
             <p className="font-display text-body text-smoke">
-              복습·랜덤 연습은 무료예요. 로그인만 하면 바로 이용할 수 있어요.
+              오늘의 복습·학습 통계는 로그인하면 무료로 쓸 수 있어요. 랜덤 문제는 로그인 없이 바로 풀 수 있습니다.
             </p>
             <Link href="/login" className="mt-4 inline-block font-display text-body-sm font-medium text-electric-blue">
               무료로 로그인 →

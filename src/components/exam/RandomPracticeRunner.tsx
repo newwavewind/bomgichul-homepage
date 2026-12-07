@@ -93,7 +93,7 @@ export function RandomPracticeRunner({
       <div className="mb-4 h-1.5 w-full overflow-hidden rounded-full bg-mist">
         <div
           className="h-full rounded-full bg-[#6366f1] transition-all"
-          style={{ width: `${(index / total) * 100}%` }}
+          style={{ width: `${((index + 1) / total) * 100}%` }}
         />
       </div>
 

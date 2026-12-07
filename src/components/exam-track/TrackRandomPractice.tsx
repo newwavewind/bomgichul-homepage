@@ -206,10 +206,10 @@ export function TrackRandomPractice({
         >
           <div className="mb-4 flex items-center justify-between font-display text-body-sm text-fog">
             <span>{index + 1} / {questions.length}</span>
-            <span>{formatExamRefLabel(scope, current.year, current.sourceCode)} · {current.questionNo}번</span>
+            <span>{formatExamRefLabel(scope, current.year, current.sourceCode, current.questionNo)}</span>
           </div>
           <div className="mb-5 h-1.5 w-full overflow-hidden rounded-full bg-mist">
-            <div className="h-full rounded-full bg-[#6366f1] transition-all" style={{ width: `${(index / questions.length) * 100}%` }} />
+            <div className="h-full rounded-full bg-[#6366f1] transition-all" style={{ width: `${((index + 1) / questions.length) * 100}%` }} />
           </div>
           <TrackPracticeQuestion
             key={tocKey(current)}

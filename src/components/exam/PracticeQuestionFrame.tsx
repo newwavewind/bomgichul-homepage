@@ -7,12 +7,15 @@ export function PracticeQuestionFrame({
   total,
   onPrevious,
   onNext,
+  finishOnLast = true,
   children,
 }: {
   index: number;
   total: number;
   onPrevious: () => void;
   onNext: () => void;
+  /** false 이면 마지막에서 「다음」을 막고, 랜덤·모의처럼 결과로 넘기지 않는다 */
+  finishOnLast?: boolean;
   children: ReactNode;
 }) {
   const frameRef = useRef<HTMLElement>(null);
@@ -42,10 +45,11 @@ export function PracticeQuestionFrame({
         <button
           type="button"
           onClick={onNext}
+          disabled={!finishOnLast && index >= total - 1}
           aria-keyshortcuts="ArrowRight"
-          className="rounded-full bg-carbon px-5 py-2.5 font-display text-body-sm font-semibold text-paper"
+          className="rounded-full bg-carbon px-5 py-2.5 font-display text-body-sm font-semibold text-paper disabled:opacity-30"
         >
-          {index + 1 >= total ? "결과 보기" : "다음 문제"} →
+          {index + 1 >= total && finishOnLast ? "결과 보기" : "다음 문제"} →
         </button>
       </nav>
     </article>

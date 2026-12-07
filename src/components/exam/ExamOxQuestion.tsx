@@ -80,6 +80,8 @@ export function ExamOxQuestion({
   renderExplanation = true,
   embedded = false,
   keyboardShortcuts = false,
+  /** 모의고사 — 고르기만 하고 채점·해설은 제출 뒤로 미룬다 */
+  deferReveal = false,
   answerState,
   onAnswerStateChange,
   userId,
@@ -109,6 +111,7 @@ export function ExamOxQuestion({
   /** The surrounding reader provides the context and keeps grading local. */
   embedded?: boolean;
   keyboardShortcuts?: boolean;
+  deferReveal?: boolean;
   answerState?: ExamAnswerState;
   onAnswerStateChange?: (answer: ExamAnswerState) => void;
   /**
@@ -155,7 +158,10 @@ export function ExamOxQuestion({
   const [localAnswer, setLocalAnswer] = useState(UNANSWERED);
   const { selected, revealed } = answerState ?? localAnswer;
   const updateAnswer = onAnswerStateChange ?? setLocalAnswer;
-  const selectChoice = (choice: number) => updateAnswer({ selected: choice, revealed: false });
+  const selectChoice = (choice: number) => {
+    if (revealed) return;
+    updateAnswer({ selected: choice, revealed: false });
+  };
   // 해설을 이 컴포넌트가 그릴 때(랜덤 문제 등) 채점 뒤 각 선지 아래에 그 선지 해설을 붙인다
   const inlineExplanation = renderExplanation && revealed;
   const [previousExamId, setPreviousExamId] = useState(examId);
@@ -191,7 +197,7 @@ export function ExamOxQuestion({
    * 상태에서 할 수 있는 일도 없다. 앱에도 그 단추는 없다.
    */
   const reveal = () => {
-    if (revealed) return;
+    if (revealed || deferReveal) return;
     updateAnswer({ selected, revealed: true });
     if (!embedded && selected !== null && hasAnswerKey) {
       const result = acceptedChoices.includes(selected) ? "correct" : "wrong";
@@ -233,14 +239,15 @@ export function ExamOxQuestion({
       return;
     }
 
-    if (revealed) return;
     if (key === "Enter") {
       // A focused control still gets its native Enter behavior.
-      if (selected === null || hasNativeEnterAction(target)) return;
+      if (deferReveal || revealed || selected === null || hasNativeEnterAction(target)) return;
       event.preventDefault();
       reveal();
       return;
     }
+
+    if (revealed) return;
 
     const choiceButton = choicesRef.current?.querySelector<HTMLButtonElement>(
       'button[aria-keyshortcuts="' + key + '"]',
@@ -526,10 +533,16 @@ export function ExamOxQuestion({
         </p>
       ) : null}
 
+      {!revealed && initialAttemptResult ? (
+        <p className="rounded-2xl border border-mist bg-snow px-4 py-3 text-center font-display text-body-sm text-smoke" role="status">
+          이전에 {initialAttemptResult === "correct" ? "맞힌" : "틀린"} 문제예요. 다시 풀어 보세요.
+        </p>
+      ) : null}
+
       {/* 고른 뒤 한 번 더 누르면 채점된다는 것을 알린다. 알리지 않으면
           아무도 두 번 누르지 않는다 — 앱이 선지 아래에 두던 안내다. */}
       {/* 채점 전에만 남는다 — 채점하고 나면 안내도 단추도 할 일이 없다 */}
-      {!revealed ? (
+      {!revealed && !deferReveal ? (
         <>
           <p className="text-center font-system text-[13px] text-fog">
             번호를 고른 뒤 한 번 더 누르거나 아래 「정답 확인」을 누르세요
@@ -544,6 +557,11 @@ export function ExamOxQuestion({
             정답 확인
           </button>
         </>
+      ) : null}
+      {!revealed && deferReveal ? (
+        <p className="text-center font-system text-[13px] text-fog">
+          {selected === null ? "번호를 고른 뒤 다음 문제로 이동하세요" : `${selected}번 선택됨 · 제출 후 채점됩니다`}
+        </p>
       ) : null}
 
       {revealed ? (

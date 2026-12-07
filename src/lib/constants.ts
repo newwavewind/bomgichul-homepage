@@ -99,7 +99,11 @@ export function appStoreLinksForScope(
         ios: "https://apps.apple.com/kr/app/id6801141200",
       };
     case "history":
-      return { android: null, ios: "https://apps.apple.com/kr/app/id6833074462" };
+      return {
+        android:
+          "https://play.google.com/store/apps/details?id=com.sanghyun.history",
+        ios: "https://apps.apple.com/kr/app/id6833074462",
+      };
     case "english":
       return {
         android:

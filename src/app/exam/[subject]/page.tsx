@@ -109,6 +109,20 @@ export default async function ExamSubjectPage({ params }: ExamSubjectPageProps) 
             >
               ★ 북마크<SubjectBookmarkCount subject={subject} />
             </Link>
+            {years[0] ? (
+              <Link
+                href={`/exam/${subject}/${years[0]}/mock`}
+                className="rounded-2xl border border-mist bg-paper px-3 py-3 text-center font-display text-body-sm font-semibold text-ink hover:border-carbon"
+              >
+                ⏱ 모의고사
+              </Link>
+            ) : null}
+            <Link
+              href={`/exam/${subject}/review#study-stats`}
+              className="rounded-2xl border border-mist bg-paper px-3 py-3 text-center font-display text-body-sm font-semibold text-ink hover:border-carbon"
+            >
+              📊 학습 통계
+            </Link>
             <PcSubjectTools site={"real-estate"} subject={subject} features={["ox", "audio"]} />
           </div>
         </section>

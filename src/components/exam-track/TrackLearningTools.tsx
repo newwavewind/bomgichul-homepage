@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import type { ExamAnswerState } from "@/components/exam/ExamOxQuestion";
+import { PracticeQuestionFrame } from "@/components/exam/PracticeQuestionFrame";
+import { TrackMockExam } from "./TrackMockExam";
 import { TrackPracticeQuestion } from "./TrackPracticeQuestion";
 import { TrackRandomPractice } from "./TrackRandomPractice";
 import type { TrackSubjectToc } from "@/lib/exam-track/toc";
@@ -11,6 +14,8 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import type { ExamTrackExam } from "@/lib/exam-track/types";
 import { examRenderKind } from "@/lib/exam-track/exam-render";
 import { formatExamRefLabel } from "@/lib/exam-track/sourceLabel";
+import { compareExamSessionsNewestFirst } from "@/lib/exam-track/session-order";
+import { tocKey } from "@/lib/exam-track/toc";
 
 type Mode = "random" | "wrong" | "review" | "bookmarks" | "mock" | "stats";
 type Attempt = { subject: string; year: number; question_no: number; result: "correct" | "wrong" };
@@ -50,6 +55,13 @@ function seededDaily<T>(items: T[], seed: string, count: number) {
   return copy.slice(0, count);
 }
 
+function accuracyColor(accuracy: number) {
+  if (accuracy >= 80) return "bg-[#6366f1]";
+  if (accuracy >= 60) return "bg-[#818cf8]";
+  if (accuracy >= 40) return "bg-[#f59e0b]";
+  return "bg-[#ef4444]";
+}
+
 export function TrackLearningTools({
   scope,
   subjectId,
@@ -79,6 +91,7 @@ export function TrackLearningTools({
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [reviewMemos, setReviewMemos] = useState<ReviewMemo[]>([]);
   const [index, setIndex] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, ExamAnswerState>>({});
   const [personalDataLoaded, setPersonalDataLoaded] = useState(false);
   /**
    * 복습·오답·북마크 목록은 모드에 들어갈 때 한 번만 잡는다.
@@ -125,14 +138,22 @@ export function TrackLearningTools({
       return seededDaily([...priority, ...remaining], `${today}:${prefix}`, 10);
     }
     if (mode === "mock") {
-      const latest = [...exams].sort((a, b) => b.year - a.year || a.questionNo - b.questionNo)[0];
-      return latest ? exams.filter((exam) => exam.year === latest.year && exam.sourceCode === latest.sourceCode) : [];
+      const sessions = [
+        ...new Map(
+          exams.map((exam) => [`${exam.year}|${exam.sourceCode}`, { year: exam.year, sourceCode: exam.sourceCode }]),
+        ).values(),
+      ].sort(compareExamSessionsNewestFirst);
+      const latest = sessions[0];
+      if (!latest) return [];
+      return exams
+        .filter((exam) => exam.year === latest.year && exam.sourceCode === latest.sourceCode)
+        .sort((a, b) => a.questionNo - b.questionNo);
     }
     return [];
   }, [allExams, attemptMap, bookmarkSet, mode, prefix, today]);
 
   useEffect(() => {
-    if (!mode || mode === "stats" || mode === "random") return;
+    if (!mode || mode === "stats" || mode === "random" || mode === "mock") return;
     if (canLoadPersonalData && !personalDataLoaded) return;
     setSessionPool((prev) => {
       if (prev?.mode === mode) return prev;
@@ -141,15 +162,17 @@ export function TrackLearningTools({
   }, [mode, livePool, canLoadPersonalData, personalDataLoaded]);
 
   const pool =
-    mode && mode !== "stats" && mode !== "random" && sessionPool?.mode === mode
+    mode && mode !== "stats" && mode !== "random" && mode !== "mock" && sessionPool?.mode === mode
       ? sessionPool.exams
       : livePool;
 
   const current = pool[index] ?? null;
+  const currentAnswerKey = current ? tocKey(current) : "";
   const selectMode = (next: Mode) => {
     setMode(next);
     setIndex(0);
     setSessionPool(null);
+    setAnswers({});
   };
 
   const saveAttempt = async (exam: ExamTrackExam, result: "correct" | "wrong") => {
@@ -183,6 +206,61 @@ export function TrackLearningTools({
   const reviewItemCount = bookmarks.length + reviewMemos.length;
   const reviewPdfHref = `/api/review-pdf/track/${scope}/${subjectId}`;
 
+  const sessionStats = useMemo(() => {
+    const map = new Map<string, { label: string; correct: number; wrong: number }>();
+    for (const row of attempts) {
+      const source = row.subject.split(":").slice(2).join(":") || "회차";
+      const label = formatExamRefLabel(scope, row.year, source);
+      const key = `${row.year}|${source}`;
+      const entry = map.get(key) ?? { label, correct: 0, wrong: 0 };
+      if (row.result === "correct") entry.correct += 1;
+      else entry.wrong += 1;
+      map.set(key, entry);
+    }
+    return [...map.entries()]
+      .map(([key, entry]) => {
+        const count = entry.correct + entry.wrong;
+        return {
+          key,
+          label: entry.label,
+          correct: entry.correct,
+          wrong: entry.wrong,
+          total: count,
+          accuracy: count ? Math.round((entry.correct / count) * 100) : 0,
+        };
+      })
+      .sort((a, b) => a.accuracy - b.accuracy || b.total - a.total);
+  }, [attempts, scope]);
+
+  const categoryStats = useMemo(() => {
+    const byKey = new Map(allExams.map((exam) => [examKey(exam), exam]));
+    const map = new Map<string, { correct: number; wrong: number }>();
+    for (const row of attempts) {
+      const exam = byKey.get(rowKey(row));
+      const category = exam?.category?.trim() || exam?.subcategory?.trim() || "미분류";
+      const entry = map.get(category) ?? { correct: 0, wrong: 0 };
+      if (row.result === "correct") entry.correct += 1;
+      else entry.wrong += 1;
+      map.set(category, entry);
+    }
+    return [...map.entries()]
+      .map(([category, entry]) => {
+        const count = entry.correct + entry.wrong;
+        return {
+          category,
+          correct: entry.correct,
+          wrong: entry.wrong,
+          total: count,
+          accuracy: count ? Math.round((entry.correct / count) * 100) : 0,
+        };
+      })
+      .sort((a, b) => a.accuracy - b.accuracy || b.total - a.total);
+  }, [allExams, attempts]);
+
+  const needsLogin = Boolean(mode && mode !== "random" && !pending && !userId);
+  const showPractice =
+    Boolean(userId && current && mode && mode !== "stats" && mode !== "random" && mode !== "mock" && !loading);
+
   return (
     <section className="mt-10 pt-8" id="learning-tools">
       <div className="flex justify-end">
@@ -200,7 +278,13 @@ export function TrackLearningTools({
       </div>
       <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fit,minmax(7rem,1fr))]">
         {MODE_LABELS.map((item) => (
-          <button key={item.id} type="button" onClick={() => selectMode(item.id)} className={`rounded-2xl border px-3 py-3 font-display text-body-sm font-semibold ${mode === item.id ? "border-ios-blue bg-ios-blue/[0.08] text-ios-blue" : "border-mist bg-paper text-ink hover:border-carbon"}`}>
+          <button
+            key={item.id}
+            type="button"
+            aria-pressed={mode === item.id}
+            onClick={() => selectMode(item.id)}
+            className={`rounded-2xl border px-3 py-3 font-display text-body-sm font-semibold ${mode === item.id ? "border-ios-blue bg-ios-blue/[0.08] text-ios-blue" : "border-mist bg-paper text-ink hover:border-carbon"}`}
+          >
             <span aria-hidden className="mr-1">{item.icon}</span>{item.label}
           </button>
         ))}
@@ -217,11 +301,11 @@ export function TrackLearningTools({
           onAttempt={(exam, result) => saveAttempt(exam, result)}
         />
       ) : null}
-      {!pending && !userId && mode && mode !== "random" ? (
+      {needsLogin ? (
         <div className="mt-5 rounded-2xl border border-ios-blue/25 bg-ios-blue/[0.06] p-6 text-center">
           <p className="font-display text-body font-semibold text-ink">
-            로그인하면 학습 기록·오답노트·북마크·랜덤·복습·PDF를
-            결제 없이 쓸 수 있어요.
+            로그인하면 학습 기록·오답노트·북마크·복습·모의고사·PDF를
+            결제 없이 쓸 수 있어요. 랜덤 문제는 로그인 없이 바로 풀 수 있습니다.
           </p>
           <Link href={loginHref} className="mt-4 inline-flex rounded-full bg-ios-blue px-5 py-2.5 font-display text-body-sm font-semibold text-white">무료로 로그인</Link>
         </div>
@@ -232,22 +316,103 @@ export function TrackLearningTools({
         </div>
       ) : null}
       {userId && mode === "stats" ? (
-        <div className="mt-5 grid gap-3 sm:grid-cols-4">
-          {[["풀이", total], ["정답", correct], ["오답", wrong], ["정답률", total ? `${Math.round(correct / total * 100)}%` : "—"]].map(([label, value]) => <div key={label} className="rounded-2xl border border-mist bg-paper p-5"><p className="font-display text-body-sm text-fog">{label}</p><p className="mt-2 font-display text-[26px] font-semibold text-ink">{value}</p></div>)}
+        <div className="mt-5 space-y-5">
+          <div className="grid gap-3 sm:grid-cols-4">
+            {([["풀이", total], ["정답", correct], ["오답", wrong], ["정답률", total ? `${Math.round((correct / total) * 100)}%` : "—"]] as const).map(([label, value]) => (
+              <div key={label} className="rounded-2xl border border-mist bg-paper p-5">
+                <p className="font-display text-body-sm text-fog">{label}</p>
+                <p className="mt-2 font-display text-[26px] font-semibold text-ink">{value}</p>
+              </div>
+            ))}
+          </div>
+          <div className="rounded-2xl border border-mist bg-paper p-5">
+            <p className="mb-3 font-display text-[12px] font-semibold uppercase tracking-wide text-fog">회차·출처별 정답률</p>
+            {sessionStats.length === 0 ? (
+              <p className="font-display text-body-sm text-smoke">아직 채점 기록이 없어요.</p>
+            ) : (
+              <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3">
+                {sessionStats.slice(0, 12).map((row) => (
+                  <div key={row.key} className="rounded-[var(--radius-buttons)] border border-mist px-3 py-3">
+                    <p className="font-display text-[12px] text-fog">{row.label}</p>
+                    <p className="mt-1 font-display text-body-sm font-bold text-ink">{row.accuracy}%</p>
+                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-mist">
+                      <div className={`h-full rounded-full ${accuracyColor(row.accuracy)}`} style={{ width: `${row.accuracy}%` }} />
+                    </div>
+                    <p className="mt-1 font-display text-[11px] text-smoke">{row.correct}/{row.total}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="rounded-2xl border border-mist bg-paper p-5">
+            <p className="mb-3 font-display text-[12px] font-semibold uppercase tracking-wide text-fog">단원별 약점</p>
+            {categoryStats.length === 0 ? (
+              <p className="font-display text-body-sm text-smoke">단원 분류가 있는 풀이 기록이 아직 없어요.</p>
+            ) : (
+              <div className="space-y-3">
+                {categoryStats.slice(0, 12).map((row) => (
+                  <div key={row.category}>
+                    <div className="mb-1 flex items-center justify-between gap-3">
+                      <span className="font-display text-body-sm font-medium text-ink">{row.category}</span>
+                      <span className="font-display text-[12px] text-smoke">{row.accuracy}% ({row.correct}/{row.total})</span>
+                    </div>
+                    <div className="h-2 overflow-hidden rounded-full bg-mist">
+                      <div className={`h-full rounded-full ${accuracyColor(row.accuracy)}`} style={{ width: `${row.accuracy}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       ) : null}
-      {userId && mode && mode !== "stats" && mode !== "random" && !current && !loading ? <p className="mt-5 rounded-2xl border border-mist bg-paper p-6 font-display text-body text-smoke">아직 표시할 문제가 없어요. 먼저 기출문제를 풀어 주세요.</p> : null}
-      {userId && current && mode !== "random" ? (
+      {userId && mode === "mock" && !loading ? (
+        <TrackMockExam
+          scope={scope}
+          exams={pool}
+          loginNextFor={(exam) => `${basePath}/exam/${subjectId}/${exam.year}/${encodeURIComponent(exam.sourceCode)}/${exam.questionNo}`}
+          onSubmitAttempts={async (rows) => {
+            for (const row of rows) await saveAttempt(row.exam, row.result);
+          }}
+        />
+      ) : null}
+      {userId && mode && mode !== "stats" && mode !== "random" && mode !== "mock" && !current && !loading ? (
+        <p className="mt-5 rounded-2xl border border-mist bg-paper p-6 font-display text-body text-smoke">아직 표시할 문제가 없어요. 먼저 기출문제를 풀어 주세요.</p>
+      ) : null}
+      {showPractice && current ? (
         <div className="mt-6 rounded-[var(--radius-largecards)] border border-mist bg-paper p-5 md:p-7">
-          <div className="mb-4 flex items-center justify-between gap-3 font-display text-body-sm text-fog"><span>{index + 1} / {pool.length} · {formatExamRefLabel(scope, current.year, current.sourceCode)}</span><button type="button" onClick={() => void toggleBookmark(current)} className="font-semibold text-ios-blue">{bookmarkSet.has(examKey(current)) ? "★ 북마크됨" : "☆ 북마크"}</button></div>
-          <TrackPracticeQuestion
-            key={`${mode}:${examKey(current)}`}
-            exam={current}
-            loginNext={`${basePath}/exam/${subjectId}/${current.year}/${encodeURIComponent(current.sourceCode)}/${current.questionNo}`}
-            initialAttemptResult={attemptMap.get(examKey(current)) ?? null}
-            onAttempt={(result) => saveAttempt(current, result)}
-          />
-          <div className="mt-5 flex justify-end"><button type="button" onClick={() => setIndex((value) => Math.min(value + 1, pool.length - 1))} disabled={index >= pool.length - 1} className="rounded-full bg-carbon px-5 py-2.5 font-display text-body-sm font-semibold text-paper disabled:opacity-30">다음 문제 →</button></div>
+          <div className="mb-4 flex items-center justify-between gap-3 font-display text-body-sm text-fog">
+            <span>
+              {index + 1} / {pool.length} · {formatExamRefLabel(scope, current.year, current.sourceCode, current.questionNo)}
+            </span>
+            <button type="button" onClick={() => void toggleBookmark(current)} className="font-semibold text-ios-blue">
+              {bookmarkSet.has(examKey(current)) ? "★ 북마크됨" : "☆ 북마크"}
+            </button>
+          </div>
+          <PracticeQuestionFrame
+            index={index}
+            total={pool.length}
+            finishOnLast={false}
+            onPrevious={() => setIndex((value) => Math.max(0, value - 1))}
+            onNext={() => setIndex((value) => Math.min(value + 1, pool.length - 1))}
+          >
+            <div className="mb-5 h-1.5 w-full overflow-hidden rounded-full bg-mist">
+              <div
+                className="h-full rounded-full bg-[#6366f1] transition-all"
+                style={{ width: `${((index + 1) / Math.max(1, pool.length)) * 100}%` }}
+              />
+            </div>
+            <TrackPracticeQuestion
+              key={`${mode}:${examKey(current)}`}
+              exam={current}
+              loginNext={`${basePath}/exam/${subjectId}/${current.year}/${encodeURIComponent(current.sourceCode)}/${current.questionNo}`}
+              initialAttemptResult={attemptMap.get(examKey(current)) ?? null}
+              keyboardShortcuts
+              answerState={answers[currentAnswerKey]}
+              onAnswerStateChange={(answer) => setAnswers((previous) => ({ ...previous, [currentAnswerKey]: answer }))}
+              onAttempt={(result) => saveAttempt(current, result)}
+            />
+          </PracticeQuestionFrame>
         </div>
       ) : null}
     </section>

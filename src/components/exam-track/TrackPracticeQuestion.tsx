@@ -9,13 +9,21 @@ import type { ExamTrackExam } from "@/lib/exam-track/types";
 import { getTrackQuestionPresentation } from "./questionPresentation";
 
 export function TrackPracticeQuestion({
-  exam, loginNext, initialAttemptResult, onAttempt, keyboardShortcuts, answerState, onAnswerStateChange,
+  exam,
+  loginNext,
+  initialAttemptResult,
+  onAttempt,
+  keyboardShortcuts,
+  deferReveal,
+  answerState,
+  onAnswerStateChange,
 }: {
   exam: ExamTrackExam;
   loginNext: string;
   initialAttemptResult: "correct" | "wrong" | null;
-  onAttempt: (result: "correct" | "wrong") => void | Promise<void>;
+  onAttempt?: (result: "correct" | "wrong") => void | Promise<void>;
   keyboardShortcuts?: boolean;
+  deferReveal?: boolean;
   answerState?: ExamAnswerState;
   onAnswerStateChange?: (answer: ExamAnswerState) => void;
 }) {
@@ -47,6 +55,7 @@ export function TrackPracticeQuestion({
           initialAttemptResult={initialAttemptResult}
           onAttempt={onAttempt}
           keyboardShortcuts={keyboardShortcuts}
+          deferReveal={deferReveal}
           answerState={answerState}
           onAnswerStateChange={onAnswerStateChange}
         />
