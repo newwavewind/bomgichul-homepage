@@ -152,8 +152,14 @@ async function loadData(key: string, env: Env, scope: DataRequestScope) {
   let pending = inflight.get(key);
   if (!pending) {
     pending = (async () => {
-      const object = await env.DATA_BUCKET?.get(`src-data/${key}`);
-      if (!object) throw new Error(`R2 에 src-data/${key} 가 없다(npm run cf:sync-r2)`);
+      // "@data/…" 는 data/ 를 그대로 올린 자리, "@code/…" 는 code-data/, 나머지는 src-data/ (scripts/cloudflare/sync-r2.mjs)
+      const r2Key = key.startsWith("@data/")
+        ? key.slice(6)
+        : key.startsWith("@code/")
+          ? `code-data/${key.slice(6)}.json`
+          : `src-data/${key}`;
+      const object = await env.DATA_BUCKET?.get(r2Key);
+      if (!object) throw new Error(`R2 에 ${r2Key} 가 없다(npm run cf:sync-r2)`);
       const text = await object.text();
       const value = JSON.parse(text);
       rememberData(key, value, text.length);

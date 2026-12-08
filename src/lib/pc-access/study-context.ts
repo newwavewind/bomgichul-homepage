@@ -9,7 +9,8 @@ import { lecturePagePath } from '@/lib/lecture-sites';
 export type PcQuestionLocation = { site: string; subject: string; year: number; source?: string; no: number };
 const webSubjects: Record<string, string> = { english: 'gong9', history: 'simhwa' };
 const offers = Object.values(PC_SUBJECTS).filter(offer => canLinkPcSubject(offer.id));
-const notebooks = new Set(notebookPaths);
+// 처음 쓸 때 만든다(Cloudflare 에서는 모듈을 불러오는 순간 데이터를 읽을 수 없다).
+let notebooks: Set<string> | undefined;
 const index: Readonly<Record<string, number>> = questionFeatures;
 const scopes: Readonly<Record<string, Partial<Record<PcStudyFeature, number>>>> = manifest.scopes;
 
@@ -87,5 +88,5 @@ export function pcQuestionFeatures(path: string) {
 
 export function pcQuestionHasNotebook(path: string) {
   const location = pcQuestionLocation(path);
-  return location !== null && notebooks.has(pcQuestionPath(location));
+  return location !== null && (notebooks ??= new Set(notebookPaths)).has(pcQuestionPath(location));
 }

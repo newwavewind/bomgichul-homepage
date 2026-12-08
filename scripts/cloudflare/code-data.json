@@ -1,0 +1,12 @@
+{
+  "//": "코드(.ts)로 적힌 큰 데이터 중 Cloudflare 빌드에서 번들 밖(R2)으로 빼는 것. 모두 `export default <값>` 하나뿐이고 타입 말고는 import 가 없어야 한다(export-code-data.mjs 가 확인).",
+  "dir": ".r2-code-data",
+  "files": [
+    "src/data/concepts/civillaw.ts",
+    "src/data/concepts/realestate.ts",
+    "src/data/concepts/broker-law.ts",
+    "src/data/concepts/registry-law.ts",
+    "src/data/concepts/realestate-tax.ts",
+    "src/data/concepts/realestate-public-law.ts"
+  ]
+}

@@ -76,3 +76,4 @@ supabase/.temp/
 /.open-next/
 /.wrangler/
 /.r2-shards/
+/.r2-code-data/

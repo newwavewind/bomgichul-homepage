@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import path from "node:path";
+import codeData from "./scripts/cloudflare/code-data.json";
 import { withBotId } from "botid/next/config";
 
 const nextConfig: NextConfig = {
@@ -140,20 +141,26 @@ const nextConfig: NextConfig = {
   },
   // Prefer webpack for local preview: nested large trees + Turbopack watch can
   // hit EMFILE and make every route resolve as 404.
-  turbopack: process.env.NEXT_PUBLIC_HOSTING === "cloudflare"
-    ? {
-        // Cloudflare 빌드만: 서버 쪽 src/data/*.json 을 번들에 넣지 않고 R2 에서 읽는다(워커 압축 10MB 한도).
-        // 브라우저 번들은 그대로다. 흐름은 src/lib/data-store/state.ts.
-        rules: {
-          "*.json": [{
-            condition: { all: [{ not: "browser" }, { path: /(?:^|[\\/])src[\\/]data[\\/].+\.json$/ }] },
-            loaders: [path.join(process.cwd(), "cloudflare/data-stub-loader.cjs")],
-            as: "*.js",
-          }],
+  turbopack: {},
+  webpack: (config, { dev, isServer }) => {
+    if (process.env.NEXT_PUBLIC_HOSTING === "cloudflare" && isServer && !dev) {
+      // Cloudflare 빌드(webpack)만: 워커 압축 10MB 한도에 맞추려고 큰 데이터를 서버 번들에서 뺀다.
+      // 서버에서 읽는 데이터는 R2 에서 요청 전에 읽어 둔다(src/lib/data-store/state.ts). 브라우저 번들은 그대로다.
+      config.module.rules.unshift(
+        {
+          test: /[\\/]data[\\/].+\.json$/,
+          exclude: /node_modules/,
+          type: "javascript/auto",
+          use: [{ loader: path.join(process.cwd(), "cloudflare/data-stub-loader.cjs") }],
         },
-      }
-    : {},
-  webpack: (config, { dev }) => {
+        {
+          test: new RegExp(codeData.files.map(file => file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replaceAll("/", "[\\\\/]")).join("|") + "$"),
+          use: [{ loader: path.join(process.cwd(), "cloudflare/code-data-loader.cjs") }],
+        },
+      );
+      // 브라우저에서만 쓰는 무거운 라이브러리(useEffect 안에서 import). 서버 번들에는 빈 모듈로 둔다.
+      config.resolve.alias = { ...config.resolve.alias, mermaid: false, "pdfjs-dist": false };
+    }
     if (dev) {
       config.watchOptions = {
         ...config.watchOptions,

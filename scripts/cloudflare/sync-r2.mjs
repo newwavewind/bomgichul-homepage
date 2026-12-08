@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // public/ 의 무거운 묶음과 data/ 를 R2 에 올린다. 바뀐 파일만 올린다(md5 기록: scripts/cloudflare/r2-manifest.json).
-// 쓰는 법: node scripts/cloudflare/sync-r2.mjs [static|data|src-data|shards|all] [--dry]
+// 쓰는 법: node scripts/cloudflare/sync-r2.mjs [static|data|src-data|code-data|shards|all] [--dry]
 // shards 는 build-data-shards.mjs 가 만든 .r2-shards/ 를 data 버킷 shards/ 로 올린다.
 import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
@@ -49,6 +49,15 @@ if (which === "src-data" || which === "all") {
   for (const file of walk(path.join(root, "src", "data"))) {
     if (!file.endsWith(".json") || statSync(file).size < 256 * 1024) continue;
     jobs.push({ bucket: DATA_BUCKET, key: "src-data/" + path.relative(path.join(root, "src", "data"), file).split(path.sep).join("/"), file });
+  }
+}
+if (which === "code-data" || which === "all") {
+  // export-code-data.mjs 결과(.r2-code-data/<경로>.json) → code-data/<경로>.json
+  const dir = path.join(root, ".r2-code-data");
+  if (existsSync(dir)) {
+    for (const file of walk(dir)) {
+      jobs.push({ bucket: DATA_BUCKET, key: "code-data/" + path.relative(dir, file).split(path.sep).join("/"), file });
+    }
   }
 }
 if (which === "shards" || which === "all") {

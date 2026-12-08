@@ -43,9 +43,11 @@ for (const [pattern, owners] of studyTraceOwners) {
 const hash=path=>createHash('sha256').update(readFileSync(path)).digest('hex')
 if(hash('public/pdfjs/pdf.worker.min.mjs')!==hash('node_modules/pdfjs-dist/build/pdf.worker.min.mjs'))throw Error('PDF worker and renderer versions differ')
 for(const directory of ['cmaps','standard_fonts','wasm','iccs'])if(!existsSync(`public/pdfjs/${directory}`))throw Error(`PDF resource missing: ${directory}`)
-const cssDirectory = '.next/static/chunks'
-const hasReadingScale = readdirSync(cssDirectory).filter(name => name.endsWith('.css')).some(name =>
-  /\.text-sm\s*\{[^}]*font-size:[^;}]*--reading-font-scale/.test(readFileSync(`${cssDirectory}/${name}`, 'utf8'))
+// Turbopack 은 .next/static/chunks, webpack(Cloudflare 빌드)은 .next/static/css 에 CSS 를 둔다.
+const hasReadingScale = ['.next/static/chunks', '.next/static/css'].filter(existsSync).some(cssDirectory =>
+  readdirSync(cssDirectory).filter(name => name.endsWith('.css')).some(name =>
+    /\.text-sm\s*\{[^}]*font-size:[^;}]*--reading-font-scale/.test(readFileSync(`${cssDirectory}/${name}`, 'utf8'))
+  )
 )
 if (!hasReadingScale) throw Error('The production stylesheet is missing the shared reading scale')
 console.log(`Release guard passed: ${required.length} critical routes, scoped Pro study assets, matching PDF resources, and shared reading scale.`)

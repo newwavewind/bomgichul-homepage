@@ -22,8 +22,15 @@ export function resolveData(key: string): unknown {
     else state.orphanMisses.add(key);
     throw new DataNotLoadedError(key);
   }
+  // "@data/…" 는 저장소 뿌리의 data/, "@code/…" 는 export-code-data.mjs 가 만든 .r2-code-data/…json,
+  // 나머지는 src/data/ (cloudflare/data-stub-loader.cjs·code-data-loader.cjs)
+  const relative = key.startsWith("@data/")
+    ? ["data", key.slice(6)]
+    : key.startsWith("@code/")
+      ? [".r2-code-data", `${key.slice(6)}.json`]
+      : ["src", "data", key];
   const text = readFileSync(
-    /* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ projectRoot(), "src", "data", key),
+    /* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ projectRoot(), ...relative),
     "utf8",
   );
   const value = JSON.parse(text);
