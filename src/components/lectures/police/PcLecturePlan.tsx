@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import qrcode from 'qrcode-generator';
-import { PC_SUBJECTS, pcSite, type PcSubject } from '@/lib/pc-access/catalog';
+import { PC_SUBJECTS, appLoginLinkable, pcSite, type PcSubject } from '@/lib/pc-access/catalog';
 import { lecturePagePath } from '@/lib/lecture-sites';
 import './pc-plan.css';
 
@@ -136,6 +136,11 @@ export default function PcLecturePlan({ subject, loggedIn, account, pro, linking
     </div>
     {studyHref && <div className="pc-plan-bottom">
       <Link href={studyHref} className="pc-plan-secondary">과목 학습으로 →</Link>
+    </div>}
+    {!pro && appLoginLinkable(subject) && <div className="pc-plan-bottom">
+      {loggedIn
+        ? <p>앱에서 같은 계정으로 로그인한 뒤 「구매 복원」을 눌러 주세요. 그러면 이 화면을 새로 고쳤을 때 바로 열려요. 앱에서 다른 계정이나 Apple로 로그인했다면 아래 「앱 구매 연동」(QR)을 써 주세요.</p>
+        : <p>앱과 같은 계정(Google·카카오)으로 로그인하면 바로 열려요. 앱에서 Apple로 로그인했다면 로그인한 뒤 QR 연결을 써 주세요.</p>}
     </div>}
     {!pro && <div className="pc-plan-bottom">
       <p>{exam} 앱에서 구매한 과목을 연결하면 PC에서도 Pro를 이용할 수 있어요.</p>
