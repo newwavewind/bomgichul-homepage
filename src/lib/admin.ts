@@ -200,6 +200,27 @@ export async function getAdminSignupStats(): Promise<AdminSignupStats> {
   return { total, today };
 }
 
+/** profiles 조회는 PostgREST 기본 1000행 한도가 있어, 아이디 설정 수는 페이지로 전부 센다. */
+async function countActiveUsersWithUsername(
+  admin: ReturnType<typeof createAdminClient>,
+  activeUserIds: Set<string>,
+): Promise<number> {
+  const perPage = 1000;
+  let total = 0;
+  for (let from = 0; ; from += perPage) {
+    const { data, error } = await admin
+      .from("profiles")
+      .select("id")
+      .eq("username_set", true)
+      .range(from, from + perPage - 1);
+    if (error) throw error;
+    const rows = data ?? [];
+    total += rows.filter((row) => activeUserIds.has(row.id)).length;
+    if (rows.length < perPage) break;
+  }
+  return total;
+}
+
 export async function getAdminOverview(): Promise<AdminOverview> {
   const admin = getAdminClient();
   const allUserIds = (await getAllAuthUsers()).map((user) => user.id);
@@ -208,7 +229,7 @@ export async function getAdminOverview(): Promise<AdminOverview> {
   const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
   const [
-    usersWithUsernameRes,
+    usersWithUsername,
     postsRes,
     recentPostsRes,
     reportsRes,
@@ -218,7 +239,7 @@ export async function getAdminOverview(): Promise<AdminOverview> {
     quizRes,
     premiumRes,
   ] = await Promise.all([
-    admin.from("profiles").select("id").eq("username_set", true),
+    countActiveUsersWithUsername(admin, allUserIdSet),
     admin.from("posts").select("id", { count: "exact", head: true }),
     admin
       .from("posts")
@@ -247,9 +268,7 @@ export async function getAdminOverview(): Promise<AdminOverview> {
 
   return {
     totalUsers: allUserIds.length,
-    usersWithUsername: (usersWithUsernameRes.data ?? []).filter((profile) =>
-      allUserIdSet.has(profile.id),
-    ).length,
+    usersWithUsername,
     totalPosts: postsRes.count ?? 0,
     postsLast7Days: recentPostsRes.count ?? 0,
     openReports: reportsRes.count ?? 0,
