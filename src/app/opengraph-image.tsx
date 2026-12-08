@@ -1,5 +1,7 @@
 import { ImageResponse } from "next/og";
-import { readPublicFile } from "@/lib/server-data";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { readPublicFile, readsDataFromR2 } from "@/lib/server-data";
 import { SITE_NAME } from "@/lib/constants";
 
 export const alt = "봄기출 | 기출 학습의 모든것";
@@ -8,7 +10,10 @@ export const contentType = "image/png";
 
 /** 카카오·슬랙·메신저 링크 미리보기용 흰수염고래 대표 화면 */
 export default async function Image() {
-  const backgroundData = Buffer.from(await readPublicFile("brand/whale-og-background.png")).toString("base64");
+  // Cloudflare Workers 는 파일 시스템이 없어 정적 자산에서 읽는다.
+  const backgroundData = readsDataFromR2()
+    ? Buffer.from(await readPublicFile("brand/whale-og-background.png")).toString("base64")
+    : await readFile(join(process.cwd(), "public/brand/whale-og-background.png"), "base64");
   const backgroundSrc = `data:image/png;base64,${backgroundData}`;
 
   return new ImageResponse(

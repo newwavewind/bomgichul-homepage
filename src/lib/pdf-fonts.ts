@@ -18,15 +18,25 @@ export function ensurePdfFontsRegistered(): Promise<void> {
 }
 
 async function register() {
-  const source = async (file: string) => readsDataFromR2()
-    ? `data:font/ttf;base64,${Buffer.from(await readPublicFile(`fonts/${file}`)).toString("base64")}`
-    : path.join(process.cwd(), "public/fonts", file);
+  const fromAssets = async (file: string) =>
+    `data:font/ttf;base64,${Buffer.from(await readPublicFile(`fonts/${file}`)).toString("base64")}`;
+  const onWorkers = readsDataFromR2();
 
   Font.register({
     family: PDF_FONT_FAMILY,
     fonts: [
-      { src: await source("NotoSansKR-Regular.ttf"), fontWeight: "normal" },
-      { src: await source("NotoSansKR-Bold.ttf"), fontWeight: "bold" },
+      {
+        src: onWorkers
+          ? await fromAssets("NotoSansKR-Regular.ttf")
+          : path.join(process.cwd(), "public/fonts/NotoSansKR-Regular.ttf"),
+        fontWeight: "normal",
+      },
+      {
+        src: onWorkers
+          ? await fromAssets("NotoSansKR-Bold.ttf")
+          : path.join(process.cwd(), "public/fonts/NotoSansKR-Bold.ttf"),
+        fontWeight: "bold",
+      },
     ],
   });
 }

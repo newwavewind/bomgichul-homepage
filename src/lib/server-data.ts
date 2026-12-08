@@ -49,7 +49,8 @@ export async function readDataFile(relativePath: string): Promise<Uint8Array | n
     return object ? new Uint8Array(await object.arrayBuffer()) : null;
   }
   try {
-    return await readFile(path.join(process.cwd(), "data", key));
+    // 경로가 동적이라 빌드 추적이 data/ 전체를 끌어오지 않게 막는다. 필요한 파일은 next.config.ts 의 outputFileTracingIncludes 에 적는다.
+    return await readFile(path.join(/* turbopackIgnore: true */ process.cwd(), "data", key));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw error;
@@ -110,5 +111,5 @@ export async function readPublicFile(relativePath: string): Promise<Uint8Array> 
     if (!response.ok) throw new Error(`public/${key} 를 읽지 못함(${response.status})`);
     return new Uint8Array(await response.arrayBuffer());
   }
-  return readFile(path.join(process.cwd(), "public", key));
+  return readFile(path.join(/* turbopackIgnore: true */ process.cwd(), "public", key));
 }
