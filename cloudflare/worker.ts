@@ -9,6 +9,9 @@ import { default as openNext } from "../.open-next/worker.js";
 import { STATIC_PREFIXES } from "../scripts/cloudflare/r2-layout.mjs";
 import { isPublicExamVisible } from "../src/lib/public-exam-visibility";
 import { dataStoreState, peekData, rememberData, type DataRequestScope } from "../src/lib/data-store/state";
+// scripts/cloudflare/data-groups.mjs 가 cf:build 때 만든다.
+import dataGroups from "./data-groups.json";
+import codeData from "../scripts/cloudflare/code-data.json";
 
 // @ts-expect-error: OpenNext 빌드(.open-next) 뒤에 생긴다.
 export { DOQueueHandler, DOShardedTagCache } from "../.open-next/worker.js";
@@ -83,6 +86,7 @@ async function serveStatic(request: Request, key: string, env: Env): Promise<Res
   // public/ 파일과 같은 정책: 하루 캐시, 주소가 바뀌지 않는 파일이라 CDN 은 길게.
   headers.set("Cache-Control", "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400");
   headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Access-Control-Allow-Origin", "*");
 
   if (!("body" in object)) {
     // onlyIf(If-None-Match 등) 조건이 맞아 본문이 없다.
@@ -137,7 +141,24 @@ dataState.mode = "workers";
 const inflight = new Map<string, Promise<unknown>>();
 /** 경로 앞부분(최대 세 마디) → 그 경로가 썼던 묶음. 이 격리 안에서 배운다. */
 const learned = new Map<string, Set<string>>();
-const MAX_ATTEMPTS = 6;
+const MAX_ATTEMPTS = 8;
+const groups = dataGroups as Record<string, string[]>;
+
+/** 못 꺼낸 묶음과 같은 폴더의 묶음(시험 하나의 과목들)을 함께 고른다. */
+function withSiblings(keys: Iterable<string>): Set<string> {
+  const out = new Set<string>();
+  for (const key of keys) {
+    out.add(key);
+    if (key.startsWith("@code/")) {
+      // 공인중개사 개념 .ts 데이터 여섯 개는 src/lib/concepts.ts 가 함께 쓴다.
+      for (const file of codeData.files) out.add(`@code/${file}`);
+      continue;
+    }
+    const group = key.includes("/") && !key.startsWith("@") ? key.slice(0, key.lastIndexOf("/")) : "";
+    for (const sibling of groups[group] ?? []) out.add(sibling);
+  }
+  return out;
+}
 
 function routePrefix(url: URL): string {
   return url.pathname.split("/").filter(Boolean).slice(0, 3).join("/");
@@ -180,6 +201,14 @@ function learn(prefix: string, keys: Iterable<string>) {
   for (const key of keys) known.add(key);
 }
 
+/** Vercel CDN 은 GET 응답마다 Access-Control-Allow-Origin: * 를 붙인다. 같게 맞춘다(쿠키는 실리지 않는 값). */
+function withCors(request: Request, response: Response): Response {
+  if ((request.method === "GET" || request.method === "HEAD") && !response.headers.has("Access-Control-Allow-Origin")) {
+    response.headers.set("Access-Control-Allow-Origin", "*");
+  }
+  return response;
+}
+
 /**
  * Next 처리기를 요청 범위 안에서 돌린다. 미리 읽지 않은 묶음을 만나면(본문 끝까지 다 받은 뒤 확인)
  * 그 묶음을 읽고 다시 처리한다. 본문을 다 받아야 알 수 있어 응답을 한 번 모은다.
@@ -188,7 +217,9 @@ async function withData(request: Request, env: Env, run: (request: Request) => P
   const budget = Number(env.DATA_CACHE_MB);
   if (budget > 0) dataState.budgetBytes = budget * 1024 * 1024;
   const prefix = routePrefix(new URL(request.url));
-  const scope: DataRequestScope = { loaded: new Map(), misses: new Set() };
+  // 시도마다 misses 를 새로 둔다(앞 시도의 늦은 캐시 쓰기가 자기 misses 를 보도록). loaded 는 함께 쓴다.
+  const loaded = new Map<string, unknown>();
+  let scope: DataRequestScope = { loaded, misses: new Set() };
   const known = learned.get(prefix);
   if (known?.size) await Promise.all([...known].map(key => loadData(key, env, scope)));
 
@@ -197,16 +228,17 @@ async function withData(request: Request, env: Env, run: (request: Request) => P
   const replayable = request.method === "GET" || request.method === "HEAD";
   for (let attempt = 1; ; attempt++) {
     const copy = attempt < MAX_ATTEMPTS ? request.clone() : request;
-    scope.misses.clear();
+    scope = { loaded, misses: new Set() };
     dataState.orphanMisses.clear();
-    const response = await dataState.als.run(scope, () => run(copy));
-    const body = response.body ? await dataState.als.run(scope, () => response.arrayBuffer()) : null;
-    const misses = new Set([...scope.misses, ...dataState.orphanMisses]);
-    if (!misses.size) return new Response(body, response);
+    const current = scope;
+    const response = await dataState.als.run(current, () => run(copy));
+    const body = response.body ? await dataState.als.run(current, () => response.arrayBuffer()) : null;
+    const misses = withSiblings([...current.misses, ...dataState.orphanMisses]);
+    if (!misses.size) return withCors(request, new Response(body, response));
     learn(prefix, misses);
     console.warn(`data miss ${request.method} ${prefix} (${attempt}): ${[...misses].join(", ")}`);
-    if (attempt >= MAX_ATTEMPTS || (!replayable && attempt >= 2)) return new Response(body, response);
-    await Promise.all([...misses].map(key => loadData(key, env, scope)));
+    if (attempt >= MAX_ATTEMPTS || (!replayable && attempt >= 2)) return withCors(request, new Response(body, response));
+    await Promise.all([...misses].map(key => loadData(key, env, current)));
   }
 }
 

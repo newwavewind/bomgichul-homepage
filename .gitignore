@@ -77,3 +77,4 @@ supabase/.temp/
 /.wrangler/
 /.r2-shards/
 /.r2-code-data/
+/cloudflare/data-groups.json
