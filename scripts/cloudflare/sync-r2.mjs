@@ -46,7 +46,7 @@ if (which === "data" || which === "all") {
 
 if (which === "shards" || which === "all") {
   // build-data-shards.mjs 결과. 먼저 그 스크립트를 돌려야 한다.
-  const shards = path.join(root, ".r2-shards");
+  const shards = process.env.R2_SHARDS_DIR ? path.resolve(process.env.R2_SHARDS_DIR) : path.join(root, ".r2-shards");
   if (existsSync(shards)) {
     for (const file of walk(shards)) {
       jobs.push({ bucket: DATA_BUCKET, key: "shards/" + path.relative(shards, file).split(path.sep).join("/"), file });

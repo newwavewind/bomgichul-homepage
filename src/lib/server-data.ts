@@ -20,6 +20,15 @@ type CloudflareEnvLike = { DATA_BUCKET?: R2BucketLike; ASSETS?: FetcherLike };
 
 const unzip = promisify(gunzip);
 
+/**
+ * 저장소 뿌리. process.cwd() 를 바로 쓰면 빌드 추적(nft)이 data/·public/ 전체를 모든 경로에 끌어넣는다
+ * (Vercel 함수 크기 초과·scripts/verify-release-routes.mjs 실패). 필요한 파일은 next.config.ts 의
+ * outputFileTracingIncludes 에 경로별로 적는다.
+ */
+function projectRoot(): string {
+  return (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? ".";
+}
+
 function cloudflareEnv(): CloudflareEnvLike | undefined {
   const context = (globalThis as Record<symbol, { env?: CloudflareEnvLike } | undefined>)[
     Symbol.for("__cloudflare-context__")
@@ -49,8 +58,7 @@ export async function readDataFile(relativePath: string): Promise<Uint8Array | n
     return object ? new Uint8Array(await object.arrayBuffer()) : null;
   }
   try {
-    // 경로가 동적이라 빌드 추적이 data/ 전체를 끌어오지 않게 막는다. 필요한 파일은 next.config.ts 의 outputFileTracingIncludes 에 적는다.
-    return await readFile(path.join(/* turbopackIgnore: true */ process.cwd(), "data", key));
+    return await readFile(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ projectRoot(), "data", key));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw error;
@@ -111,5 +119,5 @@ export async function readPublicFile(relativePath: string): Promise<Uint8Array> 
     if (!response.ok) throw new Error(`public/${key} 를 읽지 못함(${response.status})`);
     return new Uint8Array(await response.arrayBuffer());
   }
-  return readFile(path.join(/* turbopackIgnore: true */ process.cwd(), "public", key));
+  return readFile(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ projectRoot(), "public", key));
 }
