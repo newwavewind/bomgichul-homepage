@@ -455,7 +455,7 @@ export function GuideContent({
                 앱에서 구매한 과목을 QR로 연결하면 홈페이지에서 Pro 기능을 이용할 수 있어요.
               </p>
               <p className="mt-2 font-display text-body-sm text-smoke">
-                <strong className="font-semibold text-ink">같은 계정이면 QR 없이 열려요.</strong> 앱에서 Google·카카오로 로그인한 채 구매하거나 「구매 복원」을 누르면, 홈페이지에 같은 계정으로 로그인만 해도 Pro가 열려요. 앱에서 Apple로 로그인했다면 QR 연결을 써 주세요.
+                <strong className="font-semibold text-ink">같은 계정이면 QR 없이 열려요.</strong> 앱에서 Google·카카오로 로그인한 채 구매하거나 「구매 복원」을 한 뒤 「이 계정에 연결」을 고르면, 홈페이지에 같은 계정으로 로그인만 해도 Pro가 열려요. 앱에서 Apple로 로그인했다면 QR 연결을 써 주세요.
               </p>
               <a
                 href="/pc-pro"

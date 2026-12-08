@@ -4,7 +4,8 @@ import { pcJson } from '@/lib/pc-access/session';
 import { isStoreProof, pcTesterAllowed, storeVerificationConfigured, verifyStorePurchase } from '@/lib/pc-access/store';
 
 /**
- * 앱에 로그인한 채 구매하거나 「구매 복원」을 누르면, 앱이 그 로그인 계정의 토큰과 스토어 영수증을 보낸다.
+ * 앱에서 구매·「구매 복원」 뒤 사용자가 「이 계정에 연결」을 고르면, 앱이 그 로그인 계정의 토큰과 스토어 영수증을 보낸다.
+ * (앱은 자동으로 부르지 않는다. 한 번 연결한 구매는 다른 계정으로 옮길 수 없다 — 아래 409.)
  * 영수증을 여기서 스토어에 다시 확인하고, 맞으면 같은 계정(user_id)으로 PC Pro 기록(police_pc_purchases)을 남긴다.
  * 그러면 홈페이지에 같은 계정으로 로그인만 해도 Pro 가 열린다(QR 없이). QR 흐름(mobile·web)은 그대로 둔다.
  *

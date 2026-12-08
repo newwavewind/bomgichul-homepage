@@ -139,8 +139,8 @@ export default function PcLecturePlan({ subject, loggedIn, account, pro, linking
     </div>}
     {!pro && appLoginLinkable(subject) && <div className="pc-plan-bottom">
       {loggedIn
-        ? <p>앱에서 같은 계정으로 로그인한 뒤 「구매 복원」을 눌러 주세요. 그러면 이 화면을 새로 고쳤을 때 바로 열려요. 앱에서 다른 계정이나 Apple로 로그인했다면 아래 「앱 구매 연동」(QR)을 써 주세요.</p>
-        : <p>앱과 같은 계정(Google·카카오)으로 로그인하면 바로 열려요. 앱에서 Apple로 로그인했다면 로그인한 뒤 QR 연결을 써 주세요.</p>}
+        ? <p>앱에서 같은 계정으로 로그인한 뒤 「구매 복원」을 누르고 「이 계정에 연결」을 골라 주세요. 그러면 이 화면을 새로 고쳤을 때 바로 열려요. 앱에서 다른 계정이나 Apple로 로그인했다면 아래 「앱 구매 연동」(QR)을 써 주세요.</p>
+        : <p>앱에서 이 계정(Google·카카오)에 연결해 둔 구매는 로그인하면 바로 열려요. 앱에서 Apple로 로그인했다면 로그인한 뒤 QR 연결을 써 주세요.</p>}
     </div>}
     {!pro && <div className="pc-plan-bottom">
       <p>{exam} 앱에서 구매한 과목을 연결하면 PC에서도 Pro를 이용할 수 있어요.</p>
