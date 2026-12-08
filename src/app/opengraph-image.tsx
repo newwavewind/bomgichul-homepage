@@ -1,6 +1,5 @@
 import { ImageResponse } from "next/og";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { readPublicFile } from "@/lib/server-data";
 import { SITE_NAME } from "@/lib/constants";
 
 export const alt = "봄기출 | 기출 학습의 모든것";
@@ -9,10 +8,7 @@ export const contentType = "image/png";
 
 /** 카카오·슬랙·메신저 링크 미리보기용 흰수염고래 대표 화면 */
 export default async function Image() {
-  const backgroundData = await readFile(
-    join(process.cwd(), "public/brand/whale-og-background.png"),
-    "base64"
-  );
+  const backgroundData = Buffer.from(await readPublicFile("brand/whale-og-background.png")).toString("base64");
   const backgroundSrc = `data:image/png;base64,${backgroundData}`;
 
   return new ImageResponse(

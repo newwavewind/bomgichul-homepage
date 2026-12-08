@@ -1,15 +1,9 @@
 import "server-only";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
-import { promisify } from "node:util";
-import { gunzip } from "node:zlib";
+import { readDataJsonGzOrThrow } from "./server-data";
 import type { SyntaxPracticeCard, WordDetail, WordRow } from "./english-study-types";
 
-const root = path.join(process.cwd(), "data/english-study");
-const unzip = promisify(gunzip);
-
 async function readArchive<T>(name: string): Promise<T> {
-  return JSON.parse((await unzip(await readFile(path.join(root, name)))).toString("utf8")) as T;
+  return readDataJsonGzOrThrow<T>(`english-study/${name}`);
 }
 
 let syntax: Promise<SyntaxPracticeCard[]> | undefined;

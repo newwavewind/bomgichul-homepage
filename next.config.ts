@@ -156,4 +156,7 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withBotId(nextConfig);
+// Vercel BotID 는 Vercel 에서만 돈다. Cloudflare 빌드(NEXT_PUBLIC_HOSTING=cloudflare)에서는 뺀다.
+const onCloudflare = process.env.NEXT_PUBLIC_HOSTING === "cloudflare";
+
+export default onCloudflare ? nextConfig : withBotId(nextConfig);

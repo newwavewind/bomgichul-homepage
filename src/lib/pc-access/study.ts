@@ -1,8 +1,5 @@
 import 'server-only';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
-import { promisify } from 'node:util';
-import { gunzip } from 'node:zlib';
+import { readDataJsonGz, readDataJsonGzOrThrow, readsDataFromR2 } from '@/lib/server-data';
 import { getPcStudyCounts } from './study-context';
 import type { DailyChoice, DailyQuestionPresentation } from '@/lib/daily-challenge/types';
 
@@ -25,12 +22,23 @@ export type StudyLaw = { id: string; label: string; type: '조문' | '판례'; l
   date?: string; sourceUrl?: string; citations: number; sources: StudySource[] };
 export type PcStudy = { cells: StudySheet[]; cellExams?: CellExam[]; choices: StudyChoice[]; traps: StudyTrap[]; law: StudyLaw[]; ox: PocketQuestion[]; originals?: Record<string, PocketOriginal>; audio: boolean };
 
-const decompress = promisify(gunzip);
-export async function readPcStudy(scope: string): Promise<PcStudy | null> {
+export type PcStudyPart = 'cells' | 'cellExams' | 'choices' | 'traps' | 'law' | 'ox' | 'audio' | 'originals';
+const ALL_PARTS: PcStudyPart[] = ['cells', 'cellExams', 'choices', 'traps', 'law', 'ox', 'audio', 'originals'];
+
+/**
+ * parts 를 주면 Cloudflare 에서는 그 항목만 읽는다(과목 하나가 풀면 17MB 까지라 워커 메모리를 아낀다).
+ * 읽지 않은 배열 항목은 빈 배열이다. Vercel(파일 시스템)에서는 예전처럼 통째로 읽는다.
+ */
+export async function readPcStudy(scope: string, parts: PcStudyPart[] = ALL_PARTS): Promise<PcStudy | null> {
   if (!getPcStudyCounts(scope)) return null;
-  const file = path.join(process.cwd(), 'data', 'pc-pro-study', scope + '.json.gz');
-  const compressed = await readFile(file);
-  return JSON.parse((await decompress(compressed)).toString('utf8'));
+  if (!readsDataFromR2()) return readDataJsonGzOrThrow<PcStudy>(`pc-pro-study/${scope}.json.gz`);
+  const values = await Promise.all(parts.map(async part =>
+    [part, await readDataJsonGz<unknown>(`pc-pro-study/${scope}/${part}.json.gz`)] as const));
+  const study: PcStudy = { cells: [], choices: [], traps: [], law: [], ox: [], audio: false };
+  for (const [part, value] of values) {
+    if (value !== null) (study as Record<string, unknown>)[part] = value;
+  }
+  return study;
 }
 
 export type PcNotebook = {

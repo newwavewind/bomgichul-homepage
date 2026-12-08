@@ -1,6 +1,6 @@
 import { getPcViewer, pcJson } from '@/lib/pc-access/session';
 import { hasPcPro } from '@/lib/pc-access/pro';
-import { readPcStudy, type PcStudy } from '@/lib/pc-access/study';
+import { readPcStudy, type PcStudy, type PcStudyPart } from '@/lib/pc-access/study';
 import { isPcStudyFeature } from '@/lib/pc-access/study-features';
 import { isPcSubject } from '@/lib/pc-access/catalog';
 import { getPcStudyCounts, pcQuestionLocation, pcQuestionOffers, pcQuestionPath } from '@/lib/pc-access/study-context';
@@ -26,7 +26,7 @@ export async function GET(request: Request) {
     if (!viewer) return pcJson({ error: '로그인하고 이 과목의 Pro를 이용하세요.' }, 401);
     for (const id of options) {
       if (!await hasPcPro(viewer.id, id, viewer.beta)) continue;
-      const study = await readPcStudy(id);
+      const study = await readPcStudy(id, studyParts(feature));
       if (!study) continue;
       const href = location && pcQuestionPath(location);
       if (feature === 'choices') {
@@ -66,6 +66,16 @@ export async function GET(request: Request) {
   } catch {
     return pcJson({ error: '학습 자료를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.' }, 503);
   }
+}
+
+// 기능마다 필요한 항목만 읽는다(Cloudflare 에서 메모리 절약).
+function studyParts(feature: string | null): PcStudyPart[] {
+  if (feature === 'choices') return ['choices'];
+  if (feature === 'traps') return ['traps', 'choices'];
+  if (feature === 'audio' || feature === 'ox') return ['ox'];
+  if (feature === 'cells') return ['cells', 'cellExams'];
+  if (feature === 'law') return ['law'];
+  return ['cells', 'cellExams', 'choices', 'traps', 'law', 'ox', 'audio', 'originals'];
 }
 
 function questionTraps(study: PcStudy, id: string, href: string | null) {

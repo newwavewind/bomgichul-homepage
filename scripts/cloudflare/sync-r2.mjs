@@ -1,0 +1,93 @@
+#!/usr/bin/env node
+// public/ 의 무거운 묶음과 data/ 를 R2 에 올린다. 바뀐 파일만 올린다(md5 기록: scripts/cloudflare/r2-manifest.json).
+// 쓰는 법: node scripts/cloudflare/sync-r2.mjs [static|data|shards|all] [--dry]
+// shards 는 build-data-shards.mjs 가 만든 .r2-shards/ 를 data 버킷 shards/ 로 올린다.
+import { createHash } from "node:crypto";
+import { spawn } from "node:child_process";
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from "node:fs";
+import path from "node:path";
+import { STATIC_PREFIXES, STATIC_BUCKET, DATA_BUCKET } from "./r2-layout.mjs";
+
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
+const manifestFile = path.join(root, "scripts/cloudflare/r2-manifest.json");
+const which = process.argv[2] ?? "all";
+const dry = process.argv.includes("--dry");
+const concurrency = Number(process.env.R2_SYNC_CONCURRENCY ?? 16);
+
+const types = {
+  ".pdf": "application/pdf", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+  ".gif": "image/gif", ".svg": "image/svg+xml", ".avif": "image/avif", ".json": "application/json", ".gz": "application/gzip",
+  ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".mp4": "video/mp4", ".txt": "text/plain; charset=utf-8", ".html": "text/html; charset=utf-8",
+  ".csv": "text/csv; charset=utf-8", ".woff2": "font/woff2", ".ttf": "font/ttf",
+};
+
+function walk(dir, out = []) {
+  for (const name of readdirSync(dir)) {
+    if (name === ".DS_Store") continue;
+    const full = path.join(dir, name);
+    if (statSync(full).isDirectory()) walk(full, out); else out.push(full);
+  }
+  return out;
+}
+
+const jobs = [];
+if (which === "static" || which === "all") {
+  for (const prefix of STATIC_PREFIXES) {
+    for (const file of walk(path.join(root, "public", prefix))) {
+      jobs.push({ bucket: STATIC_BUCKET, key: path.relative(path.join(root, "public"), file).split(path.sep).join("/"), file });
+    }
+  }
+}
+if (which === "data" || which === "all") {
+  for (const file of walk(path.join(root, "data"))) {
+    jobs.push({ bucket: DATA_BUCKET, key: path.relative(path.join(root, "data"), file).split(path.sep).join("/"), file });
+  }
+}
+
+if (which === "shards" || which === "all") {
+  // build-data-shards.mjs 결과. 먼저 그 스크립트를 돌려야 한다.
+  const shards = path.join(root, ".r2-shards");
+  if (existsSync(shards)) {
+    for (const file of walk(shards)) {
+      jobs.push({ bucket: DATA_BUCKET, key: "shards/" + path.relative(shards, file).split(path.sep).join("/"), file });
+    }
+  } else if (which === "shards") {
+    throw new Error(".r2-shards/ 가 없다. node scripts/cloudflare/build-data-shards.mjs 먼저");
+  }
+}
+
+const manifest = existsSync(manifestFile) ? JSON.parse(readFileSync(manifestFile, "utf8")) : {};
+const todo = jobs.filter(job => {
+  job.md5 = createHash("md5").update(readFileSync(job.file)).digest("hex");
+  return manifest[`${job.bucket}/${job.key}`] !== job.md5;
+});
+console.log(`전체 ${jobs.length}개 중 올릴 것 ${todo.length}개`);
+if (dry) process.exit(0);
+
+function put(job) {
+  return new Promise(resolve => {
+    const type = types[path.extname(job.file).toLowerCase()] ?? "application/octet-stream";
+    const child = spawn("npx", ["wrangler", "r2", "object", "put", `${job.bucket}/${job.key}`,
+      "--file", job.file, "--content-type", type, "--remote"], { cwd: root, stdio: ["ignore", "ignore", "pipe"] });
+    let err = "";
+    child.stderr.on("data", chunk => { err += chunk; });
+    child.on("close", code => resolve({ ok: code === 0, err }));
+  });
+}
+
+let done = 0, failed = 0, index = 0;
+function save() { writeFileSync(manifestFile, JSON.stringify(Object.fromEntries(Object.entries(manifest).sort()), null, 0) + "\n"); }
+async function worker() {
+  while (index < todo.length) {
+    const job = todo[index++];
+    let result = await put(job);
+    if (!result.ok) result = await put(job);
+    if (result.ok) manifest[`${job.bucket}/${job.key}`] = job.md5;
+    else { failed++; console.error(`실패 ${job.bucket}/${job.key}: ${result.err.slice(-300)}`); }
+    if (++done % 100 === 0) { save(); console.log(`${done}/${todo.length} (실패 ${failed})`); }
+  }
+}
+await Promise.all(Array.from({ length: concurrency }, worker));
+save();
+console.log(`끝: ${done}개 처리, 실패 ${failed}개`);
+process.exit(failed ? 1 : 0);

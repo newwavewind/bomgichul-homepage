@@ -1,5 +1,4 @@
 import { createHmac, randomUUID } from "crypto";
-import { checkBotId } from "botid/server";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -58,14 +57,29 @@ function dailyIpHash(ip: string | null): string | null {
     .digest("hex");
 }
 
-async function classifyBot(): Promise<{
+/** Cloudflare 에는 BotID 가 없어 User-Agent 로만 가린다(검증 봇 판정 없음). */
+function classifyBotByAgent(userAgent: string | null) {
+  const ua = userAgent ?? "";
+  const automated = !ua || /bot|crawler|spider|yeti|slurp|headless|phantom|puppeteer|playwright|selenium|curl|wget|python|go-http|axios|node-fetch|java\//i.test(ua);
+  return {
+    botClass: (automated ? "suspected_bot" : "unknown") as VisitClass,
+    confidence: automated ? 70 : 0,
+    reasons: [automated ? "User-Agent 자동화 판정" : "BotID 없음(Cloudflare)"],
+    verifiedBotName: null,
+    verifiedBotCategory: null,
+  };
+}
+
+async function classifyBot(userAgent: string | null): Promise<{
   botClass: VisitClass;
   confidence: number;
   reasons: string[];
   verifiedBotName: string | null;
   verifiedBotCategory: string | null;
 }> {
+  if (process.env.NEXT_PUBLIC_HOSTING === "cloudflare") return classifyBotByAgent(userAgent);
   try {
+    const { checkBotId } = await import("botid/server");
     const result = await checkBotId();
     const verifiedBotName = "verifiedBotName" in result ? result.verifiedBotName ?? null : null;
     const verifiedBotCategory = "verifiedBotCategory" in result ? result.verifiedBotCategory ?? null : null;
@@ -151,7 +165,7 @@ export async function POST(request: NextRequest) {
   const clientIp = getClientIp(request);
   const userAgent = request.headers.get("user-agent");
   const { browserName, deviceType } = detectClient(userAgent);
-  const bot = await classifyBot();
+  const bot = await classifyBot(userAgent);
   // 봇 방문은 남기지 않는다(2026-10-21) — 하루 약 3천 줄(17%)이 봇이었고, 방문 기록 쓰기가
   // DB 디스크 IO 의 대부분이었다. 사람·판정 불가만 기록한다.
   if (bot.botClass === "suspected_bot" || bot.botClass === "verified_bot") {

@@ -96,7 +96,7 @@ export async function renderExamYearPdfBuffer(
     throw new Error(`no questions for ${subject} ${year}`);
   }
 
-  ensurePdfFontsRegistered();
+  await ensurePdfFontsRegistered();
 
   const label = ARCHIVE_SUBJECT_MAP[subject];
   const watermarkText = getExamPdfWatermarkText();

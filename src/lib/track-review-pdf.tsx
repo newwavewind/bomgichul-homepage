@@ -74,7 +74,7 @@ export async function renderTrackReviewPdfBuffer(
   data: ExamTrackSubjectContent,
   entries: TrackReviewEntry[],
 ) {
-  ensurePdfFontsRegistered();
+  await ensurePdfFontsRegistered();
   const bookmarkCount = entries.filter((entry) => entry.bookmarked).length;
   const memoCount = entries.reduce((count, entry) => count + entry.notes.length, 0);
   const doc = (

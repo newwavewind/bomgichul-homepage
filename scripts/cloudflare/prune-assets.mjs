@@ -1,0 +1,14 @@
+#!/usr/bin/env node
+// OpenNext 빌드가 public/ 을 통째로 .open-next/assets 에 복사한다.
+// R2 로 옮긴 묶음(r2-layout.mjs)은 워커 정적 자산에서 뺀다. 워커(cloudflare/worker.ts)가 같은 주소로 R2 에서 내보낸다.
+import { existsSync, rmSync } from "node:fs";
+import path from "node:path";
+import { STATIC_PREFIXES } from "./r2-layout.mjs";
+
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
+const assets = path.join(root, ".open-next/assets");
+if (!existsSync(assets)) throw new Error(".open-next/assets 가 없다. 먼저 opennextjs-cloudflare build");
+for (const prefix of STATIC_PREFIXES) {
+  rmSync(path.join(assets, prefix), { recursive: true, force: true });
+}
+console.log(`정적 자산에서 뺌: ${STATIC_PREFIXES.join(", ")}`);

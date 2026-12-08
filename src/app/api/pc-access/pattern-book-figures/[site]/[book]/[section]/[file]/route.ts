@@ -1,5 +1,4 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { readDataFile } from "@/lib/server-data";
 import { pcJson } from "@/lib/pc-access/session";
 import { patternBookAccess } from "@/lib/pattern-books/access";
 import { isFreePatternVolume, readPatternBook } from "@/lib/pattern-books/content";
@@ -37,17 +36,13 @@ export async function GET(
       access === "login" ? 401 : access === "connect" ? 403 : 503);
   }
 
-  try {
-    const bytes = await readFile(join(process.cwd(), "data", "pattern-books", "media", book.site, book.id, file));
-    return new Response(new Uint8Array(bytes), {
-      headers: {
-        "Cache-Control": "private, no-store",
-        "Content-Type": imageFormats[file.split(".").at(-1)!],
-        "X-Content-Type-Options": "nosniff",
-      },
-    });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return pcJson({ error: "자료가 없습니다." }, 404);
-    throw error;
-  }
+  const bytes = await readDataFile(`pattern-books/media/${book.site}/${book.id}/${file}`);
+  if (!bytes) return pcJson({ error: "자료가 없습니다." }, 404);
+  return new Response(new Uint8Array(bytes), {
+    headers: {
+      "Cache-Control": "private, no-store",
+      "Content-Type": imageFormats[file.split(".").at(-1)!],
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }

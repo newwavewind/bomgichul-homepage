@@ -1,22 +1,17 @@
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
-import { promisify } from 'node:util';
-import { gunzip } from 'node:zlib';
 import type { ExamSourcePreview } from '@/lib/exam-source-preview';
+import { readDataJsonGzOrThrow, readDataShard, readsDataFromR2 } from '@/lib/server-data';
 
-const decompress = promisify(gunzip);
+// 법령 미리보기는 풀면 40MB 가 넘어 Cloudflare 에서는 조각으로 읽는다(scripts/cloudflare/build-data-shards.mjs).
+const LAW_SHARDS = 256;
 type Collection = 'history' | 'law';
 const catalogues = new Map<Collection, Promise<Record<string, ExamSourcePreview>>>();
 
 function readCatalogue(collection: Collection) {
   const cached = catalogues.get(collection);
   if (cached) return cached;
-  const archive = collection === 'history'
-    ? readFile(path.join(process.cwd(), 'data', 'history-source-previews.json.gz'))
-    : readFile(path.join(process.cwd(), 'data', 'exam-source-previews.json.gz'));
-  const catalogue: Promise<Record<string, ExamSourcePreview>> = archive
-    .then(buffer => decompress(buffer))
-    .then(buffer => JSON.parse(buffer.toString('utf8')))
+  const catalogue: Promise<Record<string, ExamSourcePreview>> = readDataJsonGzOrThrow<Record<string, ExamSourcePreview>>(
+    collection === 'history' ? 'history-source-previews.json.gz' : 'exam-source-previews.json.gz',
+  )
     .catch(error => {
       catalogues.delete(collection);
       throw error;
@@ -39,6 +34,13 @@ export async function GET(request: Request) {
     ] as const;
     const groups = await Promise.all(collections.map(async ({ keys, collection }) => {
       if (!keys.length) return [];
+      if (collection === 'law' && readsDataFromR2()) {
+        const found = await Promise.all(keys.map(async key => {
+          const shard = await readDataShard<ExamSourcePreview>('exam-source-previews', key, LAW_SHARDS);
+          return shard && Object.hasOwn(shard, key) ? [[key, shard[key]] as const] : [];
+        }));
+        return found.flat();
+      }
       const source = await readCatalogue(collection);
       return keys.flatMap(key => Object.hasOwn(source, key) ? [[key, source[key]] as const] : []);
     }));

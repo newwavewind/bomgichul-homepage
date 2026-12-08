@@ -18,6 +18,10 @@ const eslintConfig = defineConfig([
     ".claude/worktrees/**",
     // Separate Capacitor app project living inside this repo folder.
     "ox-quiz-app/**",
+    // Cloudflare(OpenNext) 빌드 산출물
+    ".open-next/**",
+    ".wrangler/**",
+    ".r2-shards/**",
   ]),
 ]);
 

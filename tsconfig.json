@@ -31,5 +31,5 @@
     "**/*.mts",
     "**/*.js"
   ],
-  "exclude": ["node_modules", "ox-quiz-app", ".claude", "scripts"]
+  "exclude": [".open-next", ".wrangler", ".r2-shards", "cloudflare", "open-next.config.ts", "node_modules", "ox-quiz-app", ".claude", "scripts"]
 }

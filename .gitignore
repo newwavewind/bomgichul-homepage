@@ -71,3 +71,8 @@ bomgichulhomepage.code-workspace
 # Supabase CLI local state
 supabase/.temp/
 .env*
+
+# Cloudflare(OpenNext) 빌드 산출물
+/.open-next/
+/.wrangler/
+/.r2-shards/

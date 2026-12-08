@@ -1,0 +1,42 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // 시험 배포 이름. 운영 전환 때 routes(www.bomgichul.com 등)를 붙인다.
+  "name": "bomgichul-homepage-cf",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "account_id": "e7b931c592951041321be705f8dc4b54",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "observability": { "enabled": true },
+  "limits": { "cpu_ms": 60000 },
+  // vercel.json 의 매시간 cron(/api/cron/chat)을 옮긴 것. cloudflare/worker.ts 의 scheduled 가 부른다.
+  "triggers": { "crons": ["0 * * * *"] },
+  "vars": {
+    "NEXT_PUBLIC_HOSTING": "cloudflare"
+  },
+  "services": [
+    { "binding": "WORKER_SELF_REFERENCE", "service": "bomgichul-homepage-cf" }
+  ],
+  "r2_buckets": [
+    // public/ 의 무거운 묶음(exam-print 등). 워커가 원래 주소 그대로 내보낸다.
+    { "binding": "STATIC_BUCKET", "bucket_name": "bomgichul-homepage-static" },
+    // data/ 전체(유료 자료 포함, 비공개). 서버 코드가 src/lib/server-data.ts 로 읽는다.
+    { "binding": "DATA_BUCKET", "bucket_name": "bomgichul-homepage-data" },
+    // ISR 캐시
+    { "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "bomgichul-homepage-cache" }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" },
+      { "name": "NEXT_TAG_CACHE_DO_SHARDED", "class_name": "DOShardedTagCache" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["DOQueueHandler", "DOShardedTagCache"] }
+  ]
+}

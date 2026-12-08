@@ -1,21 +1,15 @@
 import "server-only";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { promisify } from "node:util";
-import { gunzip } from "node:zlib";
 import { cache } from "react";
+import { readDataJsonGzOrThrow } from "../server-data";
 import { findPatternBook } from "./catalog";
 import type {
   PatternBook, PatternBookContents, PatternEdition, PatternExamReference, PatternRule,
 } from "./types";
 
-const decompress = promisify(gunzip);
-
 export const readPatternBook = cache(async (site: string, id: string): Promise<PatternBook | null> => {
   const entry = findPatternBook(site, id);
   if (!entry) return null;
-  const file = join(process.cwd(), "data", "pattern-books", `${entry.site}--${entry.id}.json.gz`);
-  return JSON.parse((await decompress(await readFile(file))).toString("utf8"));
+  return readDataJsonGzOrThrow<PatternBook>(`pattern-books/${entry.site}--${entry.id}.json.gz`);
 });
 
 export function patternEdition(value: string | string[] | undefined): PatternEdition {

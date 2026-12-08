@@ -1,6 +1,5 @@
 import 'server-only';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
+import { readDataText } from '@/lib/server-data';
 import policeOutline from '@/components/lectures/police/outline.json';
 import realEstateOutline from '@/components/lectures/outline.json';
 import firefighterOutline from '@/components/lectures/firefighter/outline.json';
@@ -31,8 +30,12 @@ export async function readPaidLecture(subject: PcSubject, lectureId: string): Pr
   if (!site || paidLectureSubject(lectureId) !== subject) return null;
   let catalog = definitions.get(subject);
   if (!catalog) {
-    catalog = readFile(path.join(process.cwd(), 'data', `${site}-pro-lectures`, `${PC_SUBJECTS[subject].lectureSubject}.json`), 'utf8')
-      .then(content => JSON.parse(content))
+    const file = `${site}-pro-lectures/${PC_SUBJECTS[subject].lectureSubject}.json`;
+    catalog = readDataText(file)
+      .then(content => {
+        if (content === null) throw new Error(`data/${file} 없음`);
+        return JSON.parse(content);
+      })
       .catch(error => { definitions.delete(subject); throw error; });
     definitions.set(subject, catalog);
   }

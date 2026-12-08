@@ -75,7 +75,7 @@ export async function GET(_request: NextRequest, { params }: ReviewPdfParams) {
     return NextResponse.json({ error: "북마크나 메모가 없어요." }, { status: 404 });
   }
 
-  ensurePdfFontsRegistered();
+  await ensurePdfFontsRegistered();
   const label = ARCHIVE_SUBJECT_MAP[subject];
 
   const doc = (

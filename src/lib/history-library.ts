@@ -1,17 +1,13 @@
 import "server-only";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
-import { gunzip } from "node:zlib";
-import { promisify } from "node:util";
+import { readDataJsonGzOrThrow, readDataShard, readsDataFromR2 } from "./server-data";
 import type { HistoryCatalogue, HistoryPerson, HistorySource, RecordKind } from "./history-library-model";
 
-const root = path.join(process.cwd(), "data/history-library");
-const unzip = promisify(gunzip);
-
 async function readArchive<T>(name: string): Promise<T> {
-  const archive = await readFile(path.join(root, name));
-  return JSON.parse((await unzip(archive)).toString("utf8")) as T;
+  return readDataJsonGzOrThrow<T>(`history-library/${name}`);
 }
+
+// records.json.gz 는 풀면 18MB 라 Cloudflare 에서는 조각으로 읽는다(scripts/cloudflare/build-data-shards.mjs).
+const RECORD_SHARDS = 64;
 
 let catalogue: Promise<HistoryCatalogue> | undefined;
 export function getHistoryCatalogue() {
@@ -33,5 +29,10 @@ function getRecords() {
 }
 
 export async function findHistoryRecord(kind: RecordKind, id: string) {
+  if (readsDataFromR2()) {
+    const key = `${kind}:${id}`;
+    const shard = await readDataShard<HistorySource | HistoryPerson>("history-records", key, RECORD_SHARDS);
+    return shard && Object.hasOwn(shard, key) ? shard[key] : null;
+  }
   return (await getRecords())[kind].get(id) ?? null;
 }
