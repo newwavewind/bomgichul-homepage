@@ -201,11 +201,16 @@ function learn(prefix: string, keys: Iterable<string>) {
   for (const key of keys) known.add(key);
 }
 
-/** Vercel CDN 은 GET 응답마다 Access-Control-Allow-Origin: * 를 붙인다. 같게 맞춘다(쿠키는 실리지 않는 값). */
+/**
+ * Vercel CDN 은 캐시해 내보내는 응답(정적 파일·미리 그린 페이지)에 Access-Control-Allow-Origin: * 를 붙이고,
+ * 요청마다 그리는 응답에는 붙이지 않는다. 같게 맞춘다.
+ */
 function withCors(request: Request, response: Response): Response {
-  if ((request.method === "GET" || request.method === "HEAD") && !response.headers.has("Access-Control-Allow-Origin")) {
-    response.headers.set("Access-Control-Allow-Origin", "*");
-  }
+  if (request.method !== "GET" && request.method !== "HEAD") return response;
+  if (response.headers.has("Access-Control-Allow-Origin")) return response;
+  const cacheControl = response.headers.get("Cache-Control") ?? "";
+  const cached = response.headers.has("x-nextjs-prerender") || /\bs-maxage=|\bpublic\b/.test(cacheControl);
+  if (cached && !/\b(private|no-store)\b/.test(cacheControl)) response.headers.set("Access-Control-Allow-Origin", "*");
   return response;
 }
 

@@ -37,6 +37,6 @@ const config = defineCloudflareConfig({
 });
 
 // Turbopack 은 경로마다 같은 코드를 따로 묶어 서버 코드가 커진다. Cloudflare 는 webpack 으로 빌드한다(워커 압축 10MB 한도).
-config.buildCommand = "npx next build --webpack && node scripts/verify-release-routes.mjs";
+config.buildCommand = "node scripts/cloudflare/next-build.mjs";
 
 export default config;
