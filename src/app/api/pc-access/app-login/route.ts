@@ -35,21 +35,21 @@ export async function POST(request: Request) {
   if (!headers) return pcJson({ error: '봄기출 앱에서 연결해 주세요.' }, 403);
   const respond = (data: unknown, status = 200) => pcJson(data, status, headers);
   try {
-    if (!request.headers.get('content-type')?.includes('application/json')) return respond({ error: '잘못된 요청이에요.' }, 415);
+    if (!request.headers.get('content-type')?.includes('application/json')) return respond({ error: '잘못된 요청이에요.', reason: 'bad_request' }, 415);
     const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
-    if (!token || token.length > 4096) return respond({ error: '앱에서 로그인한 뒤 다시 시도해 주세요.' }, 401);
+    if (!token || token.length > 4096) return respond({ error: '앱에서 로그인한 뒤 다시 시도해 주세요.', reason: 'login_required' }, 401);
     const body = await request.json().catch(() => null);
     const subject = body && productSubject(body.productId);
-    if (!subject || !appLoginLinkable(subject) || !mobileOffer(body, subject)) return respond({ error: '이 과목은 로그인 연결 대상이 아니에요.' }, 400);
+    if (!subject || !appLoginLinkable(subject) || !mobileOffer(body, subject)) return respond({ error: '이 과목은 로그인 연결 대상이 아니에요.', reason: 'not_linkable' }, 400);
     const { platform, proof } = body;
     if ((platform !== 'ios' && platform !== 'android') || !isStoreProof(platform, proof)) {
-      return respond({ error: '유효한 스토어 구매 내역을 찾지 못했어요.' }, 400);
+      return respond({ error: '유효한 스토어 구매 내역을 찾지 못했어요.', reason: 'invalid_proof' }, 400);
     }
-    if (!storeVerificationConfigured(platform)) return respond({ error: '이 스토어의 구매 연동을 준비 중이에요.' }, 503);
+    if (!storeVerificationConfigured(platform)) return respond({ error: '이 스토어의 구매 연동을 준비 중이에요.', reason: 'store_unavailable' }, 503);
 
     const admin = createAdminClient();
     const { data: auth, error: authError } = await admin.auth.getUser(token);
-    if (authError || !auth.user) return respond({ error: '앱에서 다시 로그인해 주세요.' }, 401);
+    if (authError || !auth.user) return respond({ error: '앱에서 다시 로그인해 주세요.', reason: 'login_required' }, 401);
     const user = auth.user;
     // 홈페이지는 Google·카카오로만 로그인한다 — Apple 로만 로그인한 계정에 묶으면 PC 에서 그 계정으로 들어올 수 없다
     const providers = new Set([
@@ -58,12 +58,27 @@ export async function POST(request: Request) {
       user.app_metadata?.provider as string | undefined,
     ].filter(Boolean));
     if (!providers.has('google') && !providers.has('kakao')) {
-      return respond({ error: 'Apple로만 로그인한 계정에는 PC 이용권을 연결하지 않아요. Google·카카오 계정으로 연결하거나 홈페이지의 QR 연결을 써 주세요.' }, 409);
+      return respond({ error: 'Apple로만 로그인한 계정에는 PC 이용권을 연결하지 않아요. Google·카카오 계정으로 연결하거나 홈페이지의 QR 연결을 써 주세요.', reason: 'apple_only' }, 409);
     }
+
+    // 사용자마다 호출 수를 줄인다(스토어 확인을 마구 부르지 못하게) — 10분에 10번
+    const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const { count: recent, error: countError } = await admin.from('bomgichul_pc_link_attempts')
+      .select('user_id', { count: 'exact', head: true }).eq('user_id', user.id).gte('at', since);
+    if (countError) throw countError;
+    if ((recent ?? 0) >= 10) return respond({ error: '연결 요청이 많아요. 잠시 뒤에 다시 시도해 주세요.', reason: 'rate_limited' }, 429);
+    const { error: attemptError } = await admin.from('bomgichul_pc_link_attempts').insert({ user_id: user.id });
+    if (attemptError) throw attemptError;
 
     let verified = await verifyStorePurchase(platform, proof, subject);
     if (!verified && platform === 'ios' && pcTesterAllowed(user)) verified = await verifyStorePurchase(platform, proof, subject, 'sandbox');
-    if (!verified) return respond({ error: '이 과목의 유효한 결제를 확인하지 못했어요.' }, 422);
+    if (!verified) {
+      // 이 계정에 있던 같은 영수증 기록이 취소(환불)된 것이면 따로 알린다
+      const { data: revoked } = await admin.from('police_pc_purchases').select('purchase_key')
+        .eq('user_id', user.id).eq('subject', subject).eq('proof', proof).not('revoked_at', 'is', null).limit(1);
+      if (revoked?.length) return respond({ error: '이 구매는 취소(환불)된 것으로 확인돼요. PC 이용권을 연결할 수 없어요.', reason: 'revoked' }, 409);
+      return respond({ error: '이 과목의 유효한 결제를 확인하지 못했어요.', reason: 'not_verified' }, 422);
+    }
 
     const environment = 'environment' in verified ? verified.environment : 'production';
     const testDeadline = environment === 'sandbox' ? new Date(Date.now() + 24 * 3600 * 1000).toISOString() : null;
@@ -76,7 +91,7 @@ export async function POST(request: Request) {
       .select('user_id,subject,purchase_environment').eq('purchase_key', verified.key).maybeSingle();
     if (readError) throw readError;
     if (!linked || linked.user_id !== user.id || linked.subject !== subject || linked.purchase_environment !== environment) {
-      return respond({ error: '이 구매는 다른 봄기출 계정에 연결돼 있어요. 그 계정으로 홈페이지에 로그인하거나 QR 연결을 써 주세요.' }, 409);
+      return respond({ error: '이 구매는 다른 봄기출 계정에 연결돼 있어요. 그 계정으로 홈페이지에 로그인하거나 QR 연결을 써 주세요.', reason: 'other_account' }, 409);
     }
     // 이미 이 계정에 있던 기록이면 다시 확인한 때로 새로 고친다(환불 취소 뒤 되살리기 포함 — QR 의 finish 와 같다)
     const { error: updateError } = await admin.from('police_pc_purchases')
@@ -85,6 +100,6 @@ export async function POST(request: Request) {
     if (updateError) throw updateError;
     return respond({ status: 'linked', subject });
   } catch {
-    return respond({ error: '구매 확인 서버에 연결하지 못했어요. 잠시 뒤에 다시 시도해 주세요.' }, 503);
+    return respond({ error: '구매 확인 서버에 연결하지 못했어요. 잠시 뒤에 다시 시도해 주세요.', reason: 'server_error' }, 503);
   }
 }
