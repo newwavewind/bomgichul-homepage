@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // public/ 의 무거운 묶음과 data/ 를 R2 에 올린다. 바뀐 파일만 올린다(md5 기록: scripts/cloudflare/r2-manifest.json).
-// 쓰는 법: node scripts/cloudflare/sync-r2.mjs [static|data|shards|all] [--dry]
+// 쓰는 법: node scripts/cloudflare/sync-r2.mjs [static|data|src-data|shards|all] [--dry]
 // shards 는 build-data-shards.mjs 가 만든 .r2-shards/ 를 data 버킷 shards/ 로 올린다.
 import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
@@ -44,6 +44,13 @@ if (which === "data" || which === "all") {
   }
 }
 
+if (which === "src-data" || which === "all") {
+  // src/data/*.json 중 Cloudflare 빌드가 번들에서 빼는 것(256KB 이상, cloudflare/data-stub-loader.cjs).
+  for (const file of walk(path.join(root, "src", "data"))) {
+    if (!file.endsWith(".json") || statSync(file).size < 256 * 1024) continue;
+    jobs.push({ bucket: DATA_BUCKET, key: "src-data/" + path.relative(path.join(root, "src", "data"), file).split(path.sep).join("/"), file });
+  }
+}
 if (which === "shards" || which === "all") {
   // build-data-shards.mjs 결과. 먼저 그 스크립트를 돌려야 한다.
   const shards = process.env.R2_SHARDS_DIR ? path.resolve(process.env.R2_SHARDS_DIR) : path.join(root, ".r2-shards");

@@ -130,6 +130,10 @@ export function getDailyPool(slug: string): DailyQuestion[] {
   const cached = pools.get(slug);
   if (cached) return cached;
   const built = buildPool(slug);
+  // Cloudflare Workers 는 메모리가 128MB 라 시험 두 개 분만 들고 있는다(Vercel 은 예전처럼 모두).
+  if (process.env.NEXT_PUBLIC_HOSTING === "cloudflare" && pools.size >= 2) {
+    pools.delete(pools.keys().next().value as string);
+  }
   pools.set(slug, built);
   return built;
 }

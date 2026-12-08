@@ -8,6 +8,7 @@
 import { default as openNext } from "../.open-next/worker.js";
 import { STATIC_PREFIXES } from "../scripts/cloudflare/r2-layout.mjs";
 import { isPublicExamVisible } from "../src/lib/public-exam-visibility";
+import { dataStoreState, peekData, rememberData, type DataRequestScope } from "../src/lib/data-store/state";
 
 // @ts-expect-error: OpenNext 빌드(.open-next) 뒤에 생긴다.
 export { DOQueueHandler, DOShardedTagCache } from "../.open-next/worker.js";
@@ -24,9 +25,12 @@ type R2ObjectBody = {
 type R2Bucket = {
   get(key: string, options?: { range?: Headers; onlyIf?: Headers }): Promise<R2ObjectBody | { httpEtag: string } | null>;
 };
+type R2TextBucket = { get(key: string): Promise<{ text(): Promise<string> } | null> };
 type Env = {
   ASSETS: { fetch(input: Request | URL | string, init?: RequestInit): Promise<Response> };
   STATIC_BUCKET?: R2Bucket;
+  DATA_BUCKET?: R2TextBucket;
+  DATA_CACHE_MB?: string;
   CRON_SECRET?: string;
   [key: string]: unknown;
 };
@@ -125,6 +129,81 @@ function withStaticAssets(env: Env): Env {
   };
 }
 
+// ---------------------------------------------------------------------------
+// src/data/*.json 미리 읽기(src/lib/data-store/state.ts 머리말 참고)
+// ---------------------------------------------------------------------------
+const dataState = dataStoreState();
+dataState.mode = "workers";
+const inflight = new Map<string, Promise<unknown>>();
+/** 경로 앞부분(최대 세 마디) → 그 경로가 썼던 묶음. 이 격리 안에서 배운다. */
+const learned = new Map<string, Set<string>>();
+const MAX_ATTEMPTS = 6;
+
+function routePrefix(url: URL): string {
+  return url.pathname.split("/").filter(Boolean).slice(0, 3).join("/");
+}
+
+async function loadData(key: string, env: Env, scope: DataRequestScope) {
+  const found = peekData(key);
+  if (found) {
+    scope.loaded.set(key, found.value);
+    return;
+  }
+  let pending = inflight.get(key);
+  if (!pending) {
+    pending = (async () => {
+      const object = await env.DATA_BUCKET?.get(`src-data/${key}`);
+      if (!object) throw new Error(`R2 에 src-data/${key} 가 없다(npm run cf:sync-r2)`);
+      const text = await object.text();
+      const value = JSON.parse(text);
+      rememberData(key, value, text.length);
+      return value;
+    })().finally(() => inflight.delete(key));
+    inflight.set(key, pending);
+  }
+  scope.loaded.set(key, await pending);
+}
+
+function learn(prefix: string, keys: Iterable<string>) {
+  let known = learned.get(prefix);
+  if (!known) {
+    if (learned.size > 2000) learned.delete(learned.keys().next().value as string);
+    known = new Set();
+    learned.set(prefix, known);
+  }
+  for (const key of keys) known.add(key);
+}
+
+/**
+ * Next 처리기를 요청 범위 안에서 돌린다. 미리 읽지 않은 묶음을 만나면(본문 끝까지 다 받은 뒤 확인)
+ * 그 묶음을 읽고 다시 처리한다. 본문을 다 받아야 알 수 있어 응답을 한 번 모은다.
+ */
+async function withData(request: Request, env: Env, run: (request: Request) => Promise<Response>): Promise<Response> {
+  const budget = Number(env.DATA_CACHE_MB);
+  if (budget > 0) dataState.budgetBytes = budget * 1024 * 1024;
+  const prefix = routePrefix(new URL(request.url));
+  const scope: DataRequestScope = { loaded: new Map(), misses: new Set() };
+  const known = learned.get(prefix);
+  if (known?.size) await Promise.all([...known].map(key => loadData(key, env, scope)));
+
+  // GET·HEAD 는 여러 번, 나머지(POST 등)는 한 번만 다시 한다. 앱 API 는 데이터를 먼저 읽고 나서 쓰므로
+  // 첫 시도가 데이터에서 멈췄다면 쓰기 전에 멈춘 것이다.
+  const replayable = request.method === "GET" || request.method === "HEAD";
+  for (let attempt = 1; ; attempt++) {
+    const copy = attempt < MAX_ATTEMPTS ? request.clone() : request;
+    scope.misses.clear();
+    dataState.orphanMisses.clear();
+    const response = await dataState.als.run(scope, () => run(copy));
+    const body = response.body ? await dataState.als.run(scope, () => response.arrayBuffer()) : null;
+    const misses = new Set([...scope.misses, ...dataState.orphanMisses]);
+    if (!misses.size) return new Response(body, response);
+    learn(prefix, misses);
+    console.warn(`data miss ${request.method} ${prefix} (${attempt}): ${[...misses].join(", ")}`);
+    if (attempt >= MAX_ATTEMPTS || (!replayable && attempt >= 2)) return new Response(body, response);
+    await Promise.all([...misses].map(key => loadData(key, env, scope)));
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     const url = new URL(request.url);
@@ -137,7 +216,8 @@ export default {
       const response = await serveStatic(request, key, env);
       if (response) return response;
     }
-    return openNext.fetch(request, withStaticAssets(env), ctx);
+    const nextEnv = withStaticAssets(env);
+    return withData(request, env, attempt => openNext.fetch(attempt, nextEnv, ctx));
   },
 
   async scheduled(controller: { cron: string; scheduledTime: number }, env: Env, ctx: Ctx) {
@@ -149,7 +229,8 @@ export default {
     const request = new Request("https://www.bomgichul.com/api/cron/chat", {
       headers: { Authorization: `Bearer ${secret}`, "User-Agent": "cloudflare-cron" },
     });
-    const response = await openNext.fetch(request, withStaticAssets(env), ctx);
+    const nextEnv = withStaticAssets(env);
+    const response = await withData(request, env, attempt => openNext.fetch(attempt, nextEnv, ctx));
     console.log(`cron ${controller.cron} /api/cron/chat → ${response.status}`);
   },
 };

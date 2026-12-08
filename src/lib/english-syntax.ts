@@ -33,19 +33,22 @@ export const ENGLISH_SYNTAX_UNIT_MAP = new Map(
   ENGLISH_SYNTAX_GROUPS.flatMap((group) => group.units.map((unit) => [unit.id, { group, unit }] as const)),
 );
 
-/** Cards keyed by primaryTag (unit id) — avoids O(n×units) filters on the listing page. */
-export const ENGLISH_SYNTAX_CARDS_BY_UNIT: ReadonlyMap<string, EnglishSyntaxCard[]> = (() => {
+/** Cards keyed by primaryTag (unit id) — avoids O(n×units) filters on the listing page.
+ * 처음 쓸 때 만든다(Cloudflare 에서는 모듈을 불러오는 순간 데이터를 읽을 수 없다). */
+let cardsByUnit: ReadonlyMap<string, EnglishSyntaxCard[]> | undefined;
+function cardsByUnitMap(): ReadonlyMap<string, EnglishSyntaxCard[]> {
+  if (cardsByUnit) return cardsByUnit;
   const map = new Map<string, EnglishSyntaxCard[]>();
   for (const card of ENGLISH_SYNTAX_CARDS) {
     const list = map.get(card.primaryTag);
     if (list) list.push(card);
     else map.set(card.primaryTag, [card]);
   }
-  return map;
-})();
+  return (cardsByUnit = map);
+}
 
 export function getEnglishSyntaxCardsForUnit(unitId: string): EnglishSyntaxCard[] {
-  return ENGLISH_SYNTAX_CARDS_BY_UNIT.get(unitId) ?? [];
+  return cardsByUnitMap().get(unitId) ?? [];
 }
 
 export function getEnglishSyntaxCard(id: string) {

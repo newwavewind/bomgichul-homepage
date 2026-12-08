@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import path from "node:path";
 import { withBotId } from "botid/next/config";
 
 const nextConfig: NextConfig = {
@@ -139,7 +140,19 @@ const nextConfig: NextConfig = {
   },
   // Prefer webpack for local preview: nested large trees + Turbopack watch can
   // hit EMFILE and make every route resolve as 404.
-  turbopack: {},
+  turbopack: process.env.NEXT_PUBLIC_HOSTING === "cloudflare"
+    ? {
+        // Cloudflare 빌드만: 서버 쪽 src/data/*.json 을 번들에 넣지 않고 R2 에서 읽는다(워커 압축 10MB 한도).
+        // 브라우저 번들은 그대로다. 흐름은 src/lib/data-store/state.ts.
+        rules: {
+          "*.json": [{
+            condition: { all: [{ not: "browser" }, { path: /(?:^|[\\/])src[\\/]data[\\/].+\.json$/ }] },
+            loaders: [path.join(process.cwd(), "cloudflare/data-stub-loader.cjs")],
+            as: "*.js",
+          }],
+        },
+      }
+    : {},
   webpack: (config, { dev }) => {
     if (dev) {
       config.watchOptions = {
