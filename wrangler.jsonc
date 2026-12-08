@@ -13,6 +13,8 @@
     "binding": "ASSETS"
   },
   "observability": { "enabled": true },
+  // 소스맵은 60MiB 업로드 한도를 넘는다.
+  "upload_source_maps": false,
   "limits": { "cpu_ms": 60000 },
   // vercel.json 의 매시간 cron(/api/cron/chat)을 옮긴 것. cloudflare/worker.ts 의 scheduled 가 부른다.
   "triggers": { "crons": ["0 * * * *"] },
