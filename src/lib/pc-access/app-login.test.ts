@@ -4,9 +4,12 @@ vi.mock('server-only', () => ({}));
 
 // 가짜 Supabase(관리자) — 토큰별 사용자와 police_pc_purchases 한 표만 흉내 낸다
 const rows = new Map<string, Record<string, unknown>>();
-const users: Record<string, { id: string; email?: string }> = {
-  'token-a': { id: 'user-a', email: 'a@example.com' },
-  'token-b': { id: 'user-b', email: 'b@example.com' },
+type FakeUser = { id: string; email?: string; identities?: { provider: string }[]; app_metadata?: Record<string, unknown> };
+const users: Record<string, FakeUser> = {
+  'token-a': { id: 'user-a', email: 'a@example.com', identities: [{ provider: 'google' }] },
+  'token-b': { id: 'user-b', email: 'b@example.com', identities: [{ provider: 'kakao' }] },
+  'token-apple': { id: 'user-apple', email: 'x@privaterelay.appleid.com', identities: [{ provider: 'apple' }], app_metadata: { provider: 'apple', providers: ['apple'] } },
+  'token-apple-google': { id: 'user-ag', identities: [{ provider: 'apple' }, { provider: 'google' }] },
 };
 vi.mock('@/lib/supabase/admin', () => ({
   createAdminClient: () => ({
@@ -83,6 +86,14 @@ describe('앱 로그인으로 PC Pro 잇기(app-login)', () => {
     expect((await call({ ...android, productId: 'premium_unlock_constitution' })).status).toBe(400);
     expect((await call(android, 'token-a', 'https://evil.example')).status).toBe(403);
     expect(OPTIONS(new Request('https://x/api', { method: 'OPTIONS', headers: { Origin: 'capacitor://localhost' } })).status).toBe(204);
+  });
+
+  it('Apple 로만 로그인한 계정에는 묶지 않는다(Google 이 함께 붙어 있으면 묶는다)', async () => {
+    verify.mockResolvedValue({ key: 'k9', platform: 'android', proof: android.proof });
+    expect((await call(android, 'token-apple')).status).toBe(409);
+    expect(rows.size).toBe(0);
+    expect((await call(android, 'token-apple-google')).status).toBe(200);
+    expect(rows.get('k9')?.user_id).toBe('user-ag');
   });
 
   it('iOS 샌드박스는 시험용 계정만, 24시간짜리로', async () => {

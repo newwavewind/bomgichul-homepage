@@ -51,6 +51,15 @@ export async function POST(request: Request) {
     const { data: auth, error: authError } = await admin.auth.getUser(token);
     if (authError || !auth.user) return respond({ error: '앱에서 다시 로그인해 주세요.' }, 401);
     const user = auth.user;
+    // 홈페이지는 Google·카카오로만 로그인한다 — Apple 로만 로그인한 계정에 묶으면 PC 에서 그 계정으로 들어올 수 없다
+    const providers = new Set([
+      ...(user.identities ?? []).map(identity => identity.provider),
+      ...((user.app_metadata?.providers as string[] | undefined) ?? []),
+      user.app_metadata?.provider as string | undefined,
+    ].filter(Boolean));
+    if (!providers.has('google') && !providers.has('kakao')) {
+      return respond({ error: 'Apple로만 로그인한 계정에는 PC 이용권을 연결하지 않아요. Google·카카오 계정으로 연결하거나 홈페이지의 QR 연결을 써 주세요.' }, 409);
+    }
 
     let verified = await verifyStorePurchase(platform, proof, subject);
     if (!verified && platform === 'ios' && pcTesterAllowed(user)) verified = await verifyStorePurchase(platform, proof, subject, 'sandbox');
