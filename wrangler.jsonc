@@ -16,6 +16,8 @@
   "observability": { "enabled": true },
   // 소스맵은 60MiB 업로드 한도를 넘는다.
   "upload_source_maps": false,
+  // 묶음을 줄여(52MB → 41MB, 압축 8.7MB → 6.2MB) 새 격리가 뜰 때(차가운 시작) 읽는 시간을 줄인다.
+  "minify": true,
   "limits": { "cpu_ms": 60000 },
   // vercel.json 의 매시간 cron(/api/cron/chat)을 옮긴 것. cloudflare/worker.ts 의 scheduled 가 부른다.
   "triggers": { "crons": ["0 * * * *"] },

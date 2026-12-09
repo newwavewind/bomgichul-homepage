@@ -174,6 +174,19 @@ function routePrefix(url: URL): string {
   return url.pathname.split("/").filter(Boolean).slice(0, 3).join("/");
 }
 
+/** 이 경로에서 쓸 것 같은 묶음: 같은 앞부분(세 마디)이 배운 것, 없으면 두 마디가 같은 경로들이 배운 것의 합. */
+function knownKeysFor(prefix: string): Set<string> {
+  const exact = learned.get(prefix);
+  if (exact?.size) return exact;
+  const family = prefix.split("/").slice(0, 2).join("/");
+  const union = new Set<string>();
+  if (!family) return union;
+  for (const [other, keys] of learned) {
+    if (other === family || other.startsWith(`${family}/`)) for (const key of keys) union.add(key);
+  }
+  return union;
+}
+
 async function loadData(key: string, env: Env, scope: DataRequestScope) {
   const found = peekData(key);
   if (found) {
@@ -298,13 +311,19 @@ async function withDataInner(request: Request, env: Env, run: (request: Request)
   // 시도마다 misses 를 새로 둔다(앞 시도의 늦은 캐시 쓰기가 자기 misses 를 보도록). loaded 는 함께 쓴다.
   const loaded = new Map<string, unknown>();
   let scope: DataRequestScope = { loaded, misses: new Set() };
-  const known = learned.get(prefix);
-  // 배운 묶음은 미리 읽되, 없어진 묶음(데이터 배치가 바뀐 경우)이 있어도 요청은 계속한다.
-  if (known?.size) await Promise.allSettled([...known].map(key => loadData(key, env, scope)));
-
+  const known = knownKeysFor(prefix);
   // GET·HEAD 는 여러 번, 나머지(POST 등)는 한 번만 다시 한다. 앱 API 는 데이터를 먼저 읽고 나서 쓰므로
   // 첫 시도가 데이터에서 멈췄다면 쓰기 전에 멈춘 것이다.
   const replayable = request.method === "GET" || request.method === "HEAD";
+  const started = Date.now();
+  if (known?.size) {
+    // GET 은 ISR 캐시에서 바로 나가는 일이 많아(데이터가 필요 없음) 메모리에 이미 있는 묶음만 붙인다.
+    // 실제로 그릴 때 모자라면 아래에서 읽고 다시 처리한다. POST 등은 다시 하기를 아끼려고 모두 미리 읽는다.
+    const keys = replayable ? [...known].filter(key => peekData(key)) : [...known];
+    // 없어진 묶음(데이터 배치가 바뀐 경우)이 있어도 요청은 계속한다.
+    await Promise.allSettled(keys.map(key => loadData(key, env, scope)));
+  }
+  const preloadMs = Date.now() - started;
   for (let attempt = 1; ; attempt++) {
     const copy = attempt < MAX_ATTEMPTS ? request.clone() : request;
     scope = { loaded, misses: new Set() };
@@ -313,11 +332,17 @@ async function withDataInner(request: Request, env: Env, run: (request: Request)
     const response = await dataState.als.run(current, () => run(copy));
     const body = response.body ? await dataState.als.run(current, () => response.arrayBuffer()) : null;
     const misses = withSiblings([...current.misses, ...dataState.orphanMisses]);
-    if (!misses.size) return withCors(request, new Response(body, response));
+    if (!misses.size) {
+      const done = withCors(request, new Response(body, response));
+      done.headers.append("Server-Timing", `data;dur=${preloadMs}, render;dur=${Date.now() - started - preloadMs};desc="${attempt}"`);
+      return done;
+    }
     learn(prefix, misses);
     console.warn(`data miss ${request.method} ${prefix} (${attempt}): ${[...misses].join(", ")}`);
     if (attempt >= MAX_ATTEMPTS || (!replayable && attempt >= 2)) return withCors(request, new Response(body, response));
-    await Promise.all([...misses].map(key => loadData(key, env, current)));
+    // 모자란 묶음과 함께, 이 경로(또는 같은 갈래)가 전에 쓴 묶음을 한꺼번에 읽어 다시 처리 횟수를 줄인다.
+    const toLoad = new Set([...misses, ...knownKeysFor(prefix)]);
+    await Promise.allSettled([...toLoad].map(key => loadData(key, env, current)));
   }
 }
 
