@@ -1,6 +1,7 @@
 // Cloudflare Workers(OpenNext) 빌드 설정. Vercel 빌드에는 쓰이지 않는다.
 import { defineCloudflareConfig } from "@opennextjs/cloudflare";
 import r2IncrementalCache from "@opennextjs/cloudflare/overrides/incremental-cache/r2-incremental-cache";
+import { withRegionalCache } from "@opennextjs/cloudflare/overrides/incremental-cache/regional-cache";
 import doQueue from "@opennextjs/cloudflare/overrides/queue/do-queue";
 import doShardedTagCache from "@opennextjs/cloudflare/overrides/tag-cache/do-sharded-tag-cache";
 
@@ -18,21 +19,26 @@ function requestMissedData(): boolean {
   return Boolean(state.als.getStore()?.misses.size) || state.orphanMisses.size > 0;
 }
 
-const guardedIncrementalCache: typeof r2IncrementalCache = {
-  name: "r2-incremental-cache-guarded",
-  get: (...args) => r2IncrementalCache.get(...args),
+// R2 앞에 지역(Cache API) 캐시를 둔다: 같은 지역의 두 번째 요청부터 R2 를 읽지 않는다.
+// long-lived: ISR 항목은 revalidate 까지(없으면 30분) 지역 캐시를 쓰고, 태그 캐시(revalidatePath)는 그대로 확인한다.
+const regionalIncrementalCache = withRegionalCache(r2IncrementalCache, { mode: "long-lived" });
+
+const guardedIncrementalCache: typeof regionalIncrementalCache = {
+  name: "r2-regional-incremental-cache-guarded",
+  get: (...args) => regionalIncrementalCache.get(...args),
   set: async (...args) => {
     if (requestMissedData()) return;
-    return r2IncrementalCache.set(...args);
+    return regionalIncrementalCache.set(...args);
   },
-  delete: (...args) => r2IncrementalCache.delete(...args),
-} as typeof r2IncrementalCache;
+  delete: (...args) => regionalIncrementalCache.delete(...args),
+} as typeof regionalIncrementalCache;
 
 const config = defineCloudflareConfig({
   // ISR(revalidate) 페이지와 revalidatePath 를 Vercel 과 같게 돌린다.
   incrementalCache: guardedIncrementalCache,
   queue: doQueue,
-  tagCache: doShardedTagCache({ baseShardSize: 4 }),
+  // 태그 값은 지역 캐시에 5초 둔다(Durable Object 왕복을 줄임). revalidatePath 는 최대 5초 늦게 보인다.
+  tagCache: doShardedTagCache({ baseShardSize: 4, regionalCache: true, regionalCacheTtlSec: 5 }),
   enableCacheInterception: true,
 });
 

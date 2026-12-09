@@ -8,6 +8,7 @@
 import { default as openNext } from "../.open-next/worker.js";
 import { STATIC_PREFIXES } from "../scripts/cloudflare/r2-layout.mjs";
 import { isPublicExamVisible } from "../src/lib/public-exam-visibility";
+import { edgeCacheKey, FRESH_SECONDS, fromStored, requestUsesEdgeCache, storeIfShared } from "./edge-cache";
 import { dataStoreState, peekData, rememberData, type DataRequestScope } from "../src/lib/data-store/state";
 // scripts/cloudflare/data-groups.mjs 가 cf:build 때 만든다.
 import dataGroups from "./data-groups.json";
@@ -30,7 +31,10 @@ type R2ObjectBody = {
 type R2Bucket = {
   get(key: string, options?: { range?: Headers; onlyIf?: Headers }): Promise<R2ObjectBody | { httpEtag: string } | null>;
 };
-type R2TextBucket = { get(key: string): Promise<{ text(): Promise<string> } | null> };
+type R2TextBucket = {
+  get(key: string): Promise<{ text(): Promise<string> } | null>;
+  put(key: string, value: string, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
+};
 type Env = {
   ASSETS: { fetch(input: Request | URL | string, init?: RequestInit): Promise<Response> };
   STATIC_BUCKET?: R2Bucket;
@@ -38,6 +42,9 @@ type Env = {
   DATA_CACHE_MB?: string;
   CRON_SECRET?: string;
   CRON_ENABLED?: string;
+  CF_VERSION_METADATA?: { id: string };
+  /** "off" 면 엣지 캐시를 쓰지 않는다(문제 때 바로 끄는 스위치, wrangler.jsonc vars) */
+  EDGE_CACHE?: string;
   [key: string]: unknown;
 };
 type Ctx = { waitUntil(promise: Promise<unknown>): void; passThroughOnException?(): void };
@@ -194,14 +201,46 @@ async function loadData(key: string, env: Env, scope: DataRequestScope) {
   scope.loaded.set(key, await pending);
 }
 
-function learn(prefix: string, keys: Iterable<string>) {
+function learn(prefix: string, keys: Iterable<string>, fromStore = false) {
   let known = learned.get(prefix);
   if (!known) {
     if (learned.size > 2000) learned.delete(learned.keys().next().value as string);
     known = new Set();
     learned.set(prefix, known);
   }
-  for (const key of keys) known.add(key);
+  for (const key of keys) {
+    if (!known.has(key) && !fromStore) learnedDirty = true;
+    known.add(key);
+  }
+}
+
+// 배운 경로별 묶음을 R2 에 남겨, 새로 뜬 격리(차가운 시작)도 첫 요청부터 미리 읽게 한다(다시 그리기 줄임).
+const LEARNED_KEY = "runtime/learned-routes.json";
+let learnedLoaded: Promise<void> | undefined;
+let learnedDirty = false;
+let learnedSavedAt = 0;
+
+function loadLearned(env: Env): Promise<void> {
+  return learnedLoaded ??= (async () => {
+    const object = await env.DATA_BUCKET?.get(LEARNED_KEY);
+    if (!object) return;
+    const saved = JSON.parse(await object.text()) as Record<string, string[]>;
+    for (const [prefix, keys] of Object.entries(saved)) learn(prefix, keys, true);
+  })().catch(error => console.warn("learned routes load failed", String(error)));
+}
+
+function saveLearned(env: Env, ctx: Ctx) {
+  if (!learnedDirty || Date.now() - learnedSavedAt < 30_000 || !env.DATA_BUCKET) return;
+  learnedDirty = false;
+  learnedSavedAt = Date.now();
+  const bucket = env.DATA_BUCKET;
+  ctx.waitUntil((async () => {
+    // 다른 격리가 남긴 것과 합친다(겹쳐 써서 조금 잃어도 다시 배운다).
+    const object = await bucket.get(LEARNED_KEY);
+    const merged: Record<string, string[]> = object ? JSON.parse(await object.text()) : {};
+    for (const [prefix, keys] of learned) merged[prefix] = [...new Set([...(merged[prefix] ?? []), ...keys])];
+    await bucket.put(LEARNED_KEY, JSON.stringify(merged), { httpMetadata: { contentType: "application/json" } });
+  })().catch(error => console.warn("learned routes save failed", String(error))));
 }
 
 /**
@@ -243,7 +282,16 @@ function withCors(request: Request, response: Response): Response {
  * Next 처리기를 요청 범위 안에서 돌린다. 미리 읽지 않은 묶음을 만나면(본문 끝까지 다 받은 뒤 확인)
  * 그 묶음을 읽고 다시 처리한다. 본문을 다 받아야 알 수 있어 응답을 한 번 모은다.
  */
-async function withData(request: Request, env: Env, run: (request: Request) => Promise<Response>): Promise<Response> {
+async function withData(request: Request, env: Env, ctx: Ctx, run: (request: Request) => Promise<Response>): Promise<Response> {
+  await loadLearned(env);
+  try {
+    return await withDataInner(request, env, run);
+  } finally {
+    saveLearned(env, ctx);
+  }
+}
+
+async function withDataInner(request: Request, env: Env, run: (request: Request) => Promise<Response>): Promise<Response> {
   const budget = Number(env.DATA_CACHE_MB);
   if (budget > 0) dataState.budgetBytes = budget * 1024 * 1024;
   const prefix = routePrefix(new URL(request.url));
@@ -251,7 +299,8 @@ async function withData(request: Request, env: Env, run: (request: Request) => P
   const loaded = new Map<string, unknown>();
   let scope: DataRequestScope = { loaded, misses: new Set() };
   const known = learned.get(prefix);
-  if (known?.size) await Promise.all([...known].map(key => loadData(key, env, scope)));
+  // 배운 묶음은 미리 읽되, 없어진 묶음(데이터 배치가 바뀐 경우)이 있어도 요청은 계속한다.
+  if (known?.size) await Promise.allSettled([...known].map(key => loadData(key, env, scope)));
 
   // GET·HEAD 는 여러 번, 나머지(POST 등)는 한 번만 다시 한다. 앱 API 는 데이터를 먼저 읽고 나서 쓰므로
   // 첫 시도가 데이터에서 멈췄다면 쓰기 전에 멈춘 것이다.
@@ -284,16 +333,46 @@ async function handle(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     if (response) return response;
   }
   const nextEnv = withStaticAssets(env);
-  return withData(request, env, attempt => openNext.fetch(attempt, nextEnv, ctx));
+  return withData(request, env, ctx, attempt => openNext.fetch(attempt, nextEnv, ctx));
+}
+
+/** 엣지 캐시를 거쳐 처리한다(cloudflare/edge-cache.ts). */
+async function handleWithEdgeCache(request: Request, env: Env, ctx: Ctx): Promise<Response> {
+  if (env.EDGE_CACHE === "off" || !requestUsesEdgeCache(request)) {
+    const response = await handle(request, env, ctx);
+    return mark(response, "BYPASS");
+  }
+  const cache = (caches as unknown as { default: Cache }).default;
+  const key = await edgeCacheKey(request, env.CF_VERSION_METADATA?.id ?? "dev");
+  const stored = await cache.match(key);
+  if (stored) {
+    const { response, ageSeconds } = fromStored(stored);
+    if (ageSeconds > FRESH_SECONDS) {
+      // 오래됐으면 캐시 판을 주고 뒤에서 갈아 끼운다.
+      ctx.waitUntil((async () => {
+        const fresh = await handle(new Request(request.url, { headers: request.headers }), env, ctx);
+        if (!(await storeIfShared(cache, key, fresh))) await cache.delete(key);
+      })().catch(error => console.warn("edge cache refresh failed", String(error))));
+      return mark(response, "STALE");
+    }
+    return mark(response, "HIT");
+  }
+  const response = await handle(request, env, ctx);
+  ctx.waitUntil(storeIfShared(cache, key, response).catch(error => console.warn("edge cache put failed", String(error))));
+  return mark(response, "MISS");
+}
+
+function mark(response: Response, cacheState: string): Response {
+  // 전환 뒤 어느 쪽이 응답했는지 확인용(정적 자산은 _headers 가 같은 머리를 단다).
+  const marked = new Response(response.body, response);
+  marked.headers.set("X-Bomgichul-Origin", "cloudflare");
+  marked.headers.set("X-Bomgichul-Cache", cacheState);
+  return marked;
 }
 
 export default {
   async fetch(request: Request, env: Env, ctx: Ctx): Promise<Response> {
-    const response = await handle(request, env, ctx);
-    // 전환 뒤 어느 쪽이 응답했는지 확인용(정적 자산은 _headers 가 같은 머리를 단다).
-    const marked = new Response(response.body, response);
-    marked.headers.set("X-Bomgichul-Origin", "cloudflare");
-    return marked;
+    return handleWithEdgeCache(request, env, ctx);
   },
 
   async scheduled(controller: { cron: string; scheduledTime: number }, env: Env, ctx: Ctx) {
@@ -312,7 +391,7 @@ export default {
       headers: { Authorization: `Bearer ${secret}`, "User-Agent": "cloudflare-cron" },
     });
     const nextEnv = withStaticAssets(env);
-    const response = await withData(request, env, attempt => openNext.fetch(attempt, nextEnv, ctx));
+    const response = await withData(request, env, ctx, attempt => openNext.fetch(attempt, nextEnv, ctx));
     console.log(`cron ${controller.cron} /api/cron/chat → ${response.status}`);
   },
 };

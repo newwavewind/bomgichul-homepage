@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // 시험 배포 이름. 운영 전환 때 routes(www.bomgichul.com 등)를 붙인다.
+  // 운영 Worker(2026-12-09 19:10 부터 www.bomgichul.com/* 경로가 대시보드에 걸려 있다. 경로는 여기 적지 않는다 —
+  // 적으면 배포가 경로 목록을 통째로 덮는다). 미리 보기는 env.staging(아래).
   "name": "bomgichul-homepage-cf",
   "main": "cloudflare/worker.ts",
   "compatibility_date": "2026-11-01",
@@ -19,8 +20,12 @@
   // vercel.json 의 매시간 cron(/api/cron/chat)을 옮긴 것. cloudflare/worker.ts 의 scheduled 가 부른다.
   "triggers": { "crons": ["0 * * * *"] },
   "vars": {
-    "NEXT_PUBLIC_HOSTING": "cloudflare"
+    "NEXT_PUBLIC_HOSTING": "cloudflare",
+    // "off" 로 바꿔 배포하면 엣지 캐시(cloudflare/edge-cache.ts)를 끈다.
+    "EDGE_CACHE": "on"
   },
+  // 엣지 캐시 열쇠에 배포 버전을 넣는다(배포하면 옛 캐시를 안 씀).
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
   "services": [
     { "binding": "WORKER_SELF_REFERENCE", "service": "bomgichul-homepage-cf" }
   ],
@@ -40,5 +45,34 @@
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["DOQueueHandler", "DOShardedTagCache"] }
-  ]
+  ],
+  // 미리 보기용 Worker: npx opennextjs-cloudflare deploy --env staging
+  // R2 정적·데이터 버킷은 함께 읽고, ISR 캐시는 접두어 staging/ 로 따로 둔다. cron 은 없다. 비밀 값은 넣지 않았다.
+  "env": {
+    "staging": {
+      "name": "bomgichul-homepage-cf-staging",
+      "workers_dev": true,
+      "vars": {
+        "NEXT_PUBLIC_HOSTING": "cloudflare",
+        "EDGE_CACHE": "on",
+        "NEXT_INC_CACHE_R2_PREFIX": "staging"
+      },
+      "version_metadata": { "binding": "CF_VERSION_METADATA" },
+      "triggers": { "crons": [] },
+      "services": [
+        { "binding": "WORKER_SELF_REFERENCE", "service": "bomgichul-homepage-cf-staging" }
+      ],
+      "r2_buckets": [
+        { "binding": "STATIC_BUCKET", "bucket_name": "bomgichul-homepage-static" },
+        { "binding": "DATA_BUCKET", "bucket_name": "bomgichul-homepage-data" },
+        { "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "bomgichul-homepage-cache" }
+      ],
+      "durable_objects": {
+        "bindings": [
+          { "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" },
+          { "name": "NEXT_TAG_CACHE_DO_SHARDED", "class_name": "DOShardedTagCache" }
+        ]
+      }
+    }
+  }
 }

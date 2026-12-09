@@ -7,7 +7,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "cloudflare/**/*.test.ts"],
     // Cloudflare 데이터 시험은 따로 돈다: npx vitest run -c vitest.cf-data.config.ts
     exclude: ["**/node_modules/**", "src/**/*.cf-data.test.ts"],
   },
