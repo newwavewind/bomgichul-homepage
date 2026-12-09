@@ -1,0 +1,47 @@
+# 홈페이지 운영 배포(Cloudflare Workers).
+# Cloudflare Workers Builds 기계(메모리 8GB)는 OpenNext 묶기 단계(7GB 넘게 씀)에서 꺼져서,
+# 사용자 맥(bomgichul-mac, 자체 호스팅 실행기)에서 빌드·배포한다. 맥이 꺼져 있으면 켜질 때 이어서 돈다.
+# 배포: 본체(bomgichul-homepage-cf) → 앞단(bomgichul-homepage-edge). wrangler 는 맥에 로그인된 계정을 쓴다.
+name: deploy-cloudflare
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-cloudflare
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, bomgichul-mac]
+    timeout-minutes: 60
+    env:
+      # 브라우저에 그대로 나가는 공개 값(Vercel·Cloudflare 빌드 변수와 같음)
+      NEXT_PUBLIC_SUPABASE_URL: https://dedanykawvrxpnmzanuk.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRlZGFueWthd3ZyeHBubXphbnVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMwMDQ5NTQsImV4cCI6MjA5ODU4MDk1NH0.yCYbYp68aEYIBFs4XT2buNtvgyNQW9v9yRqdMCvSHzQ
+      NEXT_PUBLIC_KAKAO_JAVASCRIPT_KEY: db888fd8891e23f1bc236282ce52a73e
+      NEXT_PUBLIC_ADS_ENABLED: "false"
+      NEXT_PUBLIC_ADSENSE_CLIENT: ca-pub-2810884671058928
+      NEXT_PUBLIC_ADSENSE_SLOT_EXAM: "9784462960"
+      NEXT_PUBLIC_ADSENSE_SLOT_HUB: "8455069426"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          # .next 빌드 캐시·node_modules 를 남겨 다음 빌드를 빠르게 한다.
+          clean: false
+      - name: 의존성
+        run: npm ci --no-audit --no-fund
+      - name: 빌드
+        run: npm run cf:build
+      - name: 배포(R2 동기화 → 본체 → 앞단)
+        run: npm run cf:deploy
+      - name: 캐시 미리 채우기(많이 찾는 페이지부터, 최대 15분)
+        # 이 맥의 DNS 캐시가 옛 주소를 쥐고 있을 수 있어 앞단 workers.dev 로 부른다(ISR 캐시는 주소와 상관없이 채워진다).
+        run: node scripts/cloudflare/warm-cache.mjs https://bomgichul-homepage-edge.newwavewind.workers.dev --concurrency 8 --max-seconds 900 --wait 20
+        continue-on-error: true
+      - name: 빌드 산출물 정리
+        if: always()
+        run: rm -rf .open-next .r2-shards
