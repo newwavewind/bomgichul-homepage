@@ -59,10 +59,14 @@ function withStaticAssets(env: Env): Env {
 // ---------------------------------------------------------------------------
 const dataState = dataStoreState();
 dataState.mode = "workers";
-// 읽는 중인 묶음은 요청 하나 안에서만 함께 기다린다. 다른 요청이 만든 Promise 를 기다리면, 그 요청이 먼저 끝났을 때
-// Workers 가 「This promise was created by a request that has since ended」로 깨뜨린다(12-09 실제 500 30건).
-// 요청끼리는 다 읽은 결과(rememberData 캐시)로만 나눈다.
-type Inflight = Map<string, Promise<unknown>>;
+// 읽는 중인 묶음은 요청끼리 함께 기다린다(동시에 온 문항 요청 여럿이 같은 큰 JSON 을 따로 읽으면 128MB 를 넘는다).
+// 다만 다른 요청이 만든 Promise 는 그 요청이 먼저 끝나면 Workers 가
+// 「This promise was created by a request that has since ended」로 깨뜨린다(12-09 운영 500). 그때는 스스로 다시 읽는다.
+const inflight = new Map<string, { promise: Promise<unknown>; owner: DataRequestScope["loaded"] }>();
+
+function isCrossRequestError(error: unknown): boolean {
+  return /request that has since ended|cross[- ]request/i.test(String((error as Error)?.message ?? error));
+}
 /** 경로 앞부분(최대 세 마디) → 그 경로가 썼던 묶음. 이 격리 안에서 배운다. */
 const learned = new Map<string, Set<string>>();
 const MAX_ATTEMPTS = 8;
@@ -101,31 +105,44 @@ function knownKeysFor(prefix: string): Set<string> {
   return union;
 }
 
-async function loadData(key: string, env: Env, scope: DataRequestScope, inflight: Inflight) {
+async function loadData(key: string, env: Env, scope: DataRequestScope) {
   const found = peekData(key);
   if (found) {
     scope.loaded.set(key, found.value);
     return;
   }
-  let pending = inflight.get(key);
-  if (!pending) {
-    pending = (async () => {
-      // "@data/…" 는 data/ 를 그대로 올린 자리, "@code/…" 는 code-data/, 나머지는 src-data/ (scripts/cloudflare/sync-r2.mjs)
-      const r2Key = key.startsWith("@data/")
-        ? key.slice(6)
-        : key.startsWith("@code/")
-          ? `code-data/${key.slice(6)}.json`
-          : `src-data/${key}`;
-      const object = await env.DATA_BUCKET?.get(r2Key);
-      if (!object) throw new Error(`R2 에 ${r2Key} 가 없다(npm run cf:sync-r2)`);
-      const text = await object.text();
-      const value = JSON.parse(text);
-      rememberData(key, value, text.length);
-      return value;
-    })().finally(() => inflight.delete(key));
-    inflight.set(key, pending);
+  const shared = inflight.get(key);
+  if (shared) {
+    try {
+      scope.loaded.set(key, await shared.promise);
+      return;
+    } catch (error) {
+      // 다른 요청이 읽다 끝났다 → 아래에서 이 요청이 다시 읽는다. 읽기 자체가 실패한 것이면 그대로 던진다.
+      if (!isCrossRequestError(error) || shared.owner === scope.loaded) throw error;
+      if (inflight.get(key) === shared) inflight.delete(key);
+    }
   }
-  scope.loaded.set(key, await pending);
+  const promise = (async () => {
+    // "@data/…" 는 data/ 를 그대로 올린 자리, "@code/…" 는 code-data/, 나머지는 src-data/ (scripts/cloudflare/sync-r2.mjs)
+    const r2Key = key.startsWith("@data/")
+      ? key.slice(6)
+      : key.startsWith("@code/")
+        ? `code-data/${key.slice(6)}.json`
+        : `src-data/${key}`;
+    const object = await env.DATA_BUCKET?.get(r2Key);
+    if (!object) throw new Error(`R2 에 ${r2Key} 가 없다(npm run cf:sync-r2)`);
+    const text = await object.text();
+    const value = JSON.parse(text);
+    rememberData(key, value, text.length);
+    return value;
+  })();
+  const entry = { promise, owner: scope.loaded };
+  inflight.set(key, entry);
+  try {
+    scope.loaded.set(key, await promise);
+  } finally {
+    if (inflight.get(key) === entry) inflight.delete(key);
+  }
 }
 
 function learn(prefix: string, keys: Iterable<string>, fromStore = false) {
@@ -230,7 +247,6 @@ async function withDataInner(request: Request, env: Env, ctx: Ctx, run: (request
   const prefix = routePrefix(new URL(request.url));
   // 시도마다 misses 를 새로 둔다(앞 시도의 늦은 캐시 쓰기가 자기 misses 를 보도록). loaded 는 함께 쓴다.
   const loaded = new Map<string, unknown>();
-  const inflight: Inflight = new Map();
   let scope: DataRequestScope = { loaded, misses: new Set() };
   const known = knownKeysFor(prefix);
   // GET·HEAD 는 여러 번, 나머지(POST 등)는 한 번만 다시 한다. 앱 API 는 데이터를 먼저 읽고 나서 쓰므로
@@ -242,16 +258,10 @@ async function withDataInner(request: Request, env: Env, ctx: Ctx, run: (request
     // 실제로 그릴 때 모자라면 아래에서 읽고 다시 처리한다. POST 등은 다시 하기를 아끼려고 모두 미리 읽는다.
     const keys = replayable ? [...known].filter(key => peekData(key)) : [...known];
     // 없어진 묶음(데이터 배치가 바뀐 경우)이 있어도 요청은 계속한다.
-    await Promise.allSettled(keys.map(key => loadData(key, env, scope, inflight)));
+    await Promise.allSettled(keys.map(key => loadData(key, env, scope)));
   }
-  if (replayable && known?.size) {
-    // 메모리에 없는 묶음은 기다리지 않고 지금 읽기 시작한다. 첫 처리가 묶음이 모자라 멈추면(ISR 캐시에 없어 새로 그릴 때)
-    // 다시 처리할 무렵엔 이미 읽혔거나 읽는 중이라, R2 읽는 시간이 첫 처리와 겹쳐 줄어든다.
-    // ISR 캐시에서 바로 나가는 요청은 이 읽기를 기다리지 않는다.
-    const warmScope: DataRequestScope = { loaded: new Map(), misses: new Set() };
-    const pending = [...known].filter(key => !peekData(key)).map(key => loadData(key, env, warmScope, inflight));
-    if (pending.length) ctx.waitUntil(Promise.allSettled(pending));
-  }
+  // (12-09 밤) 메모리에 없는 묶음을 GET 에서도 미리 읽게 했다가 되돌렸다. 정확한 경로를 아직 못 배웠으면 같은 갈래 전체를
+  // 읽어, 한 격리에 문항 미리 불러오기(RSC prefetch)가 몰릴 때 128MB 메모리 한도를 넘었다(Worker exceeded memory limit).
   const preloadMs = Date.now() - started;
   for (let attempt = 1; ; attempt++) {
     const copy = attempt < MAX_ATTEMPTS ? request.clone() : request;
@@ -271,7 +281,7 @@ async function withDataInner(request: Request, env: Env, ctx: Ctx, run: (request
     if (attempt >= MAX_ATTEMPTS || (!replayable && attempt >= 2)) return withCors(request, new Response(body, response));
     // 모자란 묶음과 함께, 이 경로(또는 같은 갈래)가 전에 쓴 묶음을 한꺼번에 읽어 다시 처리 횟수를 줄인다.
     const toLoad = new Set([...misses, ...knownKeysFor(prefix)]);
-    await Promise.allSettled([...toLoad].map(key => loadData(key, env, current, inflight)));
+    await Promise.allSettled([...toLoad].map(key => loadData(key, env, current)));
   }
 }
 
