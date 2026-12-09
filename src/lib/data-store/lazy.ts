@@ -20,6 +20,10 @@ export function resolveData(key: string): unknown {
     const scope = state.als.getStore();
     if (scope) scope.misses.add(key);
     else state.orphanMisses.add(key);
+    const recent = (state.recentMisses ??= new Set());
+    recent.delete(key);
+    recent.add(key);
+    if (recent.size > 200) recent.delete(recent.values().next().value as string);
     throw new DataNotLoadedError(key);
   }
   // "@data/…" 는 저장소 뿌리의 data/, "@code/…" 는 export-code-data.mjs 가 만든 .r2-code-data/…json,

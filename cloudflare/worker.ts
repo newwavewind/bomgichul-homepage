@@ -270,7 +270,12 @@ async function withDataInner(request: Request, env: Env, ctx: Ctx, run: (request
     const current = scope;
     const response = await dataState.als.run(current, () => run(copy));
     const body = response.body ? await dataState.als.run(current, () => response.arrayBuffer()) : null;
-    const misses = withSiblings([...current.misses, ...dataState.orphanMisses]);
+    let misses = withSiblings([...current.misses, ...dataState.orphanMisses]);
+    if (!misses.size && replayable && response.status >= 500 && attempt < 3) {
+      // 묶음을 못 꺼내 Next 가 500 을 냈는데 기록이 이 요청에 안 남은 경우(동시 요청이 공용 기록을 지웠거나 범위 밖에서 꺼냄).
+      // 최근에 못 꺼낸 묶음 가운데 아직 메모리에 없는 것을 읽고 다시 처리한다(12-09 청소년 문항 RSC 500).
+      misses = withSiblings([...(dataState.recentMisses ?? [])].filter(key => !peekData(key)));
+    }
     if (!misses.size) {
       const done = withCors(request, new Response(body, response));
       done.headers.append("Server-Timing", `data;dur=${preloadMs}, render;dur=${Date.now() - started - preloadMs};desc="${attempt}"`);

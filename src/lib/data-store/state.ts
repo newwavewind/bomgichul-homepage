@@ -29,6 +29,8 @@ export type DataStoreState = {
   budgetBytes: number;
   /** 요청 범위 밖(분리된 비동기 작업 등)에서 못 꺼낸 묶음. 워커가 다음 시도 때 함께 읽는다. */
   orphanMisses: Set<string>;
+  /** 최근에 못 꺼낸 묶음(요청 범위와 상관없이, 최대 200개). 기록이 요청에 안 남은 채 500 이 나면 워커가 이것을 읽고 다시 처리한다. */
+  recentMisses?: Set<string>;
 };
 
 const KEY = Symbol.for("bomgichul.data-store");
@@ -42,6 +44,7 @@ export function dataStoreState(): DataStoreState {
     cachedBytes: 0,
     budgetBytes: 40 * 1024 * 1024,
     orphanMisses: new Set(),
+    recentMisses: new Set(),
   });
 }
 
