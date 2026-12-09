@@ -86,8 +86,8 @@ async function serveStatic(request: Request, key: string, env: Env): Promise<Res
   const headers = new Headers();
   headers.set("ETag", object.httpEtag);
   headers.set("Accept-Ranges", "bytes");
-  // public/ 파일과 같은 정책: 하루 캐시, 주소가 바뀌지 않는 파일이라 CDN 은 길게.
-  headers.set("Cache-Control", "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400");
+  // Vercel 이 public/ 파일에 주던 것과 같게(같은 이름 파일이 바뀌어도 옛 판이 남지 않게).
+  headers.set("Cache-Control", "public, max-age=0, must-revalidate");
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Access-Control-Allow-Origin", "*");
 
@@ -272,20 +272,28 @@ async function withData(request: Request, env: Env, run: (request: Request) => P
   }
 }
 
+async function handle(request: Request, env: Env, ctx: Ctx): Promise<Response> {
+  const url = new URL(request.url);
+  if (url.hostname === "bomgichul.com") {
+    url.hostname = "www.bomgichul.com";
+    return Response.redirect(url.toString(), 308);
+  }
+  const key = staticKey(url.pathname);
+  if (key) {
+    const response = await serveStatic(request, key, env);
+    if (response) return response;
+  }
+  const nextEnv = withStaticAssets(env);
+  return withData(request, env, attempt => openNext.fetch(attempt, nextEnv, ctx));
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: Ctx): Promise<Response> {
-    const url = new URL(request.url);
-    if (url.hostname === "bomgichul.com") {
-      url.hostname = "www.bomgichul.com";
-      return Response.redirect(url.toString(), 308);
-    }
-    const key = staticKey(url.pathname);
-    if (key) {
-      const response = await serveStatic(request, key, env);
-      if (response) return response;
-    }
-    const nextEnv = withStaticAssets(env);
-    return withData(request, env, attempt => openNext.fetch(attempt, nextEnv, ctx));
+    const response = await handle(request, env, ctx);
+    // 전환 뒤 어느 쪽이 응답했는지 확인용(정적 자산은 _headers 가 같은 머리를 단다).
+    const marked = new Response(response.body, response);
+    marked.headers.set("X-Bomgichul-Origin", "cloudflare");
+    return marked;
   },
 
   async scheduled(controller: { cron: string; scheduledTime: number }, env: Env, ctx: Ctx) {

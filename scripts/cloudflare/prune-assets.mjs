@@ -12,7 +12,7 @@ for (const prefix of STATIC_PREFIXES) {
   rmSync(path.join(assets, prefix), { recursive: true, force: true });
 }
 // Vercel CDN 처럼 정적 파일에도 Access-Control-Allow-Origin: * 를 붙인다(Workers 정적 자산의 _headers).
-writeFileSync(path.join(assets, "_headers"), "/*\n  Access-Control-Allow-Origin: *\n");
+writeFileSync(path.join(assets, "_headers"), "/*\n  Access-Control-Allow-Origin: *\n  X-Bomgichul-Origin: cloudflare\n");
 // Vercel 과 CORS 머리를 맞추는 데 쓰는 경로 정보. cloudflare/worker.ts 가 읽는다.
 // - static: 빌드 때 그리고 다시 그리지 않는 페이지(Vercel 이 정적 파일로 내보내 Access-Control-Allow-Origin: * 를 붙인다)
 // - routes: 모든 경로 패턴(어느 것에도 안 맞는 주소의 404 는 Vercel 이 정적 404 로 내보낸다)
@@ -20,7 +20,8 @@ const prerender = JSON.parse(readFileSync(path.join(root, ".next/prerender-manif
 const routesManifest = JSON.parse(readFileSync(path.join(root, ".next/routes-manifest.json"), "utf8"));
 const info = {
   static: Object.entries(prerender.routes)
-    .filter(([route, value]) => value.initialRevalidateSeconds === false && !route.startsWith("/_"))
+    // 파일 꼴 경로(rss.xml·sitemap.xml)는 다시 그려도 Vercel 이 정적 파일처럼 머리를 단다.
+    .filter(([route, value]) => (value.initialRevalidateSeconds === false || /\.[a-z]+$/.test(route)) && !route.startsWith("/_"))
     .map(([route]) => route).sort(),
   routes: [...routesManifest.staticRoutes, ...routesManifest.dynamicRoutes]
     .filter(route => !route.page.startsWith("/_")).map(route => route.regex),
