@@ -209,13 +209,13 @@ function withCors(request: Request, response: Response): Response {
 async function withData(request: Request, env: Env, ctx: Ctx, run: (request: Request) => Promise<Response>): Promise<Response> {
   await loadLearned(env);
   try {
-    return await withDataInner(request, env, run);
+    return await withDataInner(request, env, ctx, run);
   } finally {
     saveLearned(env, ctx);
   }
 }
 
-async function withDataInner(request: Request, env: Env, run: (request: Request) => Promise<Response>): Promise<Response> {
+async function withDataInner(request: Request, env: Env, ctx: Ctx, run: (request: Request) => Promise<Response>): Promise<Response> {
   const budget = Number(env.DATA_CACHE_MB);
   if (budget > 0) dataState.budgetBytes = budget * 1024 * 1024;
   const prefix = routePrefix(new URL(request.url));
@@ -233,6 +233,14 @@ async function withDataInner(request: Request, env: Env, run: (request: Request)
     const keys = replayable ? [...known].filter(key => peekData(key)) : [...known];
     // 없어진 묶음(데이터 배치가 바뀐 경우)이 있어도 요청은 계속한다.
     await Promise.allSettled(keys.map(key => loadData(key, env, scope)));
+  }
+  if (replayable && known?.size) {
+    // 메모리에 없는 묶음은 기다리지 않고 지금 읽기 시작한다. 첫 처리가 묶음이 모자라 멈추면(ISR 캐시에 없어 새로 그릴 때)
+    // 다시 처리할 무렵엔 이미 읽혔거나 읽는 중이라, R2 읽는 시간이 첫 처리와 겹쳐 줄어든다.
+    // ISR 캐시에서 바로 나가는 요청은 이 읽기를 기다리지 않는다.
+    const warmScope: DataRequestScope = { loaded: new Map(), misses: new Set() };
+    const pending = [...known].filter(key => !peekData(key)).map(key => loadData(key, env, warmScope));
+    if (pending.length) ctx.waitUntil(Promise.allSettled(pending));
   }
   const preloadMs = Date.now() - started;
   for (let attempt = 1; ; attempt++) {
