@@ -24,7 +24,9 @@
   "vars": {
     "NEXT_PUBLIC_HOSTING": "cloudflare",
     // "off" 로 바꿔 배포하면 엣지 캐시(cloudflare/edge-cache.ts)를 끈다.
-    "EDGE_CACHE": "on"
+    "EDGE_CACHE": "on",
+    // 데이터 묶음 메모리 캐시 한도(JSON 글자 수 기준 MB). 풀면 2~3배가 되어 40(기본)이면 128MB 한도 가까이 간다(12-09 exceededMemory).
+    "DATA_CACHE_MB": "20"
   },
   // 엣지 캐시 열쇠에 배포 버전을 넣는다(배포하면 옛 캐시를 안 씀).
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
