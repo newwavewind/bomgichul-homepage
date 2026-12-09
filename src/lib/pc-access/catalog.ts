@@ -75,6 +75,16 @@ export function mobileOffer(request: { bundle?: unknown; subjectId?: unknown; pr
     (request.productId === undefined || request.productId === offer.productId) ? offer : undefined;
 }
 
+/**
+ * 앱에 로그인한 채 구매·복원하면 QR 없이 같은 계정으로 PC Pro 가 열리는 앱(api/pc-access/app-login).
+ * 앱 쪽 보강이 들어간 앱만 적는다 — 다른 앱으로 옮길 때 여기에 번들 id 를 더한다.
+ */
+export const APP_LOGIN_BUNDLES: ReadonlySet<string> = new Set(['com.sanghyun.civillaw']);
+
+export function appLoginLinkable(subject: PcSubject) {
+  return canLinkPcSubject(subject) && APP_LOGIN_BUNDLES.has(PC_SUBJECTS[subject].bundle);
+}
+
 export function platformInOffer(subject: PcSubject, platform: Platform) {
   return PC_SUBJECTS[subject].platforms.includes(platform);
 }

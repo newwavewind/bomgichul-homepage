@@ -107,6 +107,12 @@ export default async function AdminDashboardPage({
             value={overview.premiumUsers}
             hint="활성 entitlements"
           />
+          <AdminStatCard
+            href="/pc-pro"
+            label="PC Pro 연동"
+            value={overview.pcProLinkedUsers}
+            hint={`활성 구매 ${overview.pcProLinkedPurchases}건 · QR 연동 회원`}
+          />
           <Link
             href="/admin/visits"
             className="block transition-opacity hover:opacity-90"
