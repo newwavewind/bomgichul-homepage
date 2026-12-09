@@ -35,6 +35,7 @@ type Env = {
   DATA_BUCKET?: R2TextBucket;
   DATA_CACHE_MB?: string;
   CRON_SECRET?: string;
+  CRON_ENABLED?: string;
   [key: string]: unknown;
 };
 type Ctx = { waitUntil(promise: Promise<unknown>): void; passThroughOnException?(): void };
@@ -264,6 +265,12 @@ export default {
   },
 
   async scheduled(controller: { cron: string; scheduledTime: number }, env: Env, ctx: Ctx) {
+    // 시험 배포가 운영 데이터를 Vercel cron 과 겹쳐 두 번 처리하지 않게, 전환 때 비밀 값 CRON_ENABLED=1 을 넣어야 돈다.
+    // (비밀 값은 배포해도 지워지지 않는다. 끄려면 npx wrangler secret delete CRON_ENABLED)
+    if (env.CRON_ENABLED !== "1") {
+      console.log(`cron ${controller.cron} 건너뜀: CRON_ENABLED 가 없다(전환 전)`);
+      return;
+    }
     const secret = typeof env.CRON_SECRET === "string" ? env.CRON_SECRET : "";
     if (!secret) {
       console.warn("CRON_SECRET 이 없어 /api/cron/chat 을 건너뜀");

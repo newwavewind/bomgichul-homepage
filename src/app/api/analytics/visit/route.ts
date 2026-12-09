@@ -123,6 +123,11 @@ async function classifyBot(userAgent: string | null): Promise<{
 }
 
 function getClientIp(request: NextRequest): string | null {
+  // Cloudflare Workers 에서는 Cloudflare 가 넣는(사용자가 바꿀 수 없는) CF-Connecting-IP 를 쓴다.
+  if (process.env.NEXT_PUBLIC_HOSTING === "cloudflare") {
+    const connecting = request.headers.get("cf-connecting-ip")?.trim();
+    if (connecting) return connecting;
+  }
   const forwarded = request.headers.get("x-forwarded-for");
   if (forwarded) {
     const first = forwarded.split(",")[0]?.trim();
@@ -189,7 +194,8 @@ export async function POST(request: NextRequest) {
       acceptLanguage: request.headers.get("accept-language"),
       clientHints: request.headers.get("sec-ch-ua"),
       fetchSite: request.headers.get("sec-fetch-site"),
-      countryCode: request.headers.get("x-vercel-ip-country"),
+      countryCode: request.headers.get("x-vercel-ip-country") ??
+        (process.env.NEXT_PUBLIC_HOSTING === "cloudflare" ? request.headers.get("cf-ipcountry") : null),
       ipHash: dailyIpHash(clientIp),
       botClass: bot.botClass,
       botConfidence: bot.confidence,
