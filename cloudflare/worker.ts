@@ -12,6 +12,8 @@ import { dataStoreState, peekData, rememberData, type DataRequestScope } from ".
 // scripts/cloudflare/data-groups.mjs 가 cf:build 때 만든다.
 import dataGroups from "./data-groups.json";
 import codeData from "../scripts/cloudflare/code-data.json";
+// scripts/cloudflare/prune-assets.mjs 가 cf:build 때 .next/prerender-manifest.json 에서 만든다.
+import prerenderedPaths from "./prerendered.json";
 
 // @ts-expect-error: OpenNext 빌드(.open-next) 뒤에 생긴다.
 export { DOQueueHandler, DOShardedTagCache } from "../.open-next/worker.js";
@@ -203,15 +205,33 @@ function learn(prefix: string, keys: Iterable<string>) {
 }
 
 /**
- * Vercel CDN 은 캐시해 내보내는 응답(정적 파일·미리 그린 페이지)에 Access-Control-Allow-Origin: * 를 붙이고,
- * 요청마다 그리는 응답에는 붙이지 않는다. 같게 맞춘다.
+ * Vercel 과 응답 머리를 맞춘다.
+ * - Vercel CDN 은 빌드 때 미리 그린 페이지·정적 파일·없는 페이지(404)에 Access-Control-Allow-Origin: * 를 붙이고,
+ *   요청 때 그리는 페이지(ISR 포함)·API 에는 붙이지 않는다. 미리 그린 경로 목록은 cf:build 가 만든다(prerendered.json).
+ * - Vercel 은 본문 없는 리다이렉트에 text/plain 본문을 단다.
  */
+const prerendered = new Set<string>(prerenderedPaths as string[]);
+
+function decodePath(pathname: string): string {
+  try {
+    return decodeURIComponent(pathname);
+  } catch {
+    return pathname;
+  }
+}
+
 function withCors(request: Request, response: Response): Response {
   if (request.method !== "GET" && request.method !== "HEAD") return response;
+  if (response.status >= 300 && response.status < 400 && !response.headers.has("Content-Type")) {
+    response.headers.set("Content-Type", "text/plain");
+  }
   if (response.headers.has("Access-Control-Allow-Origin")) return response;
-  const cacheControl = response.headers.get("Cache-Control") ?? "";
-  const cached = response.headers.has("x-nextjs-prerender") || /\bs-maxage=|\bpublic\b/.test(cacheControl);
-  if (cached && !/\b(private|no-store)\b/.test(cacheControl)) response.headers.set("Access-Control-Allow-Origin", "*");
+  const url = new URL(request.url);
+  const path = decodePath(url.pathname).replace(/\/$/, "") || "/";
+  const lastSegment = path.split("/").pop() ?? "";
+  const staticPage = !url.search && prerendered.has(path);
+  const missingPage = response.status === 404 && !/\.[a-z0-9]{2,5}$/i.test(lastSegment);
+  if (staticPage || missingPage) response.headers.set("Access-Control-Allow-Origin", "*");
   return response;
 }
 
