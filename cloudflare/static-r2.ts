@@ -1,0 +1,91 @@
+// public/ 의 무거운 묶음(exam-print 등)을 원래 주소 그대로 R2(STATIC_BUCKET)에서 내보낸다.
+// 본체 Worker(worker.ts)와 앞단 Worker(front.ts)가 함께 쓴다.
+import { STATIC_PREFIXES } from "../scripts/cloudflare/r2-layout.mjs";
+import { isPublicExamVisible } from "../src/lib/public-exam-visibility";
+
+type R2Range = { offset?: number; length?: number; suffix?: number };
+type R2ObjectBody = {
+  body: ReadableStream;
+  size: number;
+  httpEtag: string;
+  uploaded: Date;
+  range?: R2Range;
+  writeHttpMetadata(headers: Headers): void;
+};
+export type R2Bucket = {
+  get(key: string, options?: { range?: Headers; onlyIf?: Headers }): Promise<R2ObjectBody | { httpEtag: string } | null>;
+};
+const prefixes = new Set<string>(STATIC_PREFIXES);
+// /exam/... 은 페이지 주소(app/exam)와 겹친다. 확장자가 있는 파일 주소만 R2 로 보낸다.
+const fileLike = /\.[a-z0-9]{2,5}$/i;
+
+export function staticKey(pathname: string): string | null {
+  let decoded = pathname;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    return null;
+  }
+  const key = decoded.replace(/^\/+/, "");
+  const first = key.split("/", 1)[0];
+  if (!prefixes.has(first) || key === first) return null;
+  if (key.includes("..") || key.includes("\\")) return null;
+  if (first === "exam" && !fileLike.test(key)) return null;
+  return key;
+}
+
+function notFound() {
+  return new Response("Not Found", { status: 404, headers: { "Cache-Control": "public, max-age=60" } });
+}
+
+export async function serveStatic(request: Request, key: string, bucket: R2Bucket | undefined): Promise<Response | null> {
+  if (key === "exam/history" || key.startsWith("exam/history/")) {
+    if (!isPublicExamVisible("history")) {
+      return new Response("Not Found", {
+        status: 404,
+        headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" },
+      });
+    }
+  }
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
+  }
+  if (!bucket) return null;
+
+  const object = await bucket.get(key, { range: request.headers, onlyIf: request.headers });
+  if (!object) return key.startsWith("exam/") ? null : notFound();
+
+  const headers = new Headers();
+  headers.set("ETag", object.httpEtag);
+  headers.set("Accept-Ranges", "bytes");
+  // Vercel 이 public/ 파일에 주던 것과 같게(같은 이름 파일이 바뀌어도 옛 판이 남지 않게).
+  headers.set("Cache-Control", "public, max-age=0, must-revalidate");
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Access-Control-Allow-Origin", "*");
+
+  if (!("body" in object)) {
+    // onlyIf(If-None-Match 등) 조건이 맞아 본문이 없다.
+    return new Response(null, { status: 304, headers });
+  }
+  object.writeHttpMetadata(headers);
+  if (!headers.has("Content-Type")) headers.set("Content-Type", "application/octet-stream");
+
+  let status = 200;
+  const range = object.range;
+  if (request.headers.has("range") && range) {
+    let start = 0;
+    let end = object.size - 1;
+    if (range.suffix !== undefined) {
+      start = Math.max(0, object.size - range.suffix);
+    } else {
+      start = range.offset ?? 0;
+      if (range.length !== undefined) end = Math.min(object.size - 1, start + range.length - 1);
+    }
+    headers.set("Content-Range", `bytes ${start}-${end}/${object.size}`);
+    headers.set("Content-Length", String(end - start + 1));
+    status = 206;
+  } else {
+    headers.set("Content-Length", String(object.size));
+  }
+  return new Response(request.method === "HEAD" ? null : object.body, { status, headers });
+}

@@ -11,6 +11,8 @@
 // - 배포할 때마다 캐시 열쇠가 바뀐다(버전 id).
 
 export const FRESH_SECONDS = 60;
+/** 앞단 Worker(front.ts)가 본체로 넘기는 요청에 다는 머리. 본체는 이 머리가 있으면 자기 엣지 캐시를 건너뛴다. */
+export const FRONT_HEADER = "x-bomgichul-front";
 const VARY_HEADERS = ["rsc", "next-router-prefetch", "next-router-segment-prefetch", "next-router-state-tree", "next-url"];
 const STORED_AT = "x-edge-stored-at";
 
