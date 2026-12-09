@@ -123,14 +123,16 @@ export const metadata: Metadata = {
     email: false,
   },
   icons: {
+    // 아이콘 선언은 rel="icon" 하나만 둔다(네이버는 같은 아이콘 선언이 여럿이면 반영하지 않을 수 있다).
+    // 네이버는 7월 초 Next 기본 아이콘(검은 삼각형)을 /favicon.ico 주소로 붙들고 있어, 새 파일 이름으로 다시 받게 한다.
+    // /favicon.ico 파일은 브라우저 기본 요청용으로 그대로 둔다(같은 그림).
     icon: [
       {
-        url: `${SITE_URL}/brand/bomgichul-search-icon.png`,
-        sizes: "1024x1024",
-        type: "image/png",
+        url: `${SITE_URL}/brand/bomgichul-favicon-v3.ico`,
+        sizes: "16x16 32x32 48x48 64x64 96x96 128x128 256x256",
+        type: "image/x-icon",
       },
     ],
-    shortcut: `${SITE_URL}/favicon.ico`,
     apple: [
       {
         url: `${SITE_URL}/brand/bomgichul-apple-icon.png`,
