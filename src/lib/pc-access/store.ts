@@ -73,12 +73,11 @@ async function applePurchase(proof: string, productId: string, bundle: string, e
 }
 
 let playToken: { value: string; expires: number } | undefined;
-let playTokenRequest: Promise<string> | undefined;
-
+// 받는 중인 토큰 요청은 요청끼리 나누지 않는다(Cloudflare Workers 는 다른 요청이 만든 대기 중 Promise 를 기다리면
+// 그 요청이 끝날 때 깨진다 — src/lib/resolved-memo.ts). 다 받은 토큰(playToken)만 나눈다.
 async function getPlayToken() {
   if (playToken && playToken.expires > Date.now()) return playToken.value;
-  if (playTokenRequest) return playTokenRequest;
-  playTokenRequest = (async () => {
+  return (async () => {
     const account = JSON.parse(required('POLICE_PLAY_SERVICE_ACCOUNT_JSON'));
     const iat = Math.floor(Date.now() / 1000);
     const assertion = jwt({ alg: 'RS256', typ: 'JWT' }, {
@@ -95,7 +94,6 @@ async function getPlayToken() {
     playToken = { value: token.access_token, expires: Date.now() + Math.max(0, (Number(token.expires_in) - 60) * 1000) };
     return playToken.value;
   })();
-  try { return await playTokenRequest; } finally { playTokenRequest = undefined; }
 }
 
 async function googlePurchase(proof: string, productId: string, bundle: string) {

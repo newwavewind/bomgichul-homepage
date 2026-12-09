@@ -59,7 +59,10 @@ function withStaticAssets(env: Env): Env {
 // ---------------------------------------------------------------------------
 const dataState = dataStoreState();
 dataState.mode = "workers";
-const inflight = new Map<string, Promise<unknown>>();
+// 읽는 중인 묶음은 요청 하나 안에서만 함께 기다린다. 다른 요청이 만든 Promise 를 기다리면, 그 요청이 먼저 끝났을 때
+// Workers 가 「This promise was created by a request that has since ended」로 깨뜨린다(12-09 실제 500 30건).
+// 요청끼리는 다 읽은 결과(rememberData 캐시)로만 나눈다.
+type Inflight = Map<string, Promise<unknown>>;
 /** 경로 앞부분(최대 세 마디) → 그 경로가 썼던 묶음. 이 격리 안에서 배운다. */
 const learned = new Map<string, Set<string>>();
 const MAX_ATTEMPTS = 8;
@@ -98,7 +101,7 @@ function knownKeysFor(prefix: string): Set<string> {
   return union;
 }
 
-async function loadData(key: string, env: Env, scope: DataRequestScope) {
+async function loadData(key: string, env: Env, scope: DataRequestScope, inflight: Inflight) {
   const found = peekData(key);
   if (found) {
     scope.loaded.set(key, found.value);
@@ -140,17 +143,23 @@ function learn(prefix: string, keys: Iterable<string>, fromStore = false) {
 
 // 배운 경로별 묶음을 R2 에 남겨, 새로 뜬 격리(차가운 시작)도 첫 요청부터 미리 읽게 한다(다시 그리기 줄임).
 const LEARNED_KEY = "runtime/learned-routes.json";
-let learnedLoaded: Promise<void> | undefined;
+// 한 번 읽었으면 다시 읽지 않는다. 아직이면 요청마다 스스로 읽는다(다른 요청의 Promise 를 기다리지 않음 — 위 Inflight 설명).
+let learnedDone = false;
 let learnedDirty = false;
 let learnedSavedAt = 0;
 
-function loadLearned(env: Env): Promise<void> {
-  return learnedLoaded ??= (async () => {
+async function loadLearned(env: Env): Promise<void> {
+  if (learnedDone) return;
+  try {
     const object = await env.DATA_BUCKET?.get(LEARNED_KEY);
-    if (!object) return;
-    const saved = JSON.parse(await object.text()) as Record<string, string[]>;
-    for (const [prefix, keys] of Object.entries(saved)) learn(prefix, keys, true);
-  })().catch(error => console.warn("learned routes load failed", String(error)));
+    if (object) {
+      const saved = JSON.parse(await object.text()) as Record<string, string[]>;
+      for (const [prefix, keys] of Object.entries(saved)) learn(prefix, keys, true);
+    }
+    learnedDone = true;
+  } catch (error) {
+    console.warn("learned routes load failed", String(error));
+  }
 }
 
 function saveLearned(env: Env, ctx: Ctx) {
@@ -221,6 +230,7 @@ async function withDataInner(request: Request, env: Env, ctx: Ctx, run: (request
   const prefix = routePrefix(new URL(request.url));
   // 시도마다 misses 를 새로 둔다(앞 시도의 늦은 캐시 쓰기가 자기 misses 를 보도록). loaded 는 함께 쓴다.
   const loaded = new Map<string, unknown>();
+  const inflight: Inflight = new Map();
   let scope: DataRequestScope = { loaded, misses: new Set() };
   const known = knownKeysFor(prefix);
   // GET·HEAD 는 여러 번, 나머지(POST 등)는 한 번만 다시 한다. 앱 API 는 데이터를 먼저 읽고 나서 쓰므로
@@ -232,14 +242,14 @@ async function withDataInner(request: Request, env: Env, ctx: Ctx, run: (request
     // 실제로 그릴 때 모자라면 아래에서 읽고 다시 처리한다. POST 등은 다시 하기를 아끼려고 모두 미리 읽는다.
     const keys = replayable ? [...known].filter(key => peekData(key)) : [...known];
     // 없어진 묶음(데이터 배치가 바뀐 경우)이 있어도 요청은 계속한다.
-    await Promise.allSettled(keys.map(key => loadData(key, env, scope)));
+    await Promise.allSettled(keys.map(key => loadData(key, env, scope, inflight)));
   }
   if (replayable && known?.size) {
     // 메모리에 없는 묶음은 기다리지 않고 지금 읽기 시작한다. 첫 처리가 묶음이 모자라 멈추면(ISR 캐시에 없어 새로 그릴 때)
     // 다시 처리할 무렵엔 이미 읽혔거나 읽는 중이라, R2 읽는 시간이 첫 처리와 겹쳐 줄어든다.
     // ISR 캐시에서 바로 나가는 요청은 이 읽기를 기다리지 않는다.
     const warmScope: DataRequestScope = { loaded: new Map(), misses: new Set() };
-    const pending = [...known].filter(key => !peekData(key)).map(key => loadData(key, env, warmScope));
+    const pending = [...known].filter(key => !peekData(key)).map(key => loadData(key, env, warmScope, inflight));
     if (pending.length) ctx.waitUntil(Promise.allSettled(pending));
   }
   const preloadMs = Date.now() - started;
@@ -261,7 +271,7 @@ async function withDataInner(request: Request, env: Env, ctx: Ctx, run: (request
     if (attempt >= MAX_ATTEMPTS || (!replayable && attempt >= 2)) return withCors(request, new Response(body, response));
     // 모자란 묶음과 함께, 이 경로(또는 같은 갈래)가 전에 쓴 묶음을 한꺼번에 읽어 다시 처리 횟수를 줄인다.
     const toLoad = new Set([...misses, ...knownKeysFor(prefix)]);
-    await Promise.allSettled([...toLoad].map(key => loadData(key, env, current)));
+    await Promise.allSettled([...toLoad].map(key => loadData(key, env, current, inflight)));
   }
 }
 
