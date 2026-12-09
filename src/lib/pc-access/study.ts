@@ -29,11 +29,18 @@ const ALL_PARTS: PcStudyPart[] = ['cells', 'cellExams', 'choices', 'traps', 'law
  * parts 를 주면 Cloudflare 에서는 그 항목만 읽는다(과목 하나가 풀면 17MB 까지라 워커 메모리를 아낀다).
  * 읽지 않은 배열 항목은 빈 배열이다. Vercel(파일 시스템)에서는 예전처럼 통째로 읽는다.
  */
+/** Cloudflare R2(data 버킷)에서 PC Pro 학습 부분 파일의 열쇠. */
+export function pcStudyPartKey(scope: string, part: PcStudyPart): string {
+  return `shards/pc-pro-study/${scope}/${part}.json.gz`;
+}
+
 export async function readPcStudy(scope: string, parts: PcStudyPart[] = ALL_PARTS): Promise<PcStudy | null> {
   if (!getPcStudyCounts(scope)) return null;
   if (!readsDataFromR2()) return readDataJsonGzOrThrow<PcStudy>(`pc-pro-study/${scope}.json.gz`);
   const values = await Promise.all(parts.map(async part =>
-    [part, await readDataJsonGz<unknown>(`pc-pro-study/${scope}/${part}.json.gz`)] as const));
+    // build-data-shards.mjs 가 .r2-shards/pc-pro-study/… 로 쓰고 sync-r2.mjs 가 R2 의 shards/ 아래로 올린다.
+    // (12-09 이전 직후 shards/ 를 빠뜨려 모든 부분이 비어 Pro 사용자도 403 을 받았다.)
+    [part, await readDataJsonGz<unknown>(pcStudyPartKey(scope, part))] as const));
   const study: PcStudy = { cells: [], choices: [], traps: [], law: [], ox: [], audio: false };
   for (const [part, value] of values) {
     if (value !== null) (study as Record<string, unknown>)[part] = value;
