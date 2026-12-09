@@ -78,4 +78,4 @@ supabase/.temp/
 /.r2-shards/
 /.r2-code-data/
 /cloudflare/data-groups.json
-/cloudflare/prerendered.json
+/cloudflare/route-info.json

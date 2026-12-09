@@ -12,8 +12,8 @@ import { dataStoreState, peekData, rememberData, type DataRequestScope } from ".
 // scripts/cloudflare/data-groups.mjs 가 cf:build 때 만든다.
 import dataGroups from "./data-groups.json";
 import codeData from "../scripts/cloudflare/code-data.json";
-// scripts/cloudflare/prune-assets.mjs 가 cf:build 때 .next/prerender-manifest.json 에서 만든다.
-import prerenderedPaths from "./prerendered.json";
+// scripts/cloudflare/prune-assets.mjs 가 cf:build 때 .next 의 manifest 에서 만든다.
+import routeInfo from "./route-info.json";
 
 // @ts-expect-error: OpenNext 빌드(.open-next) 뒤에 생긴다.
 export { DOQueueHandler, DOShardedTagCache } from "../.open-next/worker.js";
@@ -205,12 +205,14 @@ function learn(prefix: string, keys: Iterable<string>) {
 }
 
 /**
- * Vercel 과 응답 머리를 맞춘다.
- * - Vercel CDN 은 빌드 때 미리 그린 페이지·정적 파일·없는 페이지(404)에 Access-Control-Allow-Origin: * 를 붙이고,
- *   요청 때 그리는 페이지(ISR 포함)·API 에는 붙이지 않는다. 미리 그린 경로 목록은 cf:build 가 만든다(prerendered.json).
- * - Vercel 은 본문 없는 리다이렉트에 text/plain 본문을 단다.
+ * Vercel 과 응답 머리를 맞춘다(기능에는 영향 없음).
+ * - Vercel CDN 은 정적 파일·빌드 때 그린 정적 페이지·어느 경로에도 안 맞는 404 에 Access-Control-Allow-Origin: * 를 붙이고,
+ *   요청 때 그리는 페이지(ISR 포함)·API 에는 붙이지 않는다(경로 정보는 cf:build 가 만든 route-info.json).
+ * - Vercel 은 라우팅 단계(미들웨어·next.config) 리다이렉트에 Content-Type: text/plain 을 단다.
+ *   OpenNext 서버 함수 응답(x-opennext)은 라우트 처리기에서 나온 것이라 그대로 둔다.
  */
-const prerendered = new Set<string>(prerenderedPaths as string[]);
+const staticPages = new Set<string>(routeInfo.static);
+const routePatterns = routeInfo.routes.map(pattern => new RegExp(pattern));
 
 function decodePath(pathname: string): string {
   try {
@@ -222,16 +224,18 @@ function decodePath(pathname: string): string {
 
 function withCors(request: Request, response: Response): Response {
   if (request.method !== "GET" && request.method !== "HEAD") return response;
-  if (response.status >= 300 && response.status < 400 && !response.headers.has("Content-Type")) {
+  if (response.status >= 300 && response.status < 400 && !response.headers.has("Content-Type") &&
+      !response.headers.has("x-opennext")) {
     response.headers.set("Content-Type", "text/plain");
   }
   if (response.headers.has("Access-Control-Allow-Origin")) return response;
   const url = new URL(request.url);
-  const path = decodePath(url.pathname).replace(/\/$/, "") || "/";
+  const path = decodePath(url.pathname).replace(/(.)\/$/, "$1");
   const lastSegment = path.split("/").pop() ?? "";
-  const staticPage = !url.search && prerendered.has(path);
-  const missingPage = response.status === 404 && !/\.[a-z0-9]{2,5}$/i.test(lastSegment);
-  if (staticPage || missingPage) response.headers.set("Access-Control-Allow-Origin", "*");
+  const staticPage = !url.search && staticPages.has(path);
+  const unmatched = response.status === 404 && !/\.[a-z0-9]{2,5}$/i.test(lastSegment) &&
+    !routePatterns.some(pattern => pattern.test(path));
+  if (staticPage || unmatched) response.headers.set("Access-Control-Allow-Origin", "*");
   return response;
 }
 
