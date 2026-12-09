@@ -37,6 +37,10 @@ export type AdminOverview = {
   mockExamSessions: number;
   dailyQuizUsers: number;
   premiumUsers: number;
+  /** PC Pro QR 연동 — 활성(미회수) 구매를 붙인 고유 회원 수 */
+  pcProLinkedUsers: number;
+  /** PC Pro QR 연동 — 활성 구매 건수(과목·플랫폼별 행) */
+  pcProLinkedPurchases: number;
 };
 
 function getAdminClient() {
@@ -221,6 +225,34 @@ async function countActiveUsersWithUsername(
   return total;
 }
 
+/** PC Pro QR 연동 — 회수되지 않은 구매를 페이지로 읽어 고유 회원·건수를 센다. */
+async function countPcProLinks(
+  admin: ReturnType<typeof createAdminClient>,
+  activeUserIds: Set<string>,
+): Promise<{ users: number; purchases: number }> {
+  const perPage = 1000;
+  const linkedUsers = new Set<string>();
+  let purchases = 0;
+  for (let from = 0; ; from += perPage) {
+    const { data, error } = await admin
+      .from("police_pc_purchases")
+      .select("user_id")
+      .is("revoked_at", null)
+      .not("user_id", "is", null)
+      .range(from, from + perPage - 1);
+    if (error) throw error;
+    const rows = data ?? [];
+    for (const row of rows) {
+      const userId = typeof row.user_id === "string" ? row.user_id : null;
+      if (!userId || !activeUserIds.has(userId)) continue;
+      purchases += 1;
+      linkedUsers.add(userId);
+    }
+    if (rows.length < perPage) break;
+  }
+  return { users: linkedUsers.size, purchases };
+}
+
 export async function getAdminOverview(): Promise<AdminOverview> {
   const admin = getAdminClient();
   const allUserIds = (await getAllAuthUsers()).map((user) => user.id);
@@ -230,6 +262,7 @@ export async function getAdminOverview(): Promise<AdminOverview> {
 
   const [
     usersWithUsername,
+    pcProLinks,
     postsRes,
     recentPostsRes,
     reportsRes,
@@ -240,6 +273,7 @@ export async function getAdminOverview(): Promise<AdminOverview> {
     premiumRes,
   ] = await Promise.all([
     countActiveUsersWithUsername(admin, allUserIdSet),
+    countPcProLinks(admin, allUserIdSet),
     admin.from("posts").select("id", { count: "exact", head: true }),
     admin
       .from("posts")
@@ -277,6 +311,8 @@ export async function getAdminOverview(): Promise<AdminOverview> {
     mockExamSessions: mockRes.count ?? 0,
     dailyQuizUsers: quizRes.count ?? 0,
     premiumUsers: premiumRes.count ?? 0,
+    pcProLinkedUsers: pcProLinks.users,
+    pcProLinkedPurchases: pcProLinks.purchases,
   };
 }
 
