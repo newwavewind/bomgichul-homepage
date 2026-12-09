@@ -18,6 +18,8 @@ const STORED_AT = "x-edge-stored-at";
 export function requestUsesEdgeCache(request: Request): boolean {
   if (request.method !== "GET") return false;
   if (request.headers.has("authorization")) return false;
+  // ISR 다시 그리기 요청(OpenNext 큐가 x-prerender-revalidate 로 부른다)은 반드시 Next 까지 가야 한다.
+  if (request.headers.has("x-prerender-revalidate") || request.headers.has("x-isr")) return false;
   const cookie = request.headers.get("cookie") ?? "";
   if (/(?:^|;\s*)sb-[^=;]*=/.test(cookie)) return false;
   const { pathname } = new URL(request.url);

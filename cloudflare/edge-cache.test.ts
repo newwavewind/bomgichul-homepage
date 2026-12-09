@@ -20,6 +20,10 @@ describe("요청: 로그인·사용자별 요청은 엣지 캐시를 쓰지 않�
   it("Authorization 이 있으면 안 쓴다", () => {
     expect(requestUsesEdgeCache(page({ authorization: "Bearer t" }))).toBe(false);
   });
+  it("ISR 다시 그리기 요청은 안 쓴다(캐시가 가로채면 다시 그리지 못한다)", () => {
+    expect(requestUsesEdgeCache(page({ "x-prerender-revalidate": "id", "x-isr": "1" }))).toBe(false);
+    expect(requestUsesEdgeCache(page({ "x-isr": "1" }))).toBe(false);
+  });
   it("GET 이 아니면 안 쓴다", () => {
     expect(requestUsesEdgeCache(page({}, { method: "POST", body: "{}" }))).toBe(false);
     expect(requestUsesEdgeCache(page({}, { method: "HEAD" }))).toBe(false);
