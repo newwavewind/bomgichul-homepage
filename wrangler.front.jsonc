@@ -16,13 +16,16 @@
   "vars": { "EDGE_CACHE": "on" },
   "services": [{ "binding": "BACKEND", "service": "bomgichul-homepage-cf" }],
   "r2_buckets": [{ "binding": "STATIC_BUCKET", "bucket_name": "bomgichul-homepage-static" }],
+  // 데이터센터를 가리지 않는 페이지 저장소(cloudflare/front.ts 「전 세계 공용 층」)
+  "kv_namespaces": [{ "binding": "PAGE_KV", "id": "01fa9227f0f64879a7ac24e728d09ff4" }],
   "env": {
     "staging": {
       "name": "bomgichul-homepage-edge-staging",
       "workers_dev": true,
       "vars": { "EDGE_CACHE": "on" },
       "services": [{ "binding": "BACKEND", "service": "bomgichul-homepage-cf-staging" }],
-      "r2_buckets": [{ "binding": "STATIC_BUCKET", "bucket_name": "bomgichul-homepage-static" }]
+      "r2_buckets": [{ "binding": "STATIC_BUCKET", "bucket_name": "bomgichul-homepage-static" }],
+      "kv_namespaces": [{ "binding": "PAGE_KV", "id": "3d021a542b34432091b902f6a009cdaa" }]
     }
   }
 }
