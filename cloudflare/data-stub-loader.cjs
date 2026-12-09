@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- webpack 로더는 CommonJS 다 */
 // Cloudflare 빌드에서만 쓰는 번들 로더(next.config.ts 의 turbopack.rules·webpack 규칙).
 // src/data/**/*.json 과 data/**/*.json 을 번들에 넣지 않고, 요청 전에 R2 에서 읽어 둔 값을 꺼내는 지연 객체로 바꾼다.
 // 워커 크기 한도(압축 10MB) 때문이다. 자세한 흐름은 src/lib/data-store/state.ts.

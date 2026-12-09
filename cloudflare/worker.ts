@@ -395,7 +395,7 @@ function mark(response: Response, cacheState: string): Response {
   return marked;
 }
 
-export default {
+const worker = {
   async fetch(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     return handleWithEdgeCache(request, env, ctx);
   },
@@ -420,3 +420,5 @@ export default {
     console.log(`cron ${controller.cron} /api/cron/chat → ${response.status}`);
   },
 };
+
+export default worker;

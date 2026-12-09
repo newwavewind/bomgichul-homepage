@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- webpack 로더는 CommonJS 다 */
 // Cloudflare 빌드에서만 쓰는 webpack 로더. scripts/cloudflare/code-data.json 의 .ts 데이터 파일을
 // R2(code-data/<경로>.json)에서 읽는 지연 객체로 바꾼다. 값은 export-code-data.mjs 가 미리 만든다.
 const { existsSync, readFileSync } = require("node:fs");
