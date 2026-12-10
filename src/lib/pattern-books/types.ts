@@ -58,9 +58,17 @@ export type PatternRule = {
   terms?: PatternTerm[];
 };
 
+/** 한국사 책 절 머리 연표(앱 사료 한국사 1.3.20 과 같은 보강, 12-10) */
+export type PatternEra = { text: string; source?: PatternSource };
+export type PatternEraSplit = { label: string; years: string; source?: PatternSource };
+export type PatternEraParallel = { country: string; label: string; years?: string; why?: string; source?: PatternSource; source2?: PatternSource };
+
 export type PatternSection = {
   id: string;
   title: string;
+  era?: PatternEra;
+  eraSplit?: PatternEraSplit[];
+  eraParallel?: PatternEraParallel[];
   intro: string[];
   examFocus: string[];
   visual?: PatternVisual;

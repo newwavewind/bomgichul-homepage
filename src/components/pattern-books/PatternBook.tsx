@@ -4,6 +4,7 @@ import type { PatternBookContents, PatternEdition, PatternSection, PatternSectio
 import { PatternBookControls, PatternBookPreface, PatternBookResume } from "./PatternBookControls";
 import { PatternReferences, PatternSources, PatternStudyRule, PatternVisuals } from "./PatternBookStudy";
 import { PatternBookReadingSurface } from "./PatternBookTurn";
+import { PatternEraBand, PatternEraLine } from "./PatternEra";
 import styles from "./pattern-book.module.css";
 
 type BookNavigation = {
@@ -147,6 +148,11 @@ function ReaderPage({ book, section, edition, partNumber, partTitle, sectionNumb
     <header>
       <p className={styles.sectionMeta}><span>{supplement ? "정리" : `제${sectionNumber}절`}</span><span>{pageNumber} / {pageCount}</span></p>
       <h2 className={styles.sectionTitle} id={headingId}>{section.title}</h2>
+      {book.site === "history" && <>
+        <PatternEraLine section={{ id: `${headingId}-${section.id}`, era: section.era, eraSplit: section.eraSplit, eraParallel: section.eraParallel }} />
+        <PatternEraBand partIndex={partNumber - 1} sectionIndex={sectionNumber - 1}
+          sectionCount={book.volumes[partNumber - 1]?.sections.length ?? 1} dated={Boolean(section.era?.text || section.eraSplit?.length)} />
+      </>}
       {view !== "week" && section.intro.map((paragraph, index) => <p className={styles.intro} key={index}>{paragraph}</p>)}
       {view !== "week" && section.examFocus.length > 0 && <div className={styles.focus}>
         <h3>출제 포인트</h3>

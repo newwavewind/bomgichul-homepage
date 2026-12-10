@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { writeBook } from './import-pattern-books-standard.mjs';
+import { applyHistoryPatternExtras } from './apply-history-pattern-extras.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = async path => JSON.parse(await readFile(path, 'utf8'));
@@ -151,5 +152,8 @@ async function buildHistory(repo) {
 const repo = process.argv[2];
 if (!repo) throw new Error('Usage: node scripts/import-pattern-books-history.mjs <history-app-checkout>');
 const book = await buildHistory(resolve(repo));
+// 12-10 보강(연표·출처 교체 등, 앱 1.3.20 과 같게) — 다시 가져와도 보강이 남도록 쓰기 전에 얹는다
+const extras = applyHistoryPatternExtras(book);
+if (extras.problems.length || extras.leftoverWiki.length) throw new Error(`History extras: ${JSON.stringify(extras)}`);
 await writeBook(book);
 console.log(`history/${book.id}: ${book.volumes.flatMap(volume => volume.sections).length} sections`);
