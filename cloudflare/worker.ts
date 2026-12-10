@@ -332,7 +332,7 @@ async function withDataInner(request: Request, env: Env, ctx: Ctx, run: (request
       // 「Worker threw exception」(1101) 쪽이 됐다(12-10 검수 /exam/broker-law/2025/23·물류 2017 제21회 101).
       // 못 꺼낸 묶음이 있으면 읽고 다시 하고, 없으면 GET 은 한 번 더, 그래도 안 되면 500 을 낸다.
       console.error(`render threw ${request.method} ${new URL(request.url).pathname} (${attempt}): ${String((error as Error)?.stack ?? error).slice(0, 500)}`);
-      const thrownMisses = withSiblings([...current.misses, ...dataState.orphanMisses], attempt < 3);
+      const thrownMisses = withSiblings([...current.misses, ...dataState.orphanMisses], replayable && attempt < 3);
       if (attempt < MAX_ATTEMPTS && (replayable || attempt < 2) && (thrownMisses.size || (replayable && attempt < 2))) {
         learn(prefix, [...current.misses, ...dataState.orphanMisses]);
         await Promise.allSettled([...thrownMisses].map(key => loadData(key, env, current)));
@@ -344,7 +344,8 @@ async function withDataInner(request: Request, env: Env, ctx: Ctx, run: (request
       }));
     }
     const actual = [...current.misses, ...dataState.orphanMisses];
-    let misses = withSiblings(actual, attempt < 3);
+    // POST 등은 다시 하기가 한 번뿐이라 예전처럼 같은 폴더를 함께 읽는다(12-10 /api/daily/app 이 소방 두 과목을 하나씩 찾다 500).
+    let misses = withSiblings(actual, replayable && attempt < 3);
     // (12-10) 못 꺼낸 묶음을 하나씩 찾다 보면 세 번째 시도에서 이 경우를 만나 500 이 나갔다(사회복지 RSC). 다섯 번째까지 본다.
     if (!misses.size && replayable && response.status >= 500 && attempt < 6) {
       // 묶음을 못 꺼내 Next 가 500 을 냈는데 기록이 이 요청에 안 남은 경우(동시 요청이 공용 기록을 지웠거나 범위 밖에서 꺼냄).
