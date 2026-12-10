@@ -56,11 +56,11 @@ describe('스토어 주소 정본', () => {
     }
   });
 
-  it('대표 과목: 경찰 헌법 → 경찰 앱, 한국사 심화 → 사료 한국사 앱(App Store 만 연결), 물류 → Play 만', () => {
+  it('대표 과목: 경찰 헌법 → 경찰 앱, 한국사 심화 → 사료 한국사 앱(App Store·Google Play), 물류 → Play 만', () => {
     expect(storeLinksForOffer(PC_SUBJECTS.constitution)).toEqual(url(VERIFIED['com.sanghyun.police']));
     expect(storeLinksForOffer(PC_SUBJECTS.civillaw)).toEqual(url(VERIFIED['com.sanghyun.civillaw']));
     expect(storeAppName(PC_SUBJECTS['history-history'].bundle)).toBe('봄기출 사료 한국사');
-    expect(storeLinksForOffer(PC_SUBJECTS['history-history'])).toEqual({ ios: 'https://apps.apple.com/kr/app/id6833074462', android: null });
+    expect(storeLinksForOffer(PC_SUBJECTS['history-history'])).toEqual({ ios: 'https://apps.apple.com/kr/app/id6833074462', android: 'https://play.google.com/store/apps/details?id=com.sanghyun.history' });
     expect(storeLinksForOffer(PC_SUBJECTS['mullyu-gwalli'])).toEqual({ ios: null, android: 'https://play.google.com/store/apps/details?id=com.sanghyun.mullyu' });
     expect(storeLinksForOffer(PC_SUBJECTS['firefighter-sobang']).ios).toBe('https://apps.apple.com/kr/app/id6814271261');
   });

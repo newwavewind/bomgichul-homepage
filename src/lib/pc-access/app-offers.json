@@ -422,7 +422,8 @@
         "title": "한국사능력검정시험 심화",
         "productId": "premium_unlock_history",
         "platforms": [
-          "ios"
+          "ios",
+          "android"
         ]
       }
     ]

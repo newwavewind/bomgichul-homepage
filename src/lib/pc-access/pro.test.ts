@@ -54,8 +54,10 @@ describe('앱과 결제 상품 범위', () => {
       expect(mobileOffer({ productId: offer.productId }, offer.id)).toBeUndefined();
     }
     expect(mobileOffer({ productId: 'premium_unlock' }, 'civillaw')?.bundle).toBe('com.sanghyun.civillaw');
-    expect(platformInOffer('history-history', 'android')).toBe(false);
+    // 사료 한국사: Android 앱도 premium_unlock_history 를 판다(12-10 android 추가).
+    expect(platformInOffer('history-history', 'android')).toBe(true);
     expect(platformInOffer('history-history', 'ios')).toBe(true);
+    expect(platformInOffer('history-history', 'web' as never)).toBe(false);
   });
   it('공무원 국가직과 지방직 및 영어 기존 학습권을 따로 확인한다', () => {
     for (const [whole, part] of [
