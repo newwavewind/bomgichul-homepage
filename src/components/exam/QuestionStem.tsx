@@ -217,7 +217,7 @@ export function QuestionStem({
       {groups.map((group, gi) => (
         <fieldset
           key={gi}
-          className={`min-w-0 max-w-3xl rounded-[var(--radius-cards)] border-carbon px-5 pb-4 last:mb-8 ${
+          className={`min-w-0 rounded-[var(--radius-cards)] border-carbon px-5 pb-4 last:mb-8 ${
             givenFirst && gi === 0 ? "mb-4 border-2" : "mb-8 border"
           }`}
         >

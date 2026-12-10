@@ -673,13 +673,14 @@ export function DailyPlay({
     </>
   );
 
+  // 문항 카드 좌우 여백을 줄여 본문(그림·발문·선지)을 넓게(12-10 사용자) — 폰 바깥 8px·카드 안 12px
   return (
-    <div className={`daily-page-background py-8 ${step === "result" ? "px-2 sm:px-4" : "px-4"}`}>
-      <div className={`mx-auto flex flex-col gap-4 ${step === "result" ? "max-w-[900px]" : "max-w-xl"}`}>
+    <div className="daily-page-background px-2 py-8 sm:px-4">
+      <div className={`mx-auto flex flex-col gap-4 ${step === "result" ? "max-w-[900px]" : "max-w-2xl"}`}>
         <BackLink href={backHref}>
           {label} · {subjectLabel}
         </BackLink>
-        <section className="rounded-[28px] border border-white/80 bg-white/75 p-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)] backdrop-blur-xl md:p-7">
+        <section className="rounded-[28px] border border-white/80 bg-white/75 px-3 py-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:px-5 md:px-7 md:py-7">
           {isArchive || mode === "review" || mode === "practice" ? (
             <p className="mt-2 text-sm leading-6 text-smoke first:mt-0">
               {isArchive
@@ -815,7 +816,7 @@ export function DailyPlay({
         </section>
 
         {step === "play" ? (
-          <section className="rounded-[28px] border border-white/80 bg-white/75 p-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)] backdrop-blur-xl md:p-7">
+          <section className="rounded-[28px] border border-white/80 bg-white/75 px-3 py-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:px-5 md:px-7 md:py-7">
             {!challenge ? (
               <DailyCalendar
                 exam={exam}

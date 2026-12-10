@@ -35,7 +35,7 @@ export function DailyQuestionBody({
       <>
         <ExamSubjectNotice notice={presentation.notice} className="mt-4" />
         <div className="mt-4">
-          <ExamMaterialFigure material={presentation.material} questionNo={questionNo} expandable={expandableFigures} />
+          <ExamMaterialFigure material={presentation.material} questionNo={questionNo} expandable={expandableFigures} bare />
         </div>
         {presentation.originalChoiceHeader ? <OriginalExamChoiceHeader image={presentation.originalChoiceHeader} compact /> : null}
       </>
@@ -62,6 +62,7 @@ export function DailyQuestionBody({
             material={presentation.material}
             questionNo={questionNo}
             expandable={expandableFigures}
+            bare
           />
         </div>
       ) : null}
@@ -84,6 +85,7 @@ export function DailyQuestionBody({
             material={presentation.material}
             questionNo={questionNo}
             expandable={expandableFigures}
+            bare
           />
         </div>
       ) : null}

@@ -151,10 +151,13 @@ export function ExamMaterialFigure({
   questionNo,
   expandable = true,
   transcript,
+  bare = false,
 }: {
   material?: Material;
   questionNo: number;
   expandable?: boolean;
+  /** 매일 10문제: 시험지 지문 그림도 겉 상자(테두리) 없이 본문 열을 꽉 채운다(12-10 사용자) */
+  bare?: boolean;
   /** 그림이 담은 지문을 글로 옮긴 것(passageText) — 화면 읽기·검색이 지문을 읽도록 숨은 글로 함께 둔다 */
   transcript?: string;
 }) {
@@ -186,8 +189,8 @@ export function ExamMaterialFigure({
   return (
     <>
       <figure
-        className={original ? undefined : passagePaper ? "mx-auto mb-6 w-full overflow-hidden rounded-[var(--radius-cards)] border border-mist bg-white" : "mb-6"}
-        style={passagePaper ? { maxWidth: material.displayWidth } : undefined}
+        className={original ? undefined : passagePaper && !bare ? "mx-auto mb-6 w-full overflow-hidden rounded-[var(--radius-cards)] border border-mist bg-white" : passagePaper ? "mb-6 w-full" : "mb-6"}
+        style={passagePaper && !bare ? { maxWidth: material.displayWidth } : undefined}
         data-exam-passage-image={passagePaper ? "" : undefined}
       >
         {expandable ? <button ref={trigger} type="button" onClick={() => setOpen(true)} aria-label={`${alt} 크게 보기`} className={original ? "group block w-full cursor-zoom-in rounded-sm focus-visible:outline-2 focus-visible:outline-carbon" : "group relative block w-full cursor-zoom-in focus-visible:outline-2 focus-visible:outline-carbon"}>

@@ -63,7 +63,7 @@ function Box({
     <fieldset
       className={
         exam
-          ? "mb-8 min-w-0 max-w-3xl rounded-[var(--radius-cards)] border border-carbon px-5 pb-4"
+          ? "mb-8 min-w-0 rounded-[var(--radius-cards)] border border-carbon px-5 pb-4"
           : "mt-4 min-w-0 rounded-2xl border border-[#d7e3f4] bg-white/85 px-4 pb-3"
       }
     >

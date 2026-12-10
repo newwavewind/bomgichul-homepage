@@ -9,7 +9,7 @@ export function ExamSubjectNotice({ notice, className = "" }: { notice?: string;
   const text = notice?.trim();
   if (!text) return null;
   return (
-    <details className={`group max-w-3xl rounded-xl border border-mist bg-snow px-4 py-2.5 ${className}`.trim()}>
+    <details className={`group rounded-xl border border-mist bg-snow px-4 py-2.5 ${className}`.trim()}>
       <summary className="cursor-pointer select-none font-display text-[13px] font-semibold text-smoke">
         과목 공통 전제 보기
       </summary>
