@@ -94,6 +94,12 @@ function withSiblings(keys: Iterable<string>, exact = false): Set<string> {
   return out;
 }
 
+/** 시험 과목 묶음(같은 폴더에 여럿 있는 것)인가. 아니면 용어·Pro 색인처럼 여러 경로가 함께 쓰는 묶음이다. */
+function isSubjectKey(key: string): boolean {
+  if (!key.includes("/") || key.startsWith("@")) return false;
+  return Boolean(groups[key.slice(0, key.lastIndexOf("/"))]);
+}
+
 function routePrefix(url: URL): string {
   return url.pathname.split("/").filter(Boolean).slice(0, 3).join("/");
 }
@@ -102,6 +108,26 @@ function routePrefix(url: URL): string {
 function knownKeysFor(prefix: string): Set<string> {
   const exact = learned.get(prefix);
   if (exact?.size) return exact;
+  return familyKeysFor(prefix);
+}
+
+/** 여러 갈래(앞 두 마디)가 함께 쓰는 과목 밖 묶음(시험 공용 용어 사전·Pro 색인 등). 다섯 갈래 넘게 배운 것만. */
+function commonKeys(): string[] {
+  const families = new Map<string, Set<string>>();
+  for (const [prefix, keys] of learned) {
+    const family = prefix.split("/").slice(0, 2).join("/");
+    for (const key of keys) {
+      if (isSubjectKey(key) || key.startsWith("glossary-first/")) continue;
+      let seen = families.get(key);
+      if (!seen) families.set(key, (seen = new Set()));
+      seen.add(family);
+    }
+  }
+  return [...families].filter(([, seen]) => seen.size >= 5).map(([key]) => key);
+}
+
+/** 두 마디가 같은 경로들이 배운 것의 합. */
+function familyKeysFor(prefix: string): Set<string> {
   const family = prefix.split("/").slice(0, 2).join("/");
   const union = new Set<string>();
   if (!family) return union;
@@ -335,7 +361,10 @@ async function withDataInner(request: Request, env: Env, ctx: Ctx, run: (request
     if (attempt >= MAX_ATTEMPTS || (!replayable && attempt >= 2)) return withCors(request, new Response(body, response));
     // 모자란 묶음과 함께, 이 경로가 정확히 배운 묶음을 읽어 다시 처리 횟수를 줄인다.
     // 같은 갈래를 모은 것(정확히 배운 것이 없을 때)은 세 번째 시도부터 더한다(큰 갈래를 통째로 읽지 않게).
-    const toLoad = new Set([...misses, ...(learned.get(prefix) ?? []), ...(attempt >= 2 ? knownKeysFor(prefix) : [])]);
+    // 같은 갈래가 배운 것 가운데 과목 묶음이 아닌 것(용어 사전·Pro 색인 등)은 처음부터 함께 읽는다(12-10 배포 직후 문항 하나가
+    // 과목 → Pro 색인 → 노트 → 용어 순으로 하나씩 못 꺼내 여섯 번 그리던 것).
+    const shared = [...[...familyKeysFor(prefix)].filter(key => !isSubjectKey(key)), ...commonKeys()];
+    const toLoad = new Set([...misses, ...(learned.get(prefix) ?? []), ...shared, ...(attempt >= 3 ? knownKeysFor(prefix) : [])]);
     await Promise.allSettled([...toLoad].map(key => loadData(key, env, current)));
   }
 }
