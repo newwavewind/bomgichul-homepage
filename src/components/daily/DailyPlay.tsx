@@ -1,5 +1,6 @@
 "use client";
 
+import { randomId } from "@/lib/random-id";
 import Link from "next/link";
 import { DailyChoiceBadge } from "@/components/daily/DailyChoiceBadge";
 import { DailyScheduleGuide } from "@/components/daily/DailyScheduleGuide";
@@ -51,7 +52,7 @@ function deviceId() {
   const key = "bom_daily_device";
   const saved = localStorage.getItem(key);
   if (saved) return saved;
-  const created = crypto.randomUUID();
+  const created = randomId();
   localStorage.setItem(key, created);
   return created;
 }

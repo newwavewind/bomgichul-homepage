@@ -38,9 +38,9 @@ jobs:
         run: npm run cf:build
       - name: 배포(R2 동기화 → 본체 → 앞단)
         run: npm run cf:deploy
-      - name: 캐시 미리 채우기(많이 찾는 페이지부터, 최대 25분 — 앞단 KV 에 들어가 모든 데이터센터가 함께 씀)
+      - name: 캐시 미리 채우기(14일 방문 상위 7천 쪽부터, 문항 상세 포함. 최대 25분. 앞단 KV 에 들어가 모든 데이터센터가 함께 씀)
         # www 로 불러야 앞단 KV·엣지 캐시 열쇠(호스트 포함)가 실제 방문 주소와 같다.
-        run: node scripts/cloudflare/warm-cache.mjs https://www.bomgichul.com --concurrency 12 --max-seconds 1500 --wait 20
+        run: node scripts/cloudflare/warm-cache.mjs https://www.bomgichul.com --concurrency 16 --max-seconds 1500 --wait 20
         continue-on-error: true
       - name: 빌드 산출물 정리
         if: always()

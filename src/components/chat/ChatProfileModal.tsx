@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { randomId } from "@/lib/random-id";
 
 type Profile = {
   id: string;
@@ -107,7 +108,7 @@ export function ChatProfileModal({
           .split(".")
           .pop()
           ?.replace(/[^a-z0-9]/gi, "") || "jpg",
-      path = `${myUserId}/${kind}-${crypto.randomUUID()}.${ext}`;
+      path = `${myUserId}/${kind}-${randomId()}.${ext}`;
     const { error: u } = await s.storage
       .from("profile-media")
       .upload(path, file, { contentType: file.type });

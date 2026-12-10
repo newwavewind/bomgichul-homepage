@@ -7,7 +7,7 @@
 // @ts-expect-error: OpenNext 빌드(.open-next) 뒤에 생긴다.
 import { default as openNext } from "../.open-next/worker.js";
 import { serveStatic, staticKey, type R2Bucket } from "./static-r2";
-import { edgeCacheKey, FRESH_SECONDS, fromStored, FRONT_HEADER, requestUsesEdgeCache, storeIfShared } from "./edge-cache";
+import { edgeCacheKey, freshSecondsFor, fromStored, FRONT_HEADER, httpsRedirect, requestUsesEdgeCache, storeIfShared, withMetadataCaching } from "./edge-cache";
 import { dataStoreState, peekData, rememberData, type DataRequestScope } from "../src/lib/data-store/state";
 // scripts/cloudflare/data-groups.mjs 가 cf:build 때 만든다.
 import dataGroups from "./data-groups.json";
@@ -72,11 +72,17 @@ const learned = new Map<string, Set<string>>();
 const MAX_ATTEMPTS = 8;
 const groups = dataGroups as Record<string, string[]>;
 
-/** 못 꺼낸 묶음과 같은 폴더의 묶음(시험 하나의 과목들)을 함께 고른다. */
-function withSiblings(keys: Iterable<string>): Set<string> {
+/**
+ * 못 꺼낸 묶음과 같은 폴더의 묶음(시험 하나의 과목들)을 함께 고른다.
+ * (12-10) 문항 상세는 과목 하나만 쓰는데 공무원 15과목(15MB)·청소년 22과목을 통째로 읽어
+ * 첫 열람이 2~4초(CPU 1초 넘게 JSON 풀기)였다. 그래서 처음 두 번은 못 꺼낸 묶음만 읽고(exact),
+ * 그래도 모자라면(세 번째 시도부터) 같은 폴더를 함께 읽는다.
+ */
+function withSiblings(keys: Iterable<string>, exact = false): Set<string> {
   const out = new Set<string>();
   for (const key of keys) {
     out.add(key);
+    if (exact) continue;
     if (key.startsWith("@code/")) {
       // 공인중개사 개념 .ts 데이터 여섯 개는 src/lib/concepts.ts 가 함께 쓴다.
       for (const file of codeData.files) out.add(`@code/${file}`);
@@ -105,6 +111,10 @@ function knownKeysFor(prefix: string): Set<string> {
   return union;
 }
 
+/** 다른 요청이 읽는 중인 묶음을 이만큼만 기다린다. 넘으면 이 요청이 스스로 읽는다(남의 Promise 에 묶여 오래 서지 않게). */
+const SHARED_WAIT_MS = 8000;
+const SHARED_TIMEOUT = "shared data wait timed out";
+
 async function loadData(key: string, env: Env, scope: DataRequestScope) {
   const found = peekData(key);
   if (found) {
@@ -113,13 +123,23 @@ async function loadData(key: string, env: Env, scope: DataRequestScope) {
   }
   const shared = inflight.get(key);
   if (shared) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      scope.loaded.set(key, await shared.promise);
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(SHARED_TIMEOUT)), SHARED_WAIT_MS);
+      });
+      scope.loaded.set(key, await Promise.race([shared.promise, timeout]));
       return;
     } catch (error) {
+      if (String((error as Error)?.message) === SHARED_TIMEOUT) {
+        console.warn(`data wait timeout ${key}: 스스로 읽는다`);
+      } else {
       // 다른 요청이 읽다 끝났다 → 아래에서 이 요청이 다시 읽는다. 읽기 자체가 실패한 것이면 그대로 던진다.
       if (!isCrossRequestError(error) || shared.owner === scope.loaded) throw error;
       if (inflight.get(key) === shared) inflight.delete(key);
+      }
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
   const promise = (async () => {
@@ -159,7 +179,10 @@ function learn(prefix: string, keys: Iterable<string>, fromStore = false) {
 }
 
 // 배운 경로별 묶음을 R2 에 남겨, 새로 뜬 격리(차가운 시작)도 첫 요청부터 미리 읽게 한다(다시 그리기 줄임).
-const LEARNED_KEY = "runtime/learned-routes.json";
+// v2(12-10): v1 에는 같은 폴더 묶음(공무원 15과목 등)까지 배워 둔 것이 쌓여 있어, 실제로 못 꺼낸 묶음만 새로 배운다.
+const LEARNED_KEY = "runtime/learned-routes-v2.json";
+/** GET 에서도 미리 읽는 「정확히 이 경로가 배운 묶음」의 최대 수(넘으면 예전처럼 메모리에 있는 것만 붙인다). */
+const GET_PRELOAD_MAX_KEYS = 12;
 // 한 번 읽었으면 다시 읽지 않는다. 아직이면 요청마다 스스로 읽는다(다른 요청의 Promise 를 기다리지 않음 — 위 Inflight 설명).
 let learnedDone = false;
 let learnedDirty = false;
@@ -254,38 +277,65 @@ async function withDataInner(request: Request, env: Env, ctx: Ctx, run: (request
   const replayable = request.method === "GET" || request.method === "HEAD";
   const started = Date.now();
   if (known?.size) {
-    // GET 은 ISR 캐시에서 바로 나가는 일이 많아(데이터가 필요 없음) 메모리에 이미 있는 묶음만 붙인다.
-    // 실제로 그릴 때 모자라면 아래에서 읽고 다시 처리한다. POST 등은 다시 하기를 아끼려고 모두 미리 읽는다.
-    const keys = replayable ? [...known].filter(key => peekData(key)) : [...known];
+    // GET: 이 경로(앞 세 마디)가 정확히 배운 묶음이 적으면 미리 읽는다(12-10: 첫 그리기가 늘 데이터를 못 꺼내 두 번 그리던 것).
+    // 같은 갈래를 모은 것(정확히 배운 것이 없을 때)이나 많으면 메모리에 이미 있는 묶음만 붙인다(12-09 128MB 넘김).
+    // POST 등은 다시 하기를 아끼려고 모두 미리 읽는다.
+    const exact = learned.get(prefix);
+    const keys = !replayable || (exact === known && known.size <= GET_PRELOAD_MAX_KEYS)
+      ? [...known]
+      : [...known].filter(key => peekData(key));
     // 없어진 묶음(데이터 배치가 바뀐 경우)이 있어도 요청은 계속한다.
     await Promise.allSettled(keys.map(key => loadData(key, env, scope)));
   }
   // (12-09 밤) 메모리에 없는 묶음을 GET 에서도 미리 읽게 했다가 되돌렸다. 정확한 경로를 아직 못 배웠으면 같은 갈래 전체를
   // 읽어, 한 격리에 문항 미리 불러오기(RSC prefetch)가 몰릴 때 128MB 메모리 한도를 넘었다(Worker exceeded memory limit).
+  // (12-10) 그래서 GET 은 정확히 배운 적은 묶음만 미리 읽고, 배울 때도 같은 폴더를 덧붙이지 않는다.
   const preloadMs = Date.now() - started;
   for (let attempt = 1; ; attempt++) {
     const copy = attempt < MAX_ATTEMPTS ? request.clone() : request;
     scope = { loaded, misses: new Set() };
     dataState.orphanMisses.clear();
     const current = scope;
-    const response = await dataState.als.run(current, () => run(copy));
-    const body = response.body ? await dataState.als.run(current, () => response.arrayBuffer()) : null;
-    let misses = withSiblings([...current.misses, ...dataState.orphanMisses]);
+    let response: Response;
+    let body: ArrayBuffer | null;
+    try {
+      response = await dataState.als.run(current, () => run(copy));
+      body = response.body ? await dataState.als.run(current, () => response.arrayBuffer()) : null;
+    } catch (error) {
+      // Next 처리기가 던지거나, 본문을 보내다 스트림이 깨진 경우(데이터 못 꺼냄 등). 예전에는 그대로 밖으로 나가
+      // 「Worker threw exception」(1101) 쪽이 됐다(12-10 검수 /exam/broker-law/2025/23·물류 2017 제21회 101).
+      // 못 꺼낸 묶음이 있으면 읽고 다시 하고, 없으면 GET 은 한 번 더, 그래도 안 되면 500 을 낸다.
+      console.error(`render threw ${request.method} ${new URL(request.url).pathname} (${attempt}): ${String((error as Error)?.stack ?? error).slice(0, 500)}`);
+      const thrownMisses = withSiblings([...current.misses, ...dataState.orphanMisses], attempt < 3);
+      if (attempt < MAX_ATTEMPTS && (replayable || attempt < 2) && (thrownMisses.size || (replayable && attempt < 2))) {
+        learn(prefix, [...current.misses, ...dataState.orphanMisses]);
+        await Promise.allSettled([...thrownMisses].map(key => loadData(key, env, current)));
+        continue;
+      }
+      return withCors(request, new Response("일시적인 오류가 났어요. 잠시 뒤 다시 열어 주세요.", {
+        status: 500,
+        headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "private, no-store" },
+      }));
+    }
+    const actual = [...current.misses, ...dataState.orphanMisses];
+    let misses = withSiblings(actual, attempt < 3);
     if (!misses.size && replayable && response.status >= 500 && attempt < 3) {
       // 묶음을 못 꺼내 Next 가 500 을 냈는데 기록이 이 요청에 안 남은 경우(동시 요청이 공용 기록을 지웠거나 범위 밖에서 꺼냄).
       // 최근에 못 꺼낸 묶음 가운데 아직 메모리에 없는 것을 읽고 다시 처리한다(12-09 청소년 문항 RSC 500).
-      misses = withSiblings([...(dataState.recentMisses ?? [])].filter(key => !peekData(key)));
+      misses = withSiblings([...(dataState.recentMisses ?? [])].filter(key => !peekData(key)), true);
     }
     if (!misses.size) {
       const done = withCors(request, new Response(body, response));
       done.headers.append("Server-Timing", `data;dur=${preloadMs}, render;dur=${Date.now() - started - preloadMs};desc="${attempt}"`);
       return done;
     }
-    learn(prefix, misses);
+    // 실제로 못 꺼낸 것만 배운다(같은 폴더를 덧붙여 배우면 다음 GET 미리 읽기가 커진다).
+    learn(prefix, actual.length ? actual : misses);
     console.warn(`data miss ${request.method} ${prefix} (${attempt}): ${[...misses].join(", ")}`);
     if (attempt >= MAX_ATTEMPTS || (!replayable && attempt >= 2)) return withCors(request, new Response(body, response));
-    // 모자란 묶음과 함께, 이 경로(또는 같은 갈래)가 전에 쓴 묶음을 한꺼번에 읽어 다시 처리 횟수를 줄인다.
-    const toLoad = new Set([...misses, ...knownKeysFor(prefix)]);
+    // 모자란 묶음과 함께, 이 경로가 정확히 배운 묶음을 읽어 다시 처리 횟수를 줄인다.
+    // 같은 갈래를 모은 것(정확히 배운 것이 없을 때)은 세 번째 시도부터 더한다(큰 갈래를 통째로 읽지 않게).
+    const toLoad = new Set([...misses, ...(learned.get(prefix) ?? []), ...(attempt >= 2 ? knownKeysFor(prefix) : [])]);
     await Promise.allSettled([...toLoad].map(key => loadData(key, env, current)));
   }
 }
@@ -302,7 +352,7 @@ async function handle(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     if (response) return response;
   }
   const nextEnv = withStaticAssets(env);
-  return withData(request, env, ctx, attempt => openNext.fetch(attempt, nextEnv, ctx));
+  return withMetadataCaching(request, await withData(request, env, ctx, attempt => openNext.fetch(attempt, nextEnv, ctx)));
 }
 
 /** 엣지 캐시를 거쳐 처리한다(cloudflare/edge-cache.ts). */
@@ -317,7 +367,7 @@ async function handleWithEdgeCache(request: Request, env: Env, ctx: Ctx): Promis
   const stored = await cache.match(key);
   if (stored) {
     const { response, ageSeconds } = fromStored(stored);
-    if (ageSeconds > FRESH_SECONDS) {
+    if (ageSeconds > freshSecondsFor(request.url)) {
       // 오래됐으면 캐시 판을 주고 뒤에서 갈아 끼운다.
       ctx.waitUntil((async () => {
         const fresh = await handle(new Request(request.url, { headers: request.headers }), env, ctx);
@@ -337,11 +387,16 @@ function mark(response: Response, cacheState: string): Response {
   const marked = new Response(response.body, response);
   marked.headers.set("X-Bomgichul-Origin", "cloudflare");
   marked.headers.set("X-Bomgichul-Cache", cacheState);
+  // Next 내부 머리(미들웨어가 넘긴 쿠키 사본). Vercel 은 밖으로 내지 않는다.
+  marked.headers.delete("x-middleware-set-cookie");
   return marked;
 }
 
 const worker = {
   async fetch(request: Request, env: Env, ctx: Ctx): Promise<Response> {
+    // 본체에 바로 걸린 경로(되돌리기 때)로 와도 http 는 https 로 넘긴다.
+    const secure = httpsRedirect(request);
+    if (secure) return mark(secure, "BYPASS");
     return handleWithEdgeCache(request, env, ctx);
   },
 

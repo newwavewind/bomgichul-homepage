@@ -16,17 +16,68 @@ export const FRONT_HEADER = "x-bomgichul-front";
 const VARY_HEADERS = ["rsc", "next-router-prefetch", "next-router-segment-prefetch", "next-router-state-tree", "next-url"];
 const STORED_AT = "x-edge-stored-at";
 
+/**
+ * 평문 http 로 온 요청은 같은 주소의 https 로 308(12-10 검수: http 로 열면 로그인 화면까지 평문으로 나가고
+ * crypto.randomUUID 가 없어 화면이 깨졌다). Cloudflare 영역 설정 「Always Use HTTPS」와 겹쳐도 해가 없다.
+ * HSTS 머리는 영역 설정이 맡는다. 로컬 wrangler dev(localhost)는 건드리지 않는다.
+ */
+export function httpsRedirect(request: Request): Response | null {
+  const url = new URL(request.url);
+  if (url.protocol !== "http:") return null;
+  if (url.hostname !== "bomgichul.com" && !url.hostname.endsWith(".bomgichul.com")) return null;
+  url.protocol = "https:";
+  if (url.hostname === "bomgichul.com") url.hostname = "www.bomgichul.com";
+  return Response.redirect(url.toString(), 308);
+}
+
 /** 이 요청은 엣지 캐시를 쓸 수 있는가(로그인·사용자별 요청은 아니다). */
 export function requestUsesEdgeCache(request: Request): boolean {
   if (request.method !== "GET") return false;
   if (request.headers.has("authorization")) return false;
   // ISR 다시 그리기 요청(OpenNext 큐가 x-prerender-revalidate 로 부른다)은 반드시 Next 까지 가야 한다.
   if (request.headers.has("x-prerender-revalidate") || request.headers.has("x-isr")) return false;
+  const { pathname } = new URL(request.url);
+  // 누구에게나 같은 그림(쿠키를 읽지 않음)은 로그인 쿠키가 있어도 캐시를 쓴다.
+  if (SHARED_API_PATHS.has(pathname)) return true;
   const cookie = request.headers.get("cookie") ?? "";
   if (/(?:^|;\s*)sb-[^=;]*=/.test(cookie)) return false;
-  const { pathname } = new URL(request.url);
   if (pathname.startsWith("/api/") || pathname.startsWith("/_next/") || pathname.startsWith("/auth/")) return false;
   return true;
+}
+
+/**
+ * /api/ 가운데 사람과 상관없이 주소(질의)만으로 정해지는 응답. 엣지 캐시에 둔다.
+ * - /api/daily-share-card: 매일 10문제 공유 카드 그림(exam·subject·date 로 정해짐, 쿠키·로그인을 읽지 않는다).
+ *   그릴 때마다 4~9초·CPU 를 써서(12-10 검수) 캐시한다.
+ */
+export const SHARED_API_PATHS = new Set(["/api/daily-share-card"]);
+
+/**
+ * 빌드 때 정해지는 메타데이터 응답인데 Next 가 max-age=0 으로 내는 것(OG 그림·robots.txt).
+ * 카카오톡·검색 수집기가 올 때마다 본체를 깨우지 않게 공유 캐시 머리로 바꾼다.
+ */
+const METADATA_CACHE_CONTROL = "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800";
+const METADATA_PATHS = new Set(["/opengraph-image", "/twitter-image", "/robots.txt"]);
+
+/** METADATA_PATHS 의 성공 응답이면 공유 캐시 머리를 단 사본을, 아니면 그대로 돌려준다. */
+export function withMetadataCaching(request: Request, response: Response): Response {
+  if (request.method !== "GET" && request.method !== "HEAD") return response;
+  if (response.status !== 200 || response.headers.has("set-cookie")) return response;
+  if (!METADATA_PATHS.has(new URL(request.url).pathname)) return response;
+  const copy = new Response(response.body, response);
+  copy.headers.set("cache-control", METADATA_CACHE_CONTROL);
+  return copy;
+}
+
+/**
+ * 캐시 판을 얼마 동안 그대로 줄지(초). 지나면 캐시 판을 주고 뒤에서 갈아 끼운다.
+ * 날짜가 박힌 공유 카드는 그날 내용이 바뀌지 않아 하루, 나머지는 FRESH_SECONDS.
+ */
+export function freshSecondsFor(requestUrl: string): number {
+  const url = new URL(requestUrl);
+  if (url.pathname === "/api/daily-share-card") return /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get("date") ?? "") ? 86400 : 600;
+  if (METADATA_PATHS.has(url.pathname)) return 3600;
+  return FRESH_SECONDS;
 }
 
 /** Next 응답을 공유 캐시에 둘 수 있는가. 둘 수 있으면 Cache API 보관 초(s-maxage)를, 아니면 0. */

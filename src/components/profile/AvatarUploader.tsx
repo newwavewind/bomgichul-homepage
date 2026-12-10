@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { randomId } from "@/lib/random-id";
 
 const MAX_AVATAR_BYTES = 25 * 1024 * 1024;
 const ALLOWED_AVATAR_TYPES = new Set([
@@ -36,7 +37,7 @@ export function AvatarUploader({
     setError(null);
     const supabase = createClient();
     const extension = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
-    const path = `${userId}/avatar-${crypto.randomUUID()}.${extension}`;
+    const path = `${userId}/avatar-${randomId()}.${extension}`;
     const { error: uploadError } = await supabase.storage
       .from("profile-avatars")
       .upload(path, file, { contentType: file.type, cacheControl: "31536000" });

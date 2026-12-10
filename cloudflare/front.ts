@@ -9,7 +9,7 @@
 // - 캐시 열쇠의 버전은 본체 빌드 id(BUILD_ID, 배포 때 scripts/cloudflare/deploy-front.mjs 가 넣는다).
 // - 본체로 넘길 때 FRONT_HEADER 를 달아 본체가 같은 응답을 두 번 캐시하지 않게 한다.
 // - 되돌리기: 대시보드 Workers 경로 www.bomgichul.com/* 의 Worker 를 bomgichul-homepage-cf 로 바꾸면 끝(본체는 혼자서도 그대로 돈다).
-import { edgeCacheKey, FRESH_SECONDS, fromStored, FRONT_HEADER, requestUsesEdgeCache, sharedCacheSeconds, toStored } from "./edge-cache";
+import { edgeCacheKey, freshSecondsFor, fromStored, FRONT_HEADER, httpsRedirect, requestUsesEdgeCache, sharedCacheSeconds, toStored, withMetadataCaching } from "./edge-cache";
 import { serveStatic, staticKey, type R2Bucket } from "./static-r2";
 
 type KvNamespace = {
@@ -46,13 +46,15 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const response = await serveStatic(request, key, env.STATIC_BUCKET);
     if (response) return response;
   }
-  return toBackend(request, env);
+  return withMetadataCaching(request, await toBackend(request, env));
 }
 
 function mark(response: Response, cacheState: string): Response {
   const marked = new Response(response.body, response);
   marked.headers.set("X-Bomgichul-Origin", "cloudflare");
   marked.headers.set("X-Bomgichul-Cache", cacheState);
+  // Next 내부 머리(미들웨어가 넘긴 쿠키 사본). Vercel 은 밖으로 내지 않는다.
+  marked.headers.delete("x-middleware-set-cookie");
   marked.headers.set("X-Bomgichul-Edge", "front");
   return marked;
 }
@@ -114,16 +116,19 @@ function refreshInBackground(request: Request, env: Env, ctx: Ctx, cache: Cache,
 
 const front = {
   async fetch(request: Request, env: Env, ctx: Ctx): Promise<Response> {
+    const secure = httpsRedirect(request);
+    if (secure) return mark(secure, "BYPASS");
     if (env.EDGE_CACHE === "off" || !requestUsesEdgeCache(request)) {
       return mark(await handle(request, env), "BYPASS");
     }
     const cache = (caches as unknown as { default: Cache }).default;
+    const freshSeconds = freshSecondsFor(request.url);
     const key = await edgeCacheKey(request, env.BUILD_ID ?? "dev");
     const kvKey = await kvKeyOf(key);
     const stored = await cache.match(key);
     if (stored) {
       const { response, ageSeconds } = fromStored(stored);
-      if (ageSeconds > FRESH_SECONDS) {
+      if (ageSeconds > freshSeconds) {
         // 오래됐으면 캐시 판을 주고 뒤에서 본체에 다시 물어 갈아 끼운다.
         refreshInBackground(request, env, ctx, cache, key, kvKey);
         return mark(response, "STALE");
@@ -139,8 +144,8 @@ const front = {
         // 이 데이터센터 엣지 캐시에도 넣는다(KV 에 둔 시각을 그대로 써 신선도 판단이 같게).
         ctx.waitUntil(cache.put(key, toStored(global.response.clone(), seconds, global.storedAt)).catch(() => {}));
       }
-      if (ageSeconds > FRESH_SECONDS) refreshInBackground(request, env, ctx, cache, key, kvKey);
-      return mark(global.response, ageSeconds > FRESH_SECONDS ? "KV-STALE" : "KV");
+      if (ageSeconds > freshSeconds) refreshInBackground(request, env, ctx, cache, key, kvKey);
+      return mark(global.response, ageSeconds > freshSeconds ? "KV-STALE" : "KV");
     }
     const response = await handle(request, env);
     ctx.waitUntil(storeShared(env, cache, key, kvKey, response).catch(error => console.warn("edge cache put failed", String(error))));

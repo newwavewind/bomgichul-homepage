@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { searchAllQuestions } from "@/lib/global-search";
+import { searchAllQuestionsFast } from "@/lib/global-search-index";
 import { buildPageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildPageMetadata({
@@ -13,7 +13,7 @@ export const metadata: Metadata = buildPageMetadata({
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const q = (await searchParams).q?.trim() ?? "";
-  const results = searchAllQuestions(q);
+  const results = await searchAllQuestionsFast(q);
   return <main className="px-4 py-10"><div className="mx-auto max-w-4xl">
     <h1 className="font-display text-heading font-semibold text-ink">기출문제 통합 검색</h1>
     <form action="/search" className="mt-6 flex gap-2">

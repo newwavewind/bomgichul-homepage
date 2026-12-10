@@ -3,13 +3,14 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { shouldTrackVisitPath } from "@/lib/site-visits";
+import { randomId } from "@/lib/random-id";
 
 const SESSION_KEY = "bomgichul_visit_session";
 
 function getSessionId(): string {
   const existing = window.sessionStorage.getItem(SESSION_KEY);
   if (existing) return existing;
-  const created = crypto.randomUUID();
+  const created = randomId();
   window.sessionStorage.setItem(SESSION_KEY, created);
   return created;
 }

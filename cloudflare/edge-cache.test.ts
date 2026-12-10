@@ -83,3 +83,34 @@ describe("열쇠와 보관 꼴", () => {
     expect(ageSeconds).toBeGreaterThan(4);
   });
 });
+
+describe("12-10 검수: http 넘김·공유 API·메타데이터 캐시", async () => {
+  const { httpsRedirect, freshSecondsFor, withMetadataCaching, FRESH_SECONDS } = await import("./edge-cache");
+  it("http 는 같은 주소 https 로 308, apex 는 www 로", () => {
+    const www = httpsRedirect(new Request("http://www.bomgichul.com/login?next=/profile"));
+    expect(www?.status).toBe(308);
+    expect(www?.headers.get("location")).toBe("https://www.bomgichul.com/login?next=/profile");
+    expect(httpsRedirect(new Request("http://bomgichul.com/faq"))?.headers.get("location")).toBe("https://www.bomgichul.com/faq");
+    expect(httpsRedirect(new Request("https://www.bomgichul.com/faq"))).toBeNull();
+    expect(httpsRedirect(new Request("http://localhost:8787/faq"))).toBeNull();
+  });
+  it("공유 카드 그림은 로그인 쿠키가 있어도 엣지 캐시를 쓰고, 다른 /api/ 는 안 쓴다", () => {
+    const card = "https://www.bomgichul.com/api/daily-share-card?exam=history&subject=simhwa&date=2026-12-10&v=3";
+    expect(requestUsesEdgeCache(new Request(card))).toBe(true);
+    expect(requestUsesEdgeCache(new Request(card, { headers: { cookie: "sb-x-auth-token=1" } }))).toBe(true);
+    expect(requestUsesEdgeCache(new Request(card, { headers: { authorization: "Bearer x" } }))).toBe(false);
+    expect(requestUsesEdgeCache(new Request("https://www.bomgichul.com/api/me"))).toBe(false);
+    expect(freshSecondsFor(card)).toBe(86400);
+    expect(freshSecondsFor("https://www.bomgichul.com/api/daily-share-card?exam=history")).toBe(600);
+    expect(freshSecondsFor("https://www.bomgichul.com/faq")).toBe(FRESH_SECONDS);
+  });
+  it("OG 그림·robots 는 공유 캐시 머리로 바꾸고, 다른 주소·쿠키 응답은 그대로", () => {
+    const zero = () => new Response("x", { headers: { "cache-control": "public, max-age=0, must-revalidate" } });
+    const og = withMetadataCaching(new Request("https://www.bomgichul.com/opengraph-image"), zero());
+    expect(sharedCacheSeconds(og)).toBe(86400);
+    expect(sharedCacheSeconds(withMetadataCaching(new Request("https://www.bomgichul.com/robots.txt"), zero()))).toBe(86400);
+    expect(sharedCacheSeconds(withMetadataCaching(new Request("https://www.bomgichul.com/faq"), zero()))).toBe(0);
+    const withCookie = new Response("x", { headers: { "set-cookie": "a=1" } });
+    expect(withMetadataCaching(new Request("https://www.bomgichul.com/robots.txt"), withCookie)).toBe(withCookie);
+  });
+});

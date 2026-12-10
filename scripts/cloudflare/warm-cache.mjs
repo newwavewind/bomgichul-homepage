@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 배포 뒤 ISR 캐시(R2)와 엣지 캐시를 미리 채운다. 배포마다 빌드 id 가 바뀌어 캐시가 비므로,
 // 처음 오는 방문자가 페이지를 새로 그리느라 기다리지 않게 주소를 한 번씩 부른다.
-// 순서: 많이 찾는 페이지(warm-priority.json, site_visits 7일 상위) → sitemap 의 나머지.
+// 순서: 많이 찾는 페이지(warm-priority.json, site_visits 14일 방문 상위 7천 쪽, sitemap 밖 문항 상세 포함, 12-10 갱신) → sitemap 의 나머지.
 // 쓰는 법: node scripts/cloudflare/warm-cache.mjs [https://www.bomgichul.com] [--concurrency 3] [--max-seconds 0] [--wait 0]
 // --max-seconds 를 주면 그 시간이 지나면 멈춘다(배포 명령 안에서 쓸 때). 실패해도 늘 0 으로 끝난다.
 import { readFileSync } from "node:fs";

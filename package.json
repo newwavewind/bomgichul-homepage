@@ -16,10 +16,10 @@
     "supabase:status": "supabase projects list",
     "supabase:connect": "node scripts/connect-supabase.mjs",
     "supabase:setup": "node scripts/setup-supabase.mjs",
-    "cf:build": "node scripts/cloudflare/export-code-data.mjs && node scripts/cloudflare/data-groups.mjs && NEXT_PUBLIC_HOSTING=cloudflare opennextjs-cloudflare build && node scripts/cloudflare/prune-assets.mjs && node scripts/cloudflare/build-data-shards.mjs",
+    "cf:build": "node scripts/cloudflare/export-code-data.mjs && node scripts/cloudflare/data-groups.mjs && NEXT_PUBLIC_HOSTING=cloudflare opennextjs-cloudflare build && node scripts/cloudflare/prune-assets.mjs && node scripts/cloudflare/build-data-shards.mjs && node scripts/cloudflare/build-search-index.mjs",
     "cf:deploy": "node scripts/cloudflare/sync-r2.mjs all && opennextjs-cloudflare deploy && node scripts/cloudflare/deploy-front.mjs",
     "cf:preview": "opennextjs-cloudflare preview",
-    "cf:sync-r2": "node scripts/cloudflare/export-code-data.mjs && node scripts/cloudflare/build-data-shards.mjs && node scripts/cloudflare/sync-r2.mjs all",
+    "cf:sync-r2": "node scripts/cloudflare/export-code-data.mjs && node scripts/cloudflare/build-data-shards.mjs && node scripts/cloudflare/build-search-index.mjs && node scripts/cloudflare/sync-r2.mjs all",
     "cf:warm": "node scripts/cloudflare/warm-cache.mjs"
   },
   "dependencies": {
@@ -47,6 +47,7 @@
     "@types/ws": "^8.18.1",
     "eslint": "^9",
     "eslint-config-next": "16.2.12",
+    "jiti": "^2.7.0",
     "supabase": "^2.109.0",
     "tailwindcss": "^4",
     "typescript": "^5",

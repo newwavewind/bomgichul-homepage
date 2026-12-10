@@ -6,6 +6,7 @@ import { hasNativeEnterAction } from "@/lib/question-shortcuts";
 import type { WordDetail, WordRow } from "@/lib/english-study-types";
 import { EnglishWordbookRank, type RankAccess } from "./EnglishWordbookRank";
 import { fetchEnglishStudy, isStudyShortcut, speakStudyEnglish, toggleStudyId, useStudyProgress } from "./english-study-client";
+import { randomId } from "@/lib/random-id";
 
 const initialProgress = { known: [] as string[], wrong: [] as string[] };
 const kinds = ["단어", "숙어", "구동사", "관용"];
@@ -76,7 +77,7 @@ function focusStudyControl(element: HTMLElement | null) {
 }
 
 function newQuiz(rows: WordRow[], ranked = false): Quiz {
-  return { rows, index: 0, right: 0, combo: 0, best: 0, sessionId: crypto.randomUUID(), ranked };
+  return { rows, index: 0, right: 0, combo: 0, best: 0, sessionId: randomId(), ranked };
 }
 
 function buildChoices(row: WordRow, index: number, direction: Direction, words: WordRow[]) {
