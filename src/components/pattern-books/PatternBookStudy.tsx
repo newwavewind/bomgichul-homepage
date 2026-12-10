@@ -3,6 +3,7 @@ import type {
 } from "@/lib/pattern-books/types";
 import { GlossaryHanjaButton } from "@/components/pc-pro/glossary/GlossaryDetails";
 import { PatternImageZoom, PatternKeyword } from "./PatternBookControls";
+import { PatternQuestionList, PatternRoundLine, PatternSaryoCards } from "./PatternHistory";
 import styles from "./pattern-book.module.css";
 
 export function PatternVisuals({ visual, visuals }: { visual?: PatternVisual; visuals?: PatternVisual[] }) {
@@ -165,8 +166,10 @@ function PatternStatement({ text, highlight }: { text: string; highlight?: strin
   </p>;
 }
 
-export function PatternStudyRule({ rule, edition, background, backgroundSources, anchorPrefix = "pattern" }: {
+export function PatternStudyRule({ rule, edition, background, backgroundSources, anchorPrefix = "pattern", history = false }: {
   rule: PatternRule; edition: PatternEdition; background?: string[]; backgroundSources?: PatternSource[]; anchorPrefix?: string;
+  /** 한국사 책 — 앱 사료 한국사 1.3.20 처럼 회차 눌러 풀기·관련 사료·기출 보기 안에서 풀기 */
+  history?: boolean;
 }) {
   const references = rule.references ?? [];
   const occurrences = new Map(references.filter(reference => !reference.related).map(reference => [reference.id.split("#")[0], reference]));
@@ -179,18 +182,20 @@ export function PatternStudyRule({ rule, edition, background, backgroundSources,
   const figures = rule.figures ?? [];
 
   return <article className={styles.rule} id={`${anchorPrefix}-${rule.id}`}>
-    {stars > 0 && <div className={styles.ruleStars}>
-      <span role="img" aria-label={`중요도 별 ${stars}개`}>
+    {/* 별은 앱처럼 제목 바로 옆(12-10 사용자) */}
+    <h3 className={styles.ruleTitle}><span className={styles.ruleNumber}>패턴 {rule.number}</span>
+      <span className={styles.ruleTitleText}>{rule.title}</span>
+      {stars > 0 && <span className={styles.ruleStars} role="img" aria-label={`중요도 별 ${stars}개`}>
         {"★".repeat(stars)}<span aria-hidden="true">{"★".repeat(3 - stars)}</span>
-      </span>
-    </div>}
-    <h3 className={styles.ruleTitle}><span>패턴 {rule.number}</span>{rule.title}</h3>
+      </span>}
+    </h3>
     <PatternStatement text={rule.statement} highlight={rule.highlight} />
-    {!brief && count > 0 && <p className={styles.occurrence}>
-      출제 <b>{count}문항</b>{occurrences.size > 0 && ` · ${[...new Set(
-        [...occurrences.values()].map(reference => reference.label.replace(/\s+\d+\s*번.*$/u, "")),
-      )].join(" · ")}`}
-    </p>}
+    {!brief && count > 0 && (history ? <PatternRoundLine count={count} references={references.filter(reference => !reference.related)} />
+      : <p className={styles.occurrence}>
+        출제 <b>{count}문항</b>{occurrences.size > 0 && ` · ${[...new Set(
+          [...occurrences.values()].map(reference => reference.label.replace(/\s+\d+\s*번.*$/u, "")),
+        )].join(" · ")}`}
+      </p>)}
     {!brief && rule.trap && <div className={styles.trap}><h4>함정</h4><p>{rule.trap}</p></div>}
     {full && (background?.length || rule.concept.length || rule.visual || rule.visuals?.length || hasMaterial || figures.length) ? (
       <div className={styles.concept}>
@@ -215,11 +220,12 @@ export function PatternStudyRule({ rule, edition, background, backgroundSources,
       <summary>그림 자료</summary>
       <StudyFigures figures={figures} />
     </details>}
+    {!brief && history && <PatternSaryoCards saryo={rule.saryo} />}
     {!brief && <>
       <PatternSources sources={full && backgroundSources?.length ? rule.sources?.filter(source => !backgroundSources.some(
         backgroundSource => backgroundSource.href === source.href && backgroundSource.label === source.label,
       )) : rule.sources} />
-      <PatternReferences references={references} />
+      {history ? <PatternQuestionList references={references} /> : <PatternReferences references={references} />}
       <PatternTerms terms={rule.terms} />
     </>}
   </article>;

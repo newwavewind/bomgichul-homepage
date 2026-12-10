@@ -3,7 +3,7 @@ import { cache } from "react";
 import { readDataJsonGzOrThrow } from "../server-data";
 import { findPatternBook } from "./catalog";
 import type {
-  PatternBook, PatternBookContents, PatternEdition, PatternExamReference, PatternRule,
+  PatternBook, PatternBookContents, PatternEdition, PatternExamReference, PatternRule, PatternSaryo,
 } from "./types";
 
 export const readPatternBook = cache(async (site: string, id: string): Promise<PatternBook | null> => {
@@ -66,18 +66,26 @@ function sampleReferences(references?: PatternExamReference[]) {
   } : reference);
 }
 
+/** 관련 사료 — 정본의 id 를 책 카드 모음에서 풀어 보낸다(앱처럼 볼 수 있는 절이면 누구나) */
+function withSaryo(rule: PatternRule, cards?: Record<string, PatternSaryo>): PatternRule {
+  if (!rule.saryoIds?.length || !cards) return rule;
+  const { saryoIds, ...rest } = rule;
+  const saryo = saryoIds.flatMap(id => cards[id] ? [cards[id]] : []);
+  return saryo.length ? { ...rest, saryo } : rest;
+}
+
 export function patternSectionForViewer(book: PatternBook, id: string, entitled: boolean) {
   for (const [index, volume] of book.volumes.entries()) {
     const section = volume.sections.find(entry => entry.id === id);
     if (!section) continue;
-    if (entitled) return { title: section.title, section };
+    if (entitled) return { title: section.title, section: { ...section, rules: section.rules.map(rule => withSaryo(rule, book.saryoCards)) } };
     if (!isFreePatternVolume(index)) return { title: section.title, section: undefined };
     return {
       title: section.title,
       section: {
         ...section,
         references: sampleReferences(section.references),
-        rules: section.rules.map(rule => ({ ...rule, references: sampleReferences(rule.references) })),
+        rules: section.rules.map(rule => withSaryo({ ...rule, references: sampleReferences(rule.references) }, book.saryoCards)),
       },
     };
   }

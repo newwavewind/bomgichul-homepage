@@ -16,11 +16,13 @@ const rule = {
     { id: "sample-exam", label: "제77회 1번", stem: "무료 발문" },
     { id: "connected-exam", label: "제80회 1번", stem: "보호 발문", answer: "①", proOnly: true },
   ],
+  saryoIds: ["saryo-a", "saryo-gone"],
 };
 
 const legacySample = { id: "marked", title: "앱 미리보기 절", intro: ["보호 개괄"], examFocus: [], freePreview: true, rules: [] };
 
 const book: PatternBook = {
+  saryoCards: { "saryo-a": { id: "saryo-a", title: "사료 가", src: "https://example.test/saryo/a.webp", alt: "" } },
   site: "history", id: "simhwa", title: "사료한국사", examTitle: "한국사능력검정시험", offerIds: ["history-history"],
   volumes: [
     { id: "early", title: "선사 시대", sections: [
@@ -52,6 +54,12 @@ describe("pattern book server projection", () => {
     expect(references?.[0].stem).toBe("무료 발문");
     expect(references?.[1]).toEqual({ id: "connected-exam", label: "제80회 1번", proOnly: true });
     expect(patternSectionForViewer(book, "sample", true)?.section?.rules[0].references?.[1].stem).toBe("보호 발문");
+  });
+
+  it("resolves related source cards from the book's card map for readable sections only", () => {
+    expect(patternSectionForViewer(book, "sample", false)?.section?.rules[0].saryo?.map(item => item.id)).toEqual(["saryo-a"]);
+    expect(patternSectionForViewer(book, "sample", false)?.section?.rules[0].saryoIds).toBeUndefined();
+    expect(patternSectionForViewer(book, "paid", false)?.section).toBeUndefined();
   });
 
   it("pairs sections in edition order and keeps the purchase boundary on the facing page", () => {

@@ -101,18 +101,19 @@ export function PatternBookCover({ book, edition, sectionHref, editionHref, subj
   const available = (section: PatternSectionSummary) => !section.locked && isPatternSectionInEdition(section, edition, book.site === "history");
   const first = book.volumes.find(volume => volume.sections.some(available));
   const start = first?.sections.find(available);
-  return <div className={`${styles.book} ${styles.coverLayout}`}>
+  return <div className={`${styles.book} ${styles.coverLayout}`} data-book={book.site}>
     <div className={styles.coverGroup} data-subject-selector={subjectsHref ? "true" : undefined}>
       <section className={styles.cover} aria-labelledby="pattern-book-cover-title">
         <p className={styles.kicker}>봄기출 · 기출 판단 패턴집</p>
         {subjectsHref && <Link className={styles.subjectSwitch} href={subjectsHref} prefetch={false}>과목 변경 <span aria-hidden="true">›</span></Link>}
         <h1 id="pattern-book-cover-title">{bookTitle(book.title)}</h1>
         <p className={styles.coverMeta}>
-          <span>{book.subtitle ?? book.examTitle}</span>
+          {/* 한국사 책은 앱 표지처럼 「한능검 심화 제65회~제81회 · 패턴 · ★★★」 */}
+          <span>{book.site === "history" && book.subtitle ? `${book.subtitle} ${book.source ?? ""}`.trim() : book.subtitle ?? book.examTitle}</span>
           <span>패턴 <b>{book.patternCount.toLocaleString("ko-KR")}</b>개</span>
           <span><span className={styles.coverStars} role="img" aria-label="별 세 개">★★★</span> <b>{book.threeStarCount.toLocaleString("ko-KR")}</b>개</span>
-          {book.examCount > 0 && <span>기출 <b>{book.examCount.toLocaleString("ko-KR")}</b>문항</span>}
-          <span>절 <b>{book.sectionCount.toLocaleString("ko-KR")}</b>개</span>
+          {book.site !== "history" && book.examCount > 0 && <span>기출 <b>{book.examCount.toLocaleString("ko-KR")}</b>문항</span>}
+          {book.site !== "history" && <span>절 <b>{book.sectionCount.toLocaleString("ko-KR")}</b>개</span>}
         </p>
         {first && start && <PatternBookResume bookKey={`${book.site}/${book.id}`} fallback={{
           href: sectionHref(start.id), title: `${first.title} › ${start.title}`,
@@ -175,7 +176,7 @@ function ReaderPage({ book, section, edition, partNumber, partTitle, sectionNumb
     {rules.length ? (
       <div className={styles.rules}>{rules.map((rule, index) => {
         const showBackground = backgroundInConcept && index === 0;
-        return <PatternStudyRule key={rule.id} rule={rule} edition={view}
+        return <PatternStudyRule key={rule.id} rule={rule} edition={view} history={book.site === "history"}
           anchorPrefix={facing ? "pattern-facing" : undefined}
           background={showBackground ? section.background : undefined}
           backgroundSources={showBackground && section.background?.length ? section.backgroundSources : undefined} />;
@@ -190,7 +191,7 @@ export function PatternBookReader({ book, section, facingSection, spread, editio
 }) {
   const { current, facing, previous, previousSpread, nextSpread, pageNumber, pageCount } = spread;
 
-  return <div className={`${styles.book} ${styles.readerBook}`}>
+  return <div className={`${styles.book} ${styles.readerBook}`} data-book={book.site}>
     <PatternBookControls title="패턴 기본서" bookKey={`${book.site}/${book.id}`}
       href={sectionHref(section.id)} sectionTitle={`${current.partTitle} › ${section.title}`} homeHref={homeHref}>
       <div className={styles.readingBar}>

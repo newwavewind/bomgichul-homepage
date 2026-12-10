@@ -93,9 +93,16 @@ export function PatternBookControls({
   title, bookKey, href, sectionTitle, homeHref, children,
 }: ResumeLocation & { bookKey: string; sectionTitle: string; homeHref?: string; children: ReactNode }) {
   const [maskPreference, setMasked] = useReaderPreference(bookKey, "masked", "false");
-  const [sizePreference, setSize] = useReaderPreference(bookKey, "size", "0");
   const masked = maskPreference === "true";
-  const size = ["-1", "0", "1", "2"].includes(sizePreference) ? Number(sizePreference) : 0;
+
+  // 글자 크기 단추는 뺐다(사이트 머리의 전체 확대와 겹침, 12-10) — 전에 저장된 크기 값은 읽지 않고 지운다
+  useEffect(() => {
+    try {
+      localStorage.removeItem(`pc-pattern-book:${bookKey}:size`);
+    } catch {
+      // Storage may be unavailable; the default size is used either way.
+    }
+  }, [bookKey]);
 
   useEffect(() => {
     try {
@@ -106,14 +113,10 @@ export function PatternBookControls({
   }, [bookKey, href, sectionTitle]);
 
   return <MaskedPatterns.Provider value={masked}>
-    <div className={styles.reader} data-text-size={size}>
+    <div className={styles.reader}>
       <header className={styles.readerHeader}>
         {homeHref && <Link className={styles.back} href={homeHref} prefetch={false} aria-label="기본서 과목 목록"><span aria-hidden="true">‹</span></Link>}
         <h1>{title}</h1>
-        <div className={styles.fontSize} role="group" aria-label="글자 크기">
-          <button type="button" onClick={() => setSize(String(size - 1))} disabled={size <= -1} aria-label="글자 작게">가</button>
-          <button type="button" onClick={() => setSize(String(size + 1))} disabled={size >= 2} aria-label="글자 크게">가</button>
-        </div>
         <button className={styles.hideButton} type="button" aria-pressed={masked} onClick={() => setMasked(String(!masked))}>
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
             strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

@@ -172,19 +172,25 @@ export function ExamMaterialFigure({
   // 시험지 지문 그림(공무원 영어): 이미 알맞은 크기로 만든 webp 라 다시 줄이지 않고, 칸 폭에 맞추되 시험지 글자가
   // 본문 글 크기쯤 되는 폭(displayWidth)에서 멈춘다. 긴 지문도 잘리거나 작아지지 않게 높이 제한을 두지 않는다.
   const passagePaper = Boolean(material.displayWidth);
+  // 문항 자료 그림은 겉 상자 없이 본문 폭을 꽉 채운다(12-10 사용자). 작은 그림(폭 480px 미만)은 늘려 흐려지지 않게 제 크기로,
+  // 세로로 아주 긴 그림(높이가 폭의 1.8배 넘음)만 높이 1400px 에서 멈춘다.
+  const small = Boolean(material.width && material.width < 480);
+  const tall = Boolean(material.width && material.height && material.height / material.width > 1.8);
   const figure = <Image src={material.image} alt={imageAlt} width={material.width ?? 1200} height={material.height ?? 900}
     unoptimized={original || passagePaper}
-    className={original || passagePaper ? "block h-auto w-full" : "mx-auto h-auto max-h-[720px] w-auto max-w-full bg-[#fff]"}
-    sizes="(max-width: 900px) 100vw, 860px" priority={expandable && questionNo <= 2} />;
+    className={original || passagePaper ? "block h-auto w-full"
+      : small ? "mx-auto block h-auto max-w-full bg-[#fff]" : tall ? "mx-auto block h-auto max-h-[1400px] w-auto max-w-full bg-[#fff]" : "block h-auto w-full bg-[#fff]"}
+    style={small && !original && !passagePaper ? { width: material.width } : undefined}
+    sizes="(max-width: 960px) 100vw, 960px" priority={expandable && questionNo <= 2} />;
   const spoken = material.passageTextIsTranscript ? transcript?.trim() : "";
   return (
     <>
       <figure
-        className={original ? undefined : passagePaper ? "mx-auto mb-6 w-full overflow-hidden rounded-[var(--radius-cards)] border border-mist bg-white" : "mb-6 overflow-hidden rounded-[var(--radius-cards)] border border-mist bg-white"}
+        className={original ? undefined : passagePaper ? "mx-auto mb-6 w-full overflow-hidden rounded-[var(--radius-cards)] border border-mist bg-white" : "mb-6"}
         style={passagePaper ? { maxWidth: material.displayWidth } : undefined}
         data-exam-passage-image={passagePaper ? "" : undefined}
       >
-        {expandable ? <button ref={trigger} type="button" onClick={() => setOpen(true)} aria-label={`${alt} 크게 보기`} className={original ? "group block w-full cursor-zoom-in rounded-sm focus-visible:outline-2 focus-visible:outline-carbon" : "group relative block w-full cursor-zoom-in bg-white p-3"}>
+        {expandable ? <button ref={trigger} type="button" onClick={() => setOpen(true)} aria-label={`${alt} 크게 보기`} className={original ? "group block w-full cursor-zoom-in rounded-sm focus-visible:outline-2 focus-visible:outline-carbon" : "group relative block w-full cursor-zoom-in focus-visible:outline-2 focus-visible:outline-carbon"}>
           {figure}
           {/* 지문 그림은 마지막 줄 글자를 가리지 않게 「크게」를 그림 아래에 둔다 */}
           <span className={(original || passagePaper ? "ml-auto mt-1.5 flex w-fit " : "absolute bottom-2 right-2 inline-flex ") + "items-center gap-1 rounded-full border border-mist bg-white/95 px-2 py-1 font-display text-[11px] font-bold text-smoke shadow-sm transition group-hover:border-carbon group-hover:text-carbon"} aria-hidden>

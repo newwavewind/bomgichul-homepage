@@ -51,7 +51,7 @@ describe("사료 한국사 패턴 기본서 보강", () => {
       (JSON.parse(readFileSync(join(appDir, `${volume.file}.json`), "utf8")) as { sections: Extras[] }).sections);
     const webSections = sectionsOf(readBook()).map(section => ({
       ...section,
-      rules: section.rules.map(rule => ({ ...rule, references: rule.references?.map(({ id, label }) => ({ id, label })) })),
+      rules: section.rules.map(({ saryoIds, ...rule }) => ({ ...rule, saryoIds: saryoIds && undefined, references: rule.references?.map(({ id, label }) => ({ id, label })) })),
     }));
     expect(webSections.map(section => section.id)).toEqual(appSections.map(section => section.id));
     for (const [index, section] of webSections.entries()) {
@@ -64,5 +64,27 @@ describe("사료 한국사 패턴 기본서 보강", () => {
     expect(centuryOf("기원전 194년, 기원전 108년")).toBe("기원전 2세기");
     expect(centuryOf("약 70만 년 전부터")).toBeNull();
     expect(centuryOf("1863~1907년")).toBe("19~20세기");
+  });
+
+  it("책 이름은 앱처럼 「사료 한국사」로 띄어 쓴다", () => {
+    expect(readBook().title).toBe("사료 한국사");
+  });
+
+  it.skipIf(!hasApp)("관련 사료는 앱 saryoForRule 과 같은 사료를 같은 차례로, 그림은 앱과 같은 공개 R2", () => {
+    const saryo = JSON.parse(readFileSync(join(appDir, "../saryo.json"), "utf8")) as { id: string; title: string; exams?: string[]; images?: { file: string }[] }[];
+    const byId = new Map(saryo.map(item => [item.id, item]));
+    const byExam = new Map<string, string[]>();
+    for (const item of saryo) for (const exam of item.exams ?? []) byExam.set(exam, [...(byExam.get(exam) ?? []), item.id]);
+    const book = readBook();
+    for (const section of sectionsOf(book)) for (const rule of section.rules) {
+      const seen: string[] = [];
+      for (const reference of rule.references ?? []) for (const id of byExam.get(reference.id) ?? []) if (!seen.includes(id)) seen.push(id);
+      expect(rule.saryoIds ?? []).toEqual(seen.slice(0, 3));
+      for (const id of rule.saryoIds ?? []) {
+        const card = book.saryoCards?.[id];
+        expect(card?.title).toBe(byId.get(id)?.title);
+        expect(card?.src).toBe(`https://pub-018addf460ef45fcad17018a675217b0.r2.dev/history-assets${byId.get(id)?.images?.[0].file}`);
+      }
+    }
   });
 });

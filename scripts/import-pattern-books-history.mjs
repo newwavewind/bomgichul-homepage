@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { writeBook } from './import-pattern-books-standard.mjs';
-import { applyHistoryPatternExtras } from './apply-history-pattern-extras.mjs';
+import { HISTORY_BOOK_TITLE, applyHistoryPatternExtras, attachHistorySaryo } from './apply-history-pattern-extras.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = async path => JSON.parse(await readFile(path, 'utf8'));
@@ -122,7 +122,7 @@ async function buildHistory(repo) {
   return {
     site: 'history',
     id: 'simhwa',
-    title: '사료한국사',
+    title: HISTORY_BOOK_TITLE,
     examTitle: '한국사능력검정시험',
     subtitle: '한능검 심화',
     source: '제65회~제81회',
@@ -155,5 +155,6 @@ const book = await buildHistory(resolve(repo));
 // 12-10 보강(연표·출처 교체 등, 앱 1.3.20 과 같게) — 다시 가져와도 보강이 남도록 쓰기 전에 얹는다
 const extras = applyHistoryPatternExtras(book);
 if (extras.problems.length || extras.leftoverWiki.length) throw new Error(`History extras: ${JSON.stringify(extras)}`);
+attachHistorySaryo(book);
 await writeBook(book);
 console.log(`history/${book.id}: ${book.volumes.flatMap(volume => volume.sections).length} sections`);

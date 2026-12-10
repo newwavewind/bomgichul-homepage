@@ -18,6 +18,41 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const extrasFile = join(root, 'scripts/history-pattern-extras.json');
 export const historyBookFile = join(root, 'data/pattern-books/history--simhwa.json.gz');
+export const saryoIndexFile = join(root, 'scripts/history-pattern-saryo.json');
+// 화면에 쓰는 책 이름은 앱 이름 그대로 띄어 쓴다(앱 1.3.20 과 같게, 12-10 사용자)
+export const HISTORY_BOOK_TITLE = '사료 한국사';
+
+/**
+ * 패턴 카드 「관련 사료」(앱 saryoForRule 과 같은 규칙) — 근거 문항 차례대로 그 문항이 쓰는 사료(앱 saryo.json 차례)를 모아
+ * 겹침 없이 앞에서 셋. 카드 자료(제목·그림·설명·출처)는 책에 한 번만(book.saryoCards), 패턴은 id 만(rule.saryoIds).
+ * 그림은 앱과 같은 공개 R2 주소(본체 Worker 를 거치지 않는다).
+ */
+export function attachHistorySaryo(book, index = JSON.parse(readFileSync(saryoIndexFile, 'utf8'))) {
+  const { byExam, cards, imageOrigin } = index;
+  const used = new Set();
+  let links = 0;
+  let missing = 0;
+  for (const volume of book.volumes) for (const section of volume.sections) for (const rule of section.rules) {
+    delete rule.saryo;
+    const seen = [];
+    for (const reference of rule.references ?? []) {
+      for (const id of byExam[reference.id.split('#')[0]] ?? []) if (!seen.includes(id)) seen.push(id);
+    }
+    const ids = seen.slice(0, 3).filter(id => {
+      if (cards[id]) return true;
+      missing += 1;
+      return false;
+    });
+    links += ids.length;
+    ids.forEach(id => used.add(id));
+    if (ids.length) rule.saryoIds = ids; else delete rule.saryoIds;
+  }
+  book.saryoCards = Object.fromEntries([...used].sort().map(id => {
+    const { file, ...card } = cards[id];
+    return [id, { id, ...card, src: imageOrigin + file }];
+  }));
+  return { links, cards: used.size, missing };
+}
 
 function* sourceLists(volume) {
   for (const section of volume.sections) {
@@ -126,6 +161,8 @@ export function applyHistoryPatternExtras(book, extras = JSON.parse(readFileSync
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const book = JSON.parse(gunzipSync(readFileSync(historyBookFile)).toString('utf8'));
   const report = applyHistoryPatternExtras(book);
+  book.title = HISTORY_BOOK_TITLE;
+  report.saryo = attachHistorySaryo(book);
   writeFileSync(historyBookFile, gzipSync(JSON.stringify(book) + '\n'));
   console.log(JSON.stringify(report, null, 1));
   if (report.problems.length || report.leftoverWiki.length) process.exitCode = 1;

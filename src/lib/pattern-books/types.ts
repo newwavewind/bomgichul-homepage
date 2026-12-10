@@ -40,6 +40,12 @@ export type PatternFigure = {
   height?: number;
 };
 
+/** 한국사 패턴 카드 「관련 사료」(앱 1.3.20 과 같은 고름·같은 그림 — 앱과 같은 공개 R2) */
+export type PatternSaryo = {
+  id: string; title: string; src: string; alt: string;
+  captionTitle?: string; captionBody?: string; credit?: string; creditUrl?: string;
+};
+
 export type PatternRule = {
   id: string;
   number: number;
@@ -56,6 +62,9 @@ export type PatternRule = {
   occurrenceCount?: number;
   primaryReferenceId?: string;
   terms?: PatternTerm[];
+  /** 정본에는 id 만, 화면에 보낼 때 카드로 풀어 saryo 에 담는다 */
+  saryoIds?: string[];
+  saryo?: PatternSaryo[];
 };
 
 /** 한국사 책 절 머리 연표(앱 사료 한국사 1.3.20 과 같은 보강, 12-10) */
@@ -95,6 +104,7 @@ export type PatternBook = {
   preface?: PatternPreface;
   offerIds: string[];
   volumes: { id: string; title: string; sections: PatternSection[] }[];
+  saryoCards?: Record<string, PatternSaryo>;
 };
 
 export type PatternSectionSummary = {
