@@ -1,3 +1,5 @@
+import type { AppStoreLinks } from './app-store-links';
+
 export const PC_STUDY_FEATURES = [
   { id: 'cells', title: '기출 셀 학습', description: '주제별 표에서 셀을 열어 핵심 해설과 연결된 기출·근거를 봅니다.' },
   { id: 'choices', title: '선지 분석', description: '기출 선지를 하나씩 판단하고 답과 해설을 확인합니다.' },
@@ -8,7 +10,8 @@ export const PC_STUDY_FEATURES = [
 ] as const;
 export type PcStudyFeature = typeof PC_STUDY_FEATURES[number]['id'];
 
-export type PcStudyOffer = { id: string; title: string; plan: string };
+/** app·stores: 그 상품을 연결해 주는 앱과 공개 스토어 주소(QR 연결 안내 밑 다운로드 단추). */
+export type PcStudyOffer = { id: string; title: string; plan: string; app?: string | null; stores?: AppStoreLinks };
 
 export function isPcStudyFeature(value: string | null): value is PcStudyFeature {
   return PC_STUDY_FEATURES.some(({ id }) => id === value);

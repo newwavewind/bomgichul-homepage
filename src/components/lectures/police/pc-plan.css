@@ -27,6 +27,7 @@
 .pc-plan-dialog-content p { line-height: 1.55; margin: 0 }
 .pc-plan-dialog-content header p { color: var(--color-smoke); font-size: .82rem; font-weight: 700 }
 .pc-plan-qr { justify-self: center; width: min(232px,100%); height: auto; background: white; border-radius: 12px; image-rendering: pixelated }
+.pc-plan-stores { padding-top: 12px; border-top: 1px solid var(--color-mist) }
 .pc-plan-clock { text-align: center; font-variant-numeric: tabular-nums; font-weight: 700 }
 .pc-plan-close { width: 44px; height: 44px; border-radius: 50%; background: var(--color-snow); font-size: 1.4rem }
 .pc-plan-error { color: light-dark(#9c3425, #ffb5a9); font-size: .9rem }

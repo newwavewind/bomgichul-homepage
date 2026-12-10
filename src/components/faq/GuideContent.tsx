@@ -13,6 +13,7 @@ import {
 import { Tag } from "@/components/ui/Tag";
 import {
   appStoreLinksForScope,
+  type AppStoreLinks,
 } from "@/lib/constants";
 import {
   archiveBaseHref,
@@ -108,6 +109,52 @@ function StepList({ items }: { items: string[] }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+function StorePills({
+  links,
+  appName,
+  className = "",
+  showPlaySoon = false,
+}: {
+  links: AppStoreLinks;
+  appName: string;
+  className?: string;
+  showPlaySoon?: boolean;
+}) {
+  if (!links.ios && !links.android && !showPlaySoon) return null;
+  const pill =
+    "rounded-full border border-carbon bg-paper px-3 py-1.5 font-display text-[12px] font-medium text-ink";
+  return (
+    <div className={`flex flex-wrap gap-2 ${className}`}>
+      {links.ios ? (
+        <a
+          href={links.ios}
+          className={pill}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`App Store에서 ${appName} 앱 다운로드`}
+        >
+          App Store
+        </a>
+      ) : null}
+      {links.android ? (
+        <a
+          href={links.android}
+          className={pill}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Google Play에서 ${appName} 앱 다운로드`}
+        >
+          Google Play
+        </a>
+      ) : showPlaySoon ? (
+        <span className="rounded-full border border-mist bg-snow px-3 py-1.5 font-display text-[12px] font-medium text-fog">
+          Google Play 출시 예정
+        </span>
+      ) : null}
+    </div>
   );
 }
 
@@ -398,6 +445,7 @@ export function GuideContent({
             기출 풀이와 기본 학습 기능은 홈페이지에서 이용할 수 있어요.
             모바일 앱에서 구매한 과목을 홈페이지 계정에 QR로 연결하면 해당 과목의 웹 Pro 기능이 열려요.
           </p>
+          <StorePills links={storeLinks} appName={`봄기출 ${label}`} className="mt-3" />
         </DocsSection>
       )}
 
@@ -418,32 +466,7 @@ export function GuideContent({
               앱스토어·플레이스토어에서 설치해요. 앱 전용으로 더 많은 학습
               모드가 있어요.
             </p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {storeLinks.ios ? (
-                <a
-                  href={storeLinks.ios}
-                  className="rounded-full border border-carbon bg-paper px-3 py-1.5 font-display text-[12px] font-medium text-ink"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  App Store
-                </a>
-              ) : null}
-              {storeLinks.android ? (
-                <a
-                  href={storeLinks.android}
-                  className="rounded-full border border-carbon bg-paper px-3 py-1.5 font-display text-[12px] font-medium text-ink"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Google Play
-                </a>
-              ) : (
-                <span className="rounded-full border border-mist bg-snow px-3 py-1.5 font-display text-[12px] font-medium text-fog">
-                  Google Play 출시 예정
-                </span>
-              )}
-            </div>
+            <StorePills links={storeLinks} appName={`봄기출 ${label}`} className="mt-4" showPlaySoon />
           </FeatureCard>
           {isRE && (
             <FeatureCard tint="lavender">
@@ -457,12 +480,13 @@ export function GuideContent({
               <p className="mt-2 font-display text-body-sm text-smoke">
                 <strong className="font-semibold text-ink">같은 계정이면 QR 없이 열려요.</strong> 앱에서 Google·카카오로 로그인한 채 구매하거나 「구매 복원」을 한 뒤 「이 계정에 연결」을 고르면, 홈페이지에 같은 계정으로 로그인만 해도 Pro가 열려요. 앱에서 Apple로 로그인했다면 QR 연결을 써 주세요.
               </p>
-              <a
+              <StorePills links={storeLinks} appName={`봄기출 ${label}`} className="mt-3" />
+              <Link
                 href="/pc-pro"
                 className="mt-4 inline-flex rounded-full border border-carbon bg-paper px-3 py-1.5 font-display text-[12px] font-medium text-ink"
               >
                 구매 과목 연결하기
-              </a>
+              </Link>
             </FeatureCard>
           )}
         </div>

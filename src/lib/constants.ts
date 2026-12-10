@@ -1,4 +1,5 @@
 import type { PostCategory } from "@/types/database";
+import { storeLinksForBundle, type AppStoreLinks } from "@/lib/pc-access/app-store-links";
 
 export const SITE_NAME = "봄기출";
 export const SITE_URL = "https://www.bomgichul.com";
@@ -24,7 +25,9 @@ export const PUBLISHER_PRIVACY_EMAIL = PUBLISHER_CONTACT_EMAIL;
 
 export const GA_MEASUREMENT_ID = "G-ET80RLKKXQ";
 
-/** 앱 스토어 링크 — 공인중개사(기본) */
+export type { AppStoreLinks } from "@/lib/pc-access/app-store-links";
+
+/** 앱 스토어 링크 — 공인중개사(기본). 정본은 src/lib/pc-access/app-store-links.ts */
 export const APP_LINKS = {
   /** Google Play — 봄기출 공인중개사 */
   android:
@@ -33,142 +36,37 @@ export const APP_LINKS = {
   ios: "https://apps.apple.com/kr/app/id6784651251",
 } as const;
 
-/** null 은 공개 스토어 페이지가 없음 — 그 버튼은 화면에 두지 않는다. */
-export type AppStoreLinks = {
-  android: string | null;
-  ios: string | null;
-};
+/** 시험(scope) → 앱 번들 id. */
+export const APP_BUNDLE_BY_SCOPE = {
+  real_estate: "com.sanghyun.civillaw",
+  public_service: "com.sanghyun.publicofficial",
+  police: "com.sanghyun.police",
+  firefighter: "com.sanghyun.firefighter",
+  housing: "com.sanghyun.housing",
+  social_worker: "com.sanghyun.socialworker",
+  history: "com.sanghyun.history",
+  english: "com.sanghyun.english",
+  gugeo: "com.sanghyun.gugeo",
+  haengjeongsa: "com.sanghyun.haengjeongsa",
+  semusa: "com.sanghyun.semusa",
+  sanan: "com.sanghyun.sanan",
+  sonhae: "com.sanghyun.sonhae",
+  nomusa: "com.sanghyun.nomusa",
+  gyeongbi: "com.sanghyun.gyeongbi",
+  gamjeong: "com.sanghyun.gamjeong",
+  mullyu: "com.sanghyun.mullyu",
+  youth: "com.sanghyun.youthcounselor",
+} as const;
 
 /**
- * 시험별 스토어 링크.
- *
- * 2026-10-05 공개 스토어 실측(App Store iTunes lookup / Google Play 페이지 200).
+ * 시험별 스토어 링크(정본 app-store-links.ts 에서 꺼낸다).
  * 공개 페이지가 없는 스토어는 null — 버튼 자체를 그리지 않는다.
- * 비공개·클로즈드 테스트만 있는 패키지에 링크를 걸면 방문자가 404를 본다.
  */
 export function appStoreLinksForScope(
-  scope:
-    | "real_estate"
-    | "public_service"
-    | "police"
-    | "firefighter"
-    | "housing"
-    | "social_worker"
-    | "history"
-    | "english"
-    | "gugeo"
-    | "haengjeongsa"
-    | "semusa"
-    | "sanan"
-    | "sonhae"
-    | "nomusa"
-    | "gyeongbi"
-    | "gamjeong"
-    | "mullyu"
-    | "youth",
+  scope: keyof typeof APP_BUNDLE_BY_SCOPE,
 ): AppStoreLinks {
-  switch (scope) {
-    case "public_service":
-      return {
-        android:
-          "https://play.google.com/store/apps/details?id=com.sanghyun.publicofficial",
-        ios: "https://apps.apple.com/kr/app/id6790764010",
-      };
-    case "police":
-      return {
-        android:
-          "https://play.google.com/store/apps/details?id=com.sanghyun.police",
-        ios: "https://apps.apple.com/kr/app/id6798675892",
-      };
-    case "firefighter":
-      return {
-        android:
-          "https://play.google.com/store/apps/details?id=com.sanghyun.firefighter",
-        ios: "https://apps.apple.com/kr/app/id6814271261",
-      };
-    case "housing":
-      return {
-        android:
-          "https://play.google.com/store/apps/details?id=com.sanghyun.housing",
-        ios: "https://apps.apple.com/kr/app/id6799456199",
-      };
-    case "social_worker":
-      return {
-        android:
-          "https://play.google.com/store/apps/details?id=com.sanghyun.socialworker",
-        ios: "https://apps.apple.com/kr/app/id6801141200",
-      };
-    case "history":
-      return {
-        android:
-          "https://play.google.com/store/apps/details?id=com.sanghyun.history",
-        ios: "https://apps.apple.com/kr/app/id6833074462",
-      };
-    case "english":
-      return {
-        android:
-          "https://play.google.com/store/apps/details?id=com.sanghyun.english",
-        ios: "https://apps.apple.com/kr/app/id6803106780",
-      };
-    case "gugeo":
-      return {
-        android:
-          "https://play.google.com/store/apps/details?id=com.sanghyun.gugeo",
-        ios: "https://apps.apple.com/kr/app/id6814767249",
-      };
-    case "haengjeongsa":
-      return {
-        android:
-          "https://play.google.com/store/apps/details?id=com.sanghyun.haengjeongsa",
-        ios: "https://apps.apple.com/kr/app/id6814634212",
-      };
-    case "semusa":
-      return {
-        android:
-          "https://play.google.com/store/apps/details?id=com.sanghyun.semusa",
-        ios: "https://apps.apple.com/kr/app/id6815671838",
-      };
-    case "sanan":
-      return {
-        android:
-          "https://play.google.com/store/apps/details?id=com.sanghyun.sanan",
-        ios: "https://apps.apple.com/kr/app/id6817339316",
-      };
-    case "sonhae":
-      return {
-        android:
-          "https://play.google.com/store/apps/details?id=com.sanghyun.sonhae",
-        ios: "https://apps.apple.com/kr/app/id6817147016",
-      };
-    case "nomusa":
-      return {
-        android:
-          "https://play.google.com/store/apps/details?id=com.sanghyun.nomusa",
-        ios: "https://apps.apple.com/kr/app/id6816073525",
-      };
-    case "gyeongbi":
-      return {
-        android: "https://play.google.com/store/apps/details?id=com.sanghyun.gyeongbi",
-        ios: "https://apps.apple.com/kr/app/id6819304028",
-      };
-    case "gamjeong":
-      return {
-        android: "https://play.google.com/store/apps/details?id=com.sanghyun.gamjeong",
-        ios: "https://apps.apple.com/kr/app/id6821985622",
-      };
-    case "mullyu":
-      return {
-        android: "https://play.google.com/store/apps/details?id=com.sanghyun.mullyu",
-        ios: null,
-      };
-    case "youth":
-      return {
-        android: "https://play.google.com/store/apps/details?id=com.sanghyun.youthcounselor",
-        ios: "https://apps.apple.com/kr/app/id6824690861",
-      };
-    default:
-      return { android: APP_LINKS.android, ios: APP_LINKS.ios };
-  }
+  const bundle = APP_BUNDLE_BY_SCOPE[scope];
+  return bundle ? storeLinksForBundle(bundle) : { android: APP_LINKS.android, ios: APP_LINKS.ios };
 }
 
 const APP_SCOPE_BY_DAILY_EXAM = {

@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import qrcode from 'qrcode-generator';
 import { PC_SUBJECTS, appLoginLinkable, pcSite, type PcSubject } from '@/lib/pc-access/catalog';
 import { lecturePagePath } from '@/lib/lecture-sites';
+import { storeAppName, storeLinksForOffer } from '@/lib/pc-access/app-store-links';
+import { QrAppDownload } from '@/components/pc-pro/QrAppDownload';
 import './pc-plan.css';
 
 type Pairing = { token: string; expiresAt: string; image: string };
@@ -29,7 +31,10 @@ async function webRequest(body: object) {
 export default function PcLecturePlan({ subject, loggedIn, account, pro, linkingAvailable, studyHref }: {
   subject: PcSubject; loggedIn: boolean; account: string | null; pro: boolean; linkingAvailable: boolean; studyHref?: string;
 }) {
-  const { title: name, exam, site: appSite, lectureSubject } = PC_SUBJECTS[subject];
+  const offer = PC_SUBJECTS[subject];
+  const { title: name, exam, site: appSite, lectureSubject } = offer;
+  const storeLinks = storeLinksForOffer(offer);
+  const appName = storeAppName(offer.bundle);
   const site = pcSite(subject);
   const planId = appSite + '-pc-plan';
   const router = useRouter();
@@ -166,6 +171,7 @@ export default function PcLecturePlan({ subject, loggedIn, account, pro, linking
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="pc-plan-qr" src={pairing.image} alt={`${name} Pro 연결 QR 코드`} width={232} height={232}/>
             <p className="pc-plan-clock" aria-label="QR 유효 시간">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</p>
+            <QrAppDownload links={storeLinks} appName={appName} className="pc-plan-stores"/>
           </> : busy ? <p role="status">QR을 만드는 중이에요…</p> : null}
         {error && <p className="pc-plan-error" role="alert">{error}</p>}
         {!busy && (status === 'expired' || (error && status !== 'linked')) &&

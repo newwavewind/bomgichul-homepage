@@ -8,6 +8,8 @@ interface AppStoreButtonsProps {
   size?: "default" | "sm";
   /** 시험별 스토어 링크. 없으면 공인중개사(기본) */
   links?: AppStoreLinks;
+  /** 스크린 리더에 읽힐 앱 이름(예: 봄기출 경찰공무원). 없으면 「봄기출 앱」 */
+  appName?: string;
 }
 
 function AppleIcon({ className = "shrink-0" }: { className?: string }) {
@@ -78,10 +80,12 @@ function AppStoreBadge({
   href,
   disabled,
   size,
+  appName = "봄기출",
 }: {
   href?: string;
   disabled?: boolean;
   size: "default" | "sm";
+  appName?: string;
 }) {
   const styles = `
     inline-flex items-center gap-3 rounded-[var(--radius-buttons)]
@@ -116,7 +120,7 @@ function AppStoreBadge({
       target="_blank"
       rel="noopener noreferrer"
       className={styles}
-      aria-label="App Store에서 봄기출 앱 다운로드"
+      aria-label={`App Store에서 ${appName} 앱 다운로드`}
       onClick={() => trackEvent("app_store_click", { store: "ios" })}
     >
       {content}
@@ -128,10 +132,12 @@ function GooglePlayBadge({
   href,
   size,
   disabled = false,
+  appName = "봄기출",
 }: {
   href?: string;
   size: "default" | "sm";
   disabled?: boolean;
+  appName?: string;
 }) {
   const logoHeight = size === "sm" ? 32 : 40;
   const base =
@@ -146,7 +152,7 @@ function GooglePlayBadge({
       target="_blank"
       rel="noopener noreferrer"
       className={`${base} border-carbon bg-paper shadow-[var(--shadow-button)] hover:bg-snow`}
-      aria-label="Google Play에서 봄기출 앱 다운로드"
+      aria-label={`Google Play에서 ${appName} 앱 다운로드`}
       onClick={() => trackEvent("app_store_click", { store: "android" })}
     >
       <GooglePlayMark height={logoHeight} />
@@ -158,6 +164,7 @@ export function AppStoreButtons({
   className = "",
   size = "default",
   links,
+  appName,
 }: AppStoreButtonsProps) {
   const store = links ?? { android: APP_LINKS.android, ios: APP_LINKS.ios };
   return (
@@ -166,11 +173,13 @@ export function AppStoreButtons({
         href={store.ios ?? undefined}
         disabled={!store.ios}
         size={size}
+        appName={appName}
       />
       <GooglePlayBadge
         href={store.android ?? undefined}
         disabled={!store.android}
         size={size}
+        appName={appName}
       />
     </div>
   );

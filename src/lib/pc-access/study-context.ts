@@ -5,6 +5,7 @@ import type { PcStudyFeature, PcStudyOffer } from './study-features';
 import questionFeatures from '../../../data/pc-pro-study/question-index.json';
 import notebookPaths from '../../../data/pc-pro-notes/index.json';
 import { lecturePagePath } from '@/lib/lecture-sites';
+import { storeAppName, storeLinksForOffer } from './app-store-links';
 
 export type PcQuestionLocation = { site: string; subject: string; year: number; source?: string; no: number };
 const webSubjects: Record<string, string> = { english: 'gong9', history: 'simhwa' };
@@ -70,7 +71,10 @@ export function pcStudyOffers(site: string, subject: string, feature?: PcStudyFe
       if (edition && !source.startsWith(edition)) return false;
     }
     return true;
-  }).map(offer => ({ id: offer.id, title: offer.title, plan: pcStudyPlanPath(offer.id) }));
+  }).map(offer => ({
+    id: offer.id, title: offer.title, plan: pcStudyPlanPath(offer.id),
+    app: storeAppName(offer.bundle), stores: storeLinksForOffer(offer),
+  }));
 }
 
 export function pcQuestionOffers(path: string, feature?: PcStudyFeature) {

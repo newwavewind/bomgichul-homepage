@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { PC_STUDY_FEATURES, type PcStudyFeature, type PcStudyOffer } from '@/lib/pc-access/study-features';
 import ExamConceptNote from './notebook/ExamConceptNote';
+import { QrAppDownload } from './QrAppDownload';
 import GlossaryDetails, { GlossaryHanjaButton } from './glossary/GlossaryDetails';
 import type { PcGlossary, PcStudy, PcNotebook } from '@/lib/pc-access/study';
 import './pc-study.css';
@@ -56,6 +57,7 @@ function StudyStatus({ result, retry, offers }: { result: StudyResponse | null; 
         : offers.map(offer => <Link key={offer.id} className="pc-access-primary" href={offer.plan}>
           {offers.length > 1 ? offer.title + ' 연결' : '앱 구매 연동'}
         </Link>)}
+      {offers[0] && <QrAppDownload links={offers[0].stores} appName={offers[0].app} className="pc-access-stores"/>}
     </div>;
   }
   return <div className="pc-access-gate" role="status">

@@ -43,6 +43,8 @@
 .pc-access-gate { padding: 1rem; border: 1px solid var(--color-mist); border-radius: 1rem; background: var(--color-snow); line-height: 1.65; }
 .pc-access-gate h3 { font-weight: 700; }
 .pc-access-gate p { margin-top: .25rem; font-size: .9rem; }
+.pc-access-stores { margin-top: .9rem; padding-top: .8rem; border-top: 1px solid var(--color-mist); }
+.pc-access-gate .pc-access-stores p { margin-top: 0; font-size: .8rem; }
 .pc-access-primary { display: inline-flex; padding: .45rem .8rem; margin: .75rem .4rem 0 0; border-radius: .75rem; background: var(--color-carbon); color: var(--color-paper); font-size: .85rem; font-weight: 650; cursor: pointer; }
 .pc-access-definition { white-space: pre-line; line-height: 1.8; }
 .pc-trap-label { display: inline-block; padding: .1rem .45rem; margin-right: .4rem; border-radius: 999px; font-size: .75rem; font-weight: 700; }
