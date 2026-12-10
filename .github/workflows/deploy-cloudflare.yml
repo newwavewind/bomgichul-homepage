@@ -32,10 +32,19 @@ jobs:
           fetch-depth: 1
           # .next 빌드 캐시·node_modules 를 남겨 다음 빌드를 빠르게 한다.
           clean: false
+      # 이 맥의 실행기 폴더에 .DS_Store 가 생기면 npm ci·next build 가 폴더를 못 지워 ENOTEMPTY 로 실패한다(12-10 세 번).
+      # 단계마다 앞에서 지우고, node_modules 는 지우는 대신 옆으로 옮긴 뒤 뒤에서 치운다.
+      - name: 숨김 파일 치우기
+        run: |
+          find . -name .DS_Store -not -path './.git/*' -delete 2>/dev/null || true
+          if [ -d node_modules ]; then mv node_modules "../nm-old-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"; fi
+          (rm -rf ../nm-old-* 2>/dev/null &) || true
       - name: 의존성
         run: npm ci --no-audit --no-fund
       - name: 빌드
-        run: npm run cf:build
+        run: |
+          find . -name .DS_Store -not -path './.git/*' -not -path './node_modules/*' -delete 2>/dev/null || true
+          npm run cf:build
       - name: 배포(R2 동기화 → 본체 → 앞단)
         run: npm run cf:deploy
       - name: 캐시 미리 채우기(14일 방문 상위 7천 쪽부터, 문항 상세 포함. 최대 25분. 앞단 KV 에 들어가 모든 데이터센터가 함께 씀)
