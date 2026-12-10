@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { patternBookCatalog, patternBookHref, patternBookSubjectCount } from "@/lib/pattern-books/catalog";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata = { title: "패턴 기본서" };
+export const metadata = buildPageMetadata({
+  title: "패턴 기본서",
+  description: `봄기출 패턴 기본서 ${new Set(patternBookCatalog.map(book => book.site)).size}개 시험 ${patternBookSubjectCount(patternBookCatalog)}과목의 목차와 무료 범위를 시험별로 봅니다.`,
+  path: patternBookHref(),
+});
 
 export default function PatternBooksPage() {
   const sites = [...new Map(patternBookCatalog.map(book => [book.site, book.examTitle]))];

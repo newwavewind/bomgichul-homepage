@@ -6,6 +6,7 @@ import { getPublicServiceSubject, PUBLIC_SERVICE_SUBJECT_IDS } from "@/lib/publi
 import { BackLink } from "@/components/ui/BackLink";
 import { SimpleAppInstallStrip } from "@/components/ui/SimpleAppInstallStrip";
 import { TrackConceptPartList, type TrackConceptPartGroup } from "@/components/exam-track/TrackConceptPartList";
+import { trackConceptQuestionCounts } from "@/lib/exam-track/concept-list";
 import { buildBreadcrumbJsonLd, buildPageMetadata, buildPublicServiceLearningResourceJsonLd } from "@/lib/seo";
 import "@/app/concepts/concepts-ui.css";
 import "@/styles/concepts/conceptsEbook.css";
@@ -56,7 +57,7 @@ export default async function PublicServiceConceptListPage({ params }: Props) {
         </Link>
       </header>
       <div className="mt-5"><PcSubjectTools site={"public-service"} subject={subjectId} features={["law"]} /></div>
-      <div className="mt-10"><TrackConceptPartList groups={groups} hrefBase={`/public-service/concepts/${subjectId}`} /></div>
+      <div className="mt-10"><TrackConceptPartList groups={groups} hrefBase={`/public-service/concepts/${subjectId}`} questionCounts={trackConceptQuestionCounts(data)} /></div>
         <SimpleAppInstallStrip scope="public_service" />
       </div>
     </div>

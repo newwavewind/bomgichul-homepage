@@ -7,6 +7,7 @@ import ExamConceptNote from './notebook/ExamConceptNote';
 import { QrAppDownload } from './QrAppDownload';
 import GlossaryDetails, { GlossaryHanjaButton } from './glossary/GlossaryDetails';
 import type { PcGlossary, PcStudy, PcNotebook } from '@/lib/pc-access/study';
+import { fetchMe, hasSignedInHint } from '@/lib/client-session';
 import './pc-study.css';
 
 const loadStudyPanel = () => import('./PcStudyRoom');
@@ -27,8 +28,14 @@ function useStudyRequest(query: string | null) {
     if (!query) return;
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort('timeout'), 30000);
-    void fetch('/api/pc-access/study?' + query, { cache: 'no-store', signal: controller.signal })
-      .then(async response => ({ status: response.status, data: await response.json() }))
+    // 비로그인이면 API 를 부르지 않고 401 과 같은 「로그인하기」 안내를 낸다(콘솔 401 소음 없앰).
+    // 로그인 여부는 머리·채팅과 나눠 쓰는 /api/me 로 안다. /api/me 가 실패해 user 가 비어도
+    // 지난번에 로그인돼 있던 흔적이 있으면 예전처럼 API 에 묻는다.
+    void fetchMe()
+      .then(me => me.user || hasSignedInHint()
+        ? fetch('/api/pc-access/study?' + query, { cache: 'no-store', signal: controller.signal })
+          .then(async response => ({ status: response.status, data: await response.json() as Result }))
+        : { status: 401, data: { error: '로그인하고 이 과목의 Pro를 이용하세요.' } })
       .then(response => { if (!controller.signal.aborted) setState({ query, response }); })
       .catch(() => {
         if (controller.signal.reason !== 'closed') setState({ query, response: { status: 503, data: {} } });

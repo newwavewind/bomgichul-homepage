@@ -6,6 +6,7 @@ import { FeatureCard, TintedAccentCard } from "@/components/ui/Card";
 import { PrimaryButton, OutlineButton } from "@/components/ui/Button";
 import { EyebrowLabel, SectionHeading } from "@/components/ui/Typography";
 import { SITE_IDENTITY } from "@/lib/constants";
+import { loginErrorReason, loginErrorText } from "@/lib/auth-login-error";
 
 function GoogleIcon() {
   return (
@@ -94,11 +95,9 @@ export function GoogleAuthCard({
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
       const params = new URLSearchParams(window.location.search);
+      // 주소의 message 는 읽지 않는다. 정해진 reason 코드만 한국어 안내로 바꿔 보인다.
       if (params.get("error") === "auth") {
-        const detail = params.get("message");
-        setMessage(detail || (isSignup
-          ? "회원가입에 실패했습니다. 다시 시도해주세요."
-          : "로그인에 실패했습니다. 다시 시도해주세요."));
+        setMessage(loginErrorText(params.get("reason"), isSignup));
       }
 
       setNextPath(readAuthNext(isSignup ? "/onboarding" : "/"));
@@ -137,7 +136,7 @@ export function GoogleAuthCard({
       });
 
       if (error) {
-        setMessage(error.message);
+        setMessage(loginErrorText(loginErrorReason(null, error.message), isSignup));
         setLoadingProvider(null);
         return;
       }
@@ -152,9 +151,8 @@ export function GoogleAuthCard({
       );
       setLoadingProvider(null);
     } catch (err) {
-      const detail =
-        err instanceof Error ? err.message : "알 수 없는 오류가 발생했습니다.";
-      setMessage(detail);
+      const detail = err instanceof Error ? err.message : null;
+      setMessage(loginErrorText(loginErrorReason(null, detail), isSignup));
       setLoadingProvider(null);
     }
   };

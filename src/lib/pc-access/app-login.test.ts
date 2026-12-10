@@ -81,6 +81,19 @@ describe('앱 로그인으로 PC Pro 잇기(app-login)', () => {
     expect(rows.size).toBe(0);
   });
 
+  it('Play 가 토큰을 400 으로 물리치면 422(확인 실패), 그 밖의 스토어 오류는 그대로 503', async () => {
+    const { StoreProofRejectedError } = await import('./store');
+    verify.mockRejectedValueOnce(new StoreProofRejectedError('rejected'));
+    const rejected = await call(android);
+    expect(rejected.status).toBe(422);
+    expect((await rejected.json()).reason).toBe('not_verified');
+    verify.mockRejectedValueOnce(new Error('Google Play verification unavailable'));
+    const unavailable = await call(android);
+    expect(unavailable.status).toBe(503);
+    expect((await unavailable.json()).reason).toBe('server_error');
+    expect(rows.size).toBe(0);
+  });
+
   it('다른 계정에 이미 연결된 구매는 빼앗지 않는다', async () => {
     verify.mockResolvedValue({ key: 'k1', platform: 'android', proof: android.proof });
     await call(android, 'token-a');

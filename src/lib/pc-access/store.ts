@@ -44,6 +44,19 @@ function jwt(header: object, claims: object, privateKey: string, ec = false) {
   return `${input}.${sign('sha256', Buffer.from(input), ec ? { key, dsaEncoding: 'ieee-p1363' } : key).toString('base64url')}`;
 }
 
+/**
+ * Google Play 가 구매 토큰 자체를 400 으로 물리쳤다(가짜·잘못된 토큰).
+ * 새로 연결하는 경로(app-login·mobile)는 unverifiedIfRejected 로 받아 「확인하지 못함」(422)으로 다룬다.
+ * 저장된 구매를 다시 확인하는 pro.ts 는 예전처럼 예외로 받는다. 400 한 번으로 환불 처리(revoked_at)되면 안 되기 때문이다.
+ */
+export class StoreProofRejectedError extends Error {}
+
+/** 새로 연결할 때만 쓴다. Play 가 토큰을 물리친 경우만 null(확인 못 함)로 바꾸고, 다른 오류는 그대로 던진다. */
+export function unverifiedIfRejected(error: unknown): null {
+  if (error instanceof StoreProofRejectedError) return null;
+  throw error;
+}
+
 const storeFetch = (url: string, options: RequestInit = {}) =>
   fetch(url, { ...options, cache: 'no-store', signal: AbortSignal.timeout(8000) });
 
@@ -103,6 +116,7 @@ async function googlePurchase(proof: string, productId: string, bundle: string) 
     { headers: { Authorization: `Bearer ${bearer}` } },
   );
   if (response.status === 404 || response.status === 410) return null;
+  if (response.status === 400) throw new StoreProofRejectedError('Google Play rejected the purchase token');
   if (!response.ok) throw new Error('Google Play verification unavailable');
   const purchase = await response.json();
   if (purchase.testPurchaseContext || purchase.purchaseStateContext?.purchaseState !== 'PURCHASED' ||

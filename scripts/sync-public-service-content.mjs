@@ -24,6 +24,7 @@ const taxonomyFileBySubject = {
   gyoyukhak: "taxonomy-교육학개론.json",
   gukjebeop: "taxonomy-국제법개론.json",
   sebeop: "taxonomy-세법개론.json",
+  jibangsebeop: "taxonomy-지방세법.json",
   nodongbeop: "taxonomy-노동법개론.json",
   bokji: "taxonomy-사회복지학개론.json",
   sobang: "taxonomy-소방학개론.json",
@@ -64,9 +65,10 @@ const subjects = [
   { id: "gukjebeop", label: "국제법개론", sourceSubject: "국제법", conceptFile: "gukjebeop.js", track: "출입국관리" },
   { id: "nodongbeop", label: "노동법개론", sourceSubject: "노동법", conceptFile: "nodongbeop.js", track: "고용노동" },
   { id: "bokji", label: "사회복지학개론", sourceSubject: "사회복지", conceptFile: "bokji.js", track: "사회복지" },
-  { id: "sobang", label: "소방학개론", sourceSubject: "소방학", conceptFile: "sobang.js", track: "소방" },
-  { id: "sobangbeop", label: "소방관계법규", sourceSubject: "소방관계법규", conceptFile: "sobangbeop.js", track: "소방" },
   { id: "hoegyewonri", label: "회계원리", sourceSubject: "회계원리", conceptFile: "hoegyewonri.js", track: "회계 계열" },
+  // 11-09 이 목록에 지방세법이 없어서 manifest 를 다시 쓰며 지방세법 카드가 허브에서 사라졌다(12-10 검수).
+  { id: "jibangsebeop", label: "지방세법", sourceSubject: "지방세법", conceptFile: "jibangsebeop.js", track: "지방세무직" },
+  // 소방학개론·소방관계법규는 소방공무원 트랙(src/data/firefighter)으로 옮겨 여기서 만들지 않는다.
 ];
 
 /** 앱 reference_table / table → 홈페이지 ExamStructuredTable */
@@ -179,8 +181,30 @@ for (const subject of subjects) {
   const taxonomyUnits = await readTaxonomyUnits(subject.id);
   const payload = { subject: { ...subject, conceptFile: undefined, sourceSubject: undefined }, years, sources, concepts, exams, taxonomyUnits };
   await writeFile(path.join(outputRoot, `${subject.id}.json`), `${JSON.stringify(payload)}\n`);
-  manifest.push({ ...payload.subject, conceptCount: concepts.length, examCount: exams.length, years, sources });
   console.log(`${subject.label}: 개념 ${concepts.length}, 기출 ${exams.length}, taxonomy 단원 ${taxonomyUnits.length}`);
+}
+
+/*
+ * manifest 는 위 목록이 아니라 src/data/public-service 에 실제로 있는 과목 파일에서 다시 센다.
+ * - 목록에서 빠졌거나 개념 파일이 없어 건너뛴 과목도 파일이 있으면 허브 카드가 남는다.
+ * - 다른 도구(sync-app-explanations 등)가 과목 파일만 고쳐도 다음에 이 스크립트를 돌리면 수가 맞는다.
+ * 순서는 위 목록 순서, 목록에 없는 과목은 그 뒤에 이름순.
+ */
+const order = new Map(subjects.map((subject, index) => [subject.id, index]));
+const subjectFiles = (await readdir(outputRoot))
+  .filter((name) => name.endsWith(".json") && name !== "manifest.json")
+  .map((name) => name.slice(0, -".json".length))
+  .sort((a, b) => (order.get(a) ?? Infinity) - (order.get(b) ?? Infinity) || a.localeCompare(b));
+for (const id of subjectFiles) {
+  const data = JSON.parse(await readFile(path.join(outputRoot, `${id}.json`), "utf8"));
+  if (!order.has(id)) console.warn(`목록에 없는 과목 파일을 manifest 에 그대로 싣는다: ${id}`);
+  manifest.push({
+    ...data.subject,
+    conceptCount: data.concepts.length,
+    examCount: data.exams.length,
+    years: data.years,
+    sources: data.sources,
+  });
 }
 
 await writeFile(path.join(outputRoot, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);

@@ -16,7 +16,8 @@ type Search = Record<string, string | string[] | undefined>;
 export function dailyProgressMetadata(slug: string): Metadata {
   const exam = getDailyExam(slug);
   return {
-    title: `${exam?.label ?? "기출"} 내 문제 현황 | 봄기출`,
+    // 끝의 「| 봄기출」은 루트 레이아웃 title.template 이 붙인다(여기서 또 붙이면 두 번 나온다).
+    title: `${exam?.label ?? "기출"} 내 문제 현황`,
     robots: { index: false, follow: false },
   };
 }

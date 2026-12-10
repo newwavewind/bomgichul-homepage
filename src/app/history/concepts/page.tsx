@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import historySubjects from "@/data/history/manifest.json";
+import { manifestExamTotalText } from "@/lib/exam-track/hub-counts";
 import { BackLink } from "@/components/ui/BackLink";
 import { EyebrowLabel, SectionHeading } from "@/components/ui/Typography";
 import { HistoryConceptCollection } from "@/components/history/HistoryConceptCollection";
@@ -7,8 +9,8 @@ import { HISTORY_TRACK } from "@/lib/exam-track/config";
 import { getHistoryConceptCards, getHistoryRounds } from "@/lib/history-content";
 import { buildPageMetadata, buildPublicServiceLearningResourceJsonLd } from "@/lib/seo";
 
-const DESCRIPTION =
-  "한국사능력검정시험(한능검) 심화 850문항에 붙은 핵심 개념을 문제 없이 카드만 모아 봅니다. 회차별·시대별로 골라 개념서처럼 이어 읽으세요.";
+/* 문항 수를 글에 박지 않고 manifest 에서 센다. */
+const DESCRIPTION = `한국사능력검정시험(한능검) 심화 ${manifestExamTotalText(historySubjects)}문항에 붙은 핵심 개념을 문제 없이 카드만 모아 봅니다. 회차별·시대별로 골라 개념서처럼 이어 읽으세요.`;
 
 export const metadata: Metadata = {
   ...buildPageMetadata({

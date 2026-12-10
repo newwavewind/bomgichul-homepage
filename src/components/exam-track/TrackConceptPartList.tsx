@@ -15,7 +15,11 @@ export interface TrackConceptPartGroup {
   sections: TrackConceptSectionGroup[];
 }
 
-export function TrackConceptPartList({ groups, hrefBase }: { groups: TrackConceptPartGroup[]; hrefBase: string }) {
+/**
+ * questionCounts: 개념 slug → 이어진 기출 문항 수(trackConceptQuestionCounts). 0 이면 숫자를 적지 않는다 —
+ * 근거 문항을 모르는 개념에 「0문항」이 붙어 문항이 없는 개념처럼 보였다(경찰 개념 목록, 12-10 검수).
+ */
+export function TrackConceptPartList({ groups, hrefBase, questionCounts }: { groups: TrackConceptPartGroup[]; hrefBase: string; questionCounts: Record<string, number> }) {
   const [expanded, setExpanded] = useState(() => new Set(groups.map((group) => group.chapter)));
   const toggle = (chapter: string) => setExpanded((current) => {
     const next = new Set(current);
@@ -43,7 +47,7 @@ export function TrackConceptPartList({ groups, hrefBase }: { groups: TrackConcep
                 <span className={`mt-0.5 inline-flex h-7 min-w-7 items-center justify-center rounded-lg border px-1.5 font-display text-[11px] font-semibold ${child ? "border-mist bg-paper text-fog" : "border-ios-blue/25 bg-ios-blue/5 text-ios-blue"}`}>{String(rowNo).padStart(2, "0")}</span>
                 <div className="min-w-0"><p className="hp-cx-concept-row__meta">{concept.category}{concept.subcategory !== concept.category ? ` · ${concept.subcategory}` : ""}</p><h3 className="hp-cx-concept-row__title">{concept.titleKo}</h3></div>
               </div>
-              <span className="hp-cx-concept-row__count">{concept.questionRefs?.length ?? 0}문항</span>
+              {questionCounts[concept.slug] ? <span className="hp-cx-concept-row__count">{questionCounts[concept.slug]}문항</span> : null}
             </Link></li>;
           })}</ul>
         </div>) : null}

@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import PcLecturePlan from '@/components/lectures/police/PcLecturePlan';
 import { getPcStudyCounts } from '@/lib/pc-access/study-context';
-import { PC_APPS } from '@/lib/pc-access/catalog';
+import { PC_APPS, PC_SUBJECTS } from '@/lib/pc-access/catalog';
+import { lecturePagePath } from '@/lib/lecture-sites';
 import { hasPcPro } from '@/lib/pc-access/pro';
 import { getPcViewer } from '@/lib/pc-access/session';
 import { storeVerificationConfigured } from '@/lib/pc-access/store';
@@ -18,8 +19,11 @@ export default async function PcProExam({ params, searchParams }: Props) {
   if (!app) notFound();
   const offer = subject ? app.subjects.find(entry => entry.id === subject) : app.subjects[0];
   if (!offer) notFound();
-  const lecture = site === 'firefighter';
-  const viewer = !lecture ? await getPcViewer().catch(() => null) : null;
+  // 소방은 강의 화면(/firefighter/lectures/<과목>)에도 같은 이용 플랜이 있다. 여기서도 같은 컴포넌트로
+  // 플랜을 보이고, 과목 강의 화면으로 가는 단추를 따로 둔다(예전에는 알약만 있어 빈 화면이었다).
+  const lectureSubject = PC_SUBJECTS[offer.id]?.lectureSubject;
+  const lectureHref = site === 'firefighter' && lectureSubject ? lecturePagePath(site, lectureSubject) : null;
+  const viewer = await getPcViewer().catch(() => null);
   const pro = viewer ? await hasPcPro(viewer.id, offer.id, viewer.beta).catch(() => false) : false;
   return <main className="mx-auto max-w-4xl space-y-5 px-4 py-10">
     <Link className="text-sm font-medium text-carbon" href="/pc-pro">← PC Pro 시험 선택</Link>
@@ -32,12 +36,16 @@ export default async function PcProExam({ params, searchParams }: Props) {
     <nav aria-label="구매한 과목" className="flex flex-wrap gap-2">
       {app.subjects.map(entry => <Link
         key={entry.id}
-        href={lecture ? '/firefighter/lectures/' + entry.subjectId + '#firefighter-pc-plan' : '/pc-pro/' + site + '?subject=' + entry.id + '#' + site + '-pc-plan'}
-        aria-current={!lecture && entry.id === offer.id ? 'page' : undefined}
+        href={'/pc-pro/' + site + '?subject=' + entry.id + '#' + site + '-pc-plan'}
+        aria-current={entry.id === offer.id ? 'page' : undefined}
         className="rounded-full border border-mist px-4 py-2 text-sm font-medium text-carbon aria-[current=page]:bg-carbon aria-[current=page]:text-white"
       >{entry.title}</Link>)}
     </nav>
-    {!lecture && <PcLecturePlan studyHref={getPcStudyCounts(offer.id) ? pcStudyReturnPath(offer.id) : undefined} key={offer.id} subject={offer.id} loggedIn={Boolean(viewer)} account={viewer?.label ?? null} pro={pro}
-      linkingAvailable={storeVerificationConfigured()}/>}
+    <PcLecturePlan studyHref={getPcStudyCounts(offer.id) ? pcStudyReturnPath(offer.id) : undefined} key={offer.id} subject={offer.id} loggedIn={Boolean(viewer)} account={viewer?.label ?? null} pro={pro}
+      linkingAvailable={storeVerificationConfigured()}/>
+    {lectureHref && <p className="text-sm leading-relaxed text-smoke">
+      강의는 과목별 칠판 강의 화면에서 들어요.{' '}
+      <Link className="font-semibold text-carbon underline underline-offset-4" href={lectureHref}>{offer.title} 칠판 강의 보기 →</Link>
+    </p>}
   </main>;
 }

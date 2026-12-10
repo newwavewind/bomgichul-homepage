@@ -7,6 +7,7 @@ import {
   SITE_URL,
 } from "@/lib/constants";
 import { isPublicExamVisible } from "@/lib/public-exam-visibility";
+import { STORE_APPS, storeLinksForBundle } from "@/lib/pc-access/app-store-links";
 
 /** 검색 노출 제외 (로그인·관리자·연습 모드 등) */
 export const ROBOTS_NOINDEX: Metadata["robots"] = {
@@ -236,6 +237,21 @@ export function buildConceptItemListJsonLd({
   };
 }
 
+
+/**
+ * Organization sameAs — 봄기출 앱의 공개 스토어 주소. 손으로 적던 목록이 정본보다 낡아
+ * (12-10 검수: iOS 4개·Play 11개 빠짐) 정본 STORE_APPS 에서 만든다. App Store 먼저, 그다음 Google Play, 겹침 없이.
+ */
+export function organizationSameAs(): string[] {
+  const links = Object.keys(STORE_APPS).map(storeLinksForBundle);
+  return [
+    ...new Set([
+      ...links.map((link) => link.ios),
+      ...links.map((link) => link.android),
+    ].filter((url): url is string => Boolean(url))),
+  ];
+}
+
 export function buildOrganizationJsonLd() {
   return {
     "@context": "https://schema.org",
@@ -257,31 +273,8 @@ export function buildOrganizationJsonLd() {
       },
     ],
     // 브랜드→도메인 엔티티 대조용 자사 소유 프로필.
-    // 공개 스토어에 실제로 있는 앱만 넣는다(없는 URL은 sameAs 신호가 깨진다).
-    sameAs: [
-      // App Store — 공개 출시된 봄기출 앱
-      "https://apps.apple.com/kr/app/id6784651251",
-      "https://apps.apple.com/kr/app/id6790764010",
-      "https://apps.apple.com/kr/app/id6798675892",
-      "https://apps.apple.com/kr/app/id6814271261",
-      "https://apps.apple.com/kr/app/id6799456199",
-      "https://apps.apple.com/kr/app/id6801141200",
-      "https://apps.apple.com/kr/app/id6803106780",
-      "https://apps.apple.com/kr/app/id6814767249",
-      "https://apps.apple.com/kr/app/id6814634212",
-      "https://apps.apple.com/kr/app/id6815671838",
-      "https://apps.apple.com/kr/app/id6817339316",
-      "https://apps.apple.com/kr/app/id6817147016",
-      "https://apps.apple.com/kr/app/id6816073525",
-      // Google Play — 공개 페이지가 있는 앱만
-      "https://play.google.com/store/apps/details?id=com.sanghyun.civillaw",
-      "https://play.google.com/store/apps/details?id=com.sanghyun.publicofficial",
-      "https://play.google.com/store/apps/details?id=com.sanghyun.police",
-      "https://play.google.com/store/apps/details?id=com.sanghyun.housing",
-      "https://play.google.com/store/apps/details?id=com.sanghyun.socialworker",
-      "https://play.google.com/store/apps/details?id=com.sanghyun.english",
-      "https://play.google.com/store/apps/details?id=com.sanghyun.history",
-    ],
+    // 공개 스토어에 실제로 있는 앱만 넣는다(없는 URL은 sameAs 신호가 깨진다) — 정본 app-store-links 에서 만든다.
+    sameAs: organizationSameAs(),
   };
 }
 

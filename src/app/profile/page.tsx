@@ -27,7 +27,7 @@ export default async function ProfilePage() {
   const user = await getUser();
 
   if (!user) {
-    redirect("/login");
+    redirect("/login?next=/profile");
   }
 
   if (!user.usernameSet) {

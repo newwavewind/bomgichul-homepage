@@ -559,6 +559,8 @@
 .tableScroll { overflow-x: auto; }
 .visual table { width: 100%; border-collapse: collapse; font: calc(.95rem * var(--reading-size))/1.55 var(--serif); }
 .visual th, .visual td { padding: 8px 10px; border-bottom: 1px solid var(--edge); text-align: left; vertical-align: top; }
+/* 좁은 화면에서 「공/고/기/간」처럼 한 글자씩 꺾이지 않게 낱말 단위로만 줄을 바꾸고, 칸이 모자라면 표를 가로로 넘긴다(.tableScroll). */
+.visual th, .visual td { min-width: 4em; word-break: keep-all; overflow-wrap: break-word; }
 .visual th + th, .visual th + td, .visual td + td { border-inline-start: 1px solid var(--edge); }
 .visual thead th { border-bottom-color: var(--ink); color: var(--accent); font: 750 .82rem/1.45 var(--sans); }
 .visual tbody th { width: 27%; color: var(--sub); font: 700 .88rem/1.55 var(--sans); }

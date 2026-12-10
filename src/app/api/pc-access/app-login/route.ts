@@ -1,7 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import { appLoginLinkable, mobileOffer, productSubject } from '@/lib/pc-access/catalog';
 import { pcJson } from '@/lib/pc-access/session';
-import { isStoreProof, pcTesterAllowed, storeVerificationConfigured, verifyStorePurchase } from '@/lib/pc-access/store';
+import { isStoreProof, pcTesterAllowed, storeVerificationConfigured, unverifiedIfRejected, verifyStorePurchase } from '@/lib/pc-access/store';
 
 /**
  * 앱에서 구매·「구매 복원」 뒤 사용자가 「이 계정에 연결」을 고르면, 앱이 그 로그인 계정의 토큰과 스토어 영수증을 보낸다.
@@ -70,7 +70,8 @@ export async function POST(request: Request) {
     const { error: attemptError } = await admin.from('bomgichul_pc_link_attempts').insert({ user_id: user.id });
     if (attemptError) throw attemptError;
 
-    let verified = await verifyStorePurchase(platform, proof, subject);
+    // Play 가 토큰을 400 으로 물리치면 서버 오류(503)가 아니라 「확인하지 못했어요」(422)로 답한다.
+    let verified = await verifyStorePurchase(platform, proof, subject).catch(unverifiedIfRejected);
     if (!verified && platform === 'ios' && pcTesterAllowed(user)) verified = await verifyStorePurchase(platform, proof, subject, 'sandbox');
     if (!verified) {
       // 이 계정에 있던 같은 영수증 기록이 취소(환불)된 것이면 따로 알린다

@@ -1,7 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import { mobileOffer, productSubject } from '@/lib/pc-access/catalog';
 import { pcJson, validQrToken } from '@/lib/pc-access/session';
-import { digest, isStoreProof, pcTesterAllowed, storeVerificationConfigured, verifyStorePurchase } from '@/lib/pc-access/store';
+import { digest, isStoreProof, pcTesterAllowed, storeVerificationConfigured, unverifiedIfRejected, verifyStorePurchase } from '@/lib/pc-access/store';
 
 function cors(request: Request): Record<string, string> | null {
   const origin = request.headers.get('origin');
@@ -51,7 +51,8 @@ export async function POST(request: Request) {
     const { data: reserved, error: reserveError } = await admin.rpc('reserve_police_pc_verification', { p_hash: hash, p_subject: subject });
     if (reserveError) throw reserveError;
     if (!reserved) return respond({ error: 'PC에서 연결 상태를 확인하거나 새 QR을 만들어 주세요.' }, 409);
-    let verified = await verifyStorePurchase(platform, proof, subject);
+    // Play 가 토큰을 400 으로 물리치면 서버 오류(503)가 아니라 「확인하지 못했어요」(422)로 답한다.
+    let verified = await verifyStorePurchase(platform, proof, subject).catch(unverifiedIfRejected);
     if (!verified && platform === 'ios' && process.env.BOMGICHUL_PC_TEST_EMAIL_SHA256) {
       const { data, error: userError } = await admin.auth.admin.getUserById(row.user_id);
       if (userError) throw userError;

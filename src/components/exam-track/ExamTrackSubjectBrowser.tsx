@@ -26,7 +26,6 @@ function SubjectCard({
     examHref={`${track.basePath}/exam/${subject.id}`}
     dailyHref={`${track.basePath}/daily?subject=${encodeURIComponent(subject.id)}`}
     cellOffers={offers}
-    showCellProBadge={!english}
     extraActions={english ? <EnglishStudyLinks /> : history ? <HistoryLibraryLinks /> : undefined}
   />;
 }

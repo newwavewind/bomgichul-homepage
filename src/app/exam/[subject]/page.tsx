@@ -44,7 +44,10 @@ export async function generateMetadata({
 
   const label = ARCHIVE_SUBJECT_MAP[subject];
   const title = `공인중개사 ${label} 기출문제`;
-  const description = `공인중개사 ${label} 2016~2025년 기출문제를 연도별로 제공합니다. 문항을 선택해 정답과 선지별 해설을 확인하세요.`;
+  // 연도 범위를 글에 박지 않고 그 과목 기출에서 센다(「2016~2025년」인데 2026년이 이미 실려 있었다).
+  const years = getExamYears(subject);
+  const range = years.length ? `${Math.min(...years)}~${Math.max(...years)}년 ` : "";
+  const description = `공인중개사 ${label} ${range}기출문제를 연도별로 제공합니다. 문항을 선택해 정답과 선지별 해설을 확인하세요.`;
 
   return {
     title,

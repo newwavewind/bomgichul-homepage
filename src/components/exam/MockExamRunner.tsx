@@ -201,8 +201,9 @@ function MockStickyBar({
     return () => window.clearInterval(id);
   }, []);
 
+  // 오른쪽 84px(여백 16 + 채팅 단추 56 + 사이 12)은 채팅 단추 자리로 비운다. 문항 상세 아래 줄(.web-question-nav)과 같은 셈이다.
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t-[1.5px] border-carbon bg-paper px-4 py-3">
+    <div className="fixed inset-x-0 bottom-0 z-30 border-t-[1.5px] border-carbon bg-paper py-3 pl-4 pr-[84px]">
       <div className="mx-auto flex max-w-[var(--page-max-width)] items-center justify-between gap-3">
         <span className="font-display text-body-sm text-ink">
           ⏱ {formatElapsed(elapsed)} · {answeredCount}/{total} 답변

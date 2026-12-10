@@ -46,11 +46,12 @@ import {
   buildExamQuizJsonLd,
   buildPageMetadata,
   buildPublicServiceLearningResourceJsonLd,
-  conceptSeoTitle,
   truncateDescription,
 } from "@/lib/seo";
 import type { ExamTrackConfig, ExamTrackExam, ExamTrackSubjectContent } from "./types";
 import { examRenderKind } from "./exam-render";
+import { trackConceptQuestionCounts, trackHasConcepts } from "./concept-list";
+import { trackConceptSeoTitle, trackSessionSubjectName, trackSubjectName } from "./subject-title";
 import "@/app/concepts/concepts-ui.css";
 import "@/styles/concepts/conceptsEbook.css";
 
@@ -134,12 +135,12 @@ function buildTrackConceptStatements(
 
 export function trackConceptListMetadata(track: ExamTrackConfig, api: TrackApi, subjectId: string) {
   const data = api.getSubject(subjectId);
-  if (!data) return {};
+  if (!data || !trackHasConcepts(data)) return {};
+  const name = trackSubjectName(track.label, data.subject.label).name;
   return buildPageMetadata({
-    title: `${track.label} ${data.subject.label} 기출 올인원`,
-    description: `${track.label} ${data.subject.label} 시험에 필요한 핵심 개념 ${data.concepts.length}개를 기출 해설 중심으로 정리했습니다. 단원별 개념과 관련 기출문제를 무료로 학습하세요.`,
+    title: `${name} 기출 올인원`,
+    description: `${name} 시험에 필요한 핵심 개념 ${data.concepts.length}개를 기출 해설 중심으로 정리했습니다. 단원별 개념과 관련 기출문제를 무료로 학습하세요.`,
     path: `${track.basePath}/concepts/${subjectId}`,
-    noIndex: data.concepts.length === 0,
   });
 }
 
@@ -153,7 +154,8 @@ export async function TrackConceptListPage({
   subjectId: string;
 }) {
   const data = api.getSubject(subjectId);
-  if (!data) notFound();
+  // 개념이 없는 과목(기출만 실은 노무사·세무사·감정평가사 등)은 빈 목록 대신 404 를 낸다. 까닭은 trackHasConcepts 주석.
+  if (!data || !trackHasConcepts(data)) notFound();
   const path = `${track.basePath}/concepts/${subjectId}`;
   const description = `${data.subject.label} 기출 논점을 정리한 핵심 개념 ${data.concepts.length}개`;
   const groups: TrackConceptPartGroup[] = [];
@@ -205,14 +207,14 @@ export async function TrackConceptListPage({
         <BackLink href={track.basePath}>{track.shortLabel} 과목</BackLink>
         <header className="mt-6 border-b border-mist pb-8">
           <h1 className="font-display text-heading font-semibold text-ink">
-            {track.label} {data.subject.label} 기출 올인원
+            {trackSubjectName(track.label, data.subject.label).name} 기출 올인원
           </h1>
           <Link href={`${track.basePath}/exam/${subjectId}`} className="mt-3 inline-flex items-center gap-1 font-display text-body-sm font-semibold text-ios-blue hover:underline">
-            {track.label} {data.subject.label} 기출문제 →
+            {trackSubjectName(track.label, data.subject.label).name} 기출문제 →
           </Link>
         </header>
         <div className="mt-5"><PcSubjectTools site={track.basePath.slice(1)} subject={subjectId} features={["law"]} /></div>
-        <div className="mt-10"><TrackConceptPartList groups={groups} hrefBase={`${track.basePath}/concepts/${subjectId}`} /></div>
+        <div className="mt-10"><TrackConceptPartList groups={groups} hrefBase={`${track.basePath}/concepts/${subjectId}`} questionCounts={trackConceptQuestionCounts(data)} /></div>
         <SimpleAppInstallStrip scope={track.communityScope} />
       </div>
     </div>
@@ -228,10 +230,11 @@ export function trackConceptDetailMetadata(
   const data = api.getSubject(subjectId);
   const concept = api.getConcept(subjectId, slug);
   if (!data || !concept) return {};
+  const name = trackSubjectName(track.label, data.subject.label).name;
   return buildPageMetadata({
-    title: `${conceptSeoTitle(concept.titleKo, concept.sectionKo)} | ${track.label} ${data.subject.label} 기출 올인원`,
+    title: `${trackConceptSeoTitle(data.concepts, concept)} | ${name} 기출 올인원`,
     description: truncateDescription(
-      `${track.label} ${data.subject.label} · ${concept.titleKo}. ${concept.definition}`,
+      `${name} · ${concept.titleKo}. ${concept.definition}`,
     ),
     path: `${track.basePath}/concepts/${subjectId}/${slug}`,
   });
@@ -295,9 +298,10 @@ export async function TrackConceptDetailPage({
 export function trackExamSubjectMetadata(track: ExamTrackConfig, api: TrackApi, subjectId: string) {
   const data = api.getSubject(subjectId);
   if (!data) return {};
+  const name = trackSubjectName(track.label, data.subject.label).name;
   return buildPageMetadata({
-    title: `${track.label} ${data.subject.label} 기출문제`,
-    description: `${track.label} ${data.subject.label} 기출문제 ${data.exams.length}문항을 연도·회차별로 제공합니다. 정답과 선지별 해설을 확인하고 무료로 반복 학습하세요.`,
+    title: `${name} 기출문제`,
+    description: `${name} 기출문제 ${data.exams.length}문항을 연도·회차별로 제공합니다. 정답과 선지별 해설을 확인하고 무료로 반복 학습하세요.`,
     path: `${track.basePath}/exam/${subjectId}`,
     noIndex: data.exams.length === 0,
   });
@@ -336,7 +340,9 @@ export async function TrackExamSubjectPage({
           ? `${data.subject.track} 필기`
         : track.id === "haengjeongsa" || track.id === "semusa" || track.id === "sanan" || track.id === "sonhae" || track.id === "nomusa"
           ? "1차 필기"
-          : trackHidesExamSourceLabel(track.id)
+        // 물류관리사도 한 해 한 회차(2026 제30회…)라 회차마다 상자를 따로 두지 않고 한 상자에 모은다.
+        // 2차 시험이 없어 「1차 필기」 대신 「물류관리사 기출」로 적는다.
+        : track.id === "mullyu" || trackHidesExamSourceLabel(track.id)
             ? track.sessionEyebrow
             : session.sourceCode;
     groups.set(groupLabel, [...(groups.get(groupLabel) ?? []), session]);
@@ -375,7 +381,7 @@ export async function TrackExamSubjectPage({
         <BackLink href={track.basePath}>{track.shortLabel} 과목</BackLink>
         <header className="mt-6 border-b border-mist pb-8">
           <h1 className="font-display text-heading font-semibold text-ink">
-            {track.label} {data.subject.label} 기출문제
+            {trackSubjectName(track.label, data.subject.label).name} 기출문제
           </h1>
         </header>
         <TrackLearningTools
@@ -433,7 +439,7 @@ export function trackExamSessionMetadata(
   );
   const categories = [...new Set(exams.map((exam) => exam.category).filter(Boolean))].slice(0, 4);
   return buildPageMetadata({
-    title: `${year}년 ${track.label} ${source} ${data.subject.label} 기출문제 ${exams.length}문항 정답·해설`,
+    title: `${year}년 ${trackSessionSubjectName(track.label, source, data.subject.label)} 기출문제 ${exams.length}문항 정답·해설`,
     description: truncateDescription(
       `${year}년 ${source} ${data.subject.label} 기출 ${exams.length}문항의 발문과 정답, 해설 요약을 한 쪽에 모았습니다.` +
         (categories.length ? ` 출제 단원: ${categories.join(", ")}.` : "") +
@@ -475,6 +481,7 @@ export function TrackExamSessionPage({
     `${track.basePath}/exam/${subjectId}/${session.year}/${encodeURIComponent(session.sourceCode)}`;
   const showSource = !trackHidesExamSourceLabel(track.id);
   const title = `${year}년${showSource ? ` ${source}` : ""} ${data.subject.label} 기출문제`;
+  const sessionSubject = trackSubjectName(track.label, data.subject.label);
   return (
     <div className="bg-white px-4 py-8 md:py-12">
       <script
@@ -494,7 +501,7 @@ export function TrackExamSessionPage({
         <BackLink href={`${track.basePath}/exam/${subjectId}`}>{data.subject.label} 연도 선택</BackLink>
         <header className="mt-4 rounded-2xl border border-mist bg-white p-5 md:p-6">
           <p className="font-display text-[13px] font-semibold text-electric-blue">
-            {track.label} · {data.subject.label}
+            {sessionSubject.merged ? sessionSubject.name : `${track.label} · ${data.subject.label}`}
           </p>
           <h1 className="mt-1.5 font-display text-[26px] font-semibold leading-snug text-ink md:text-[30px]">{title}</h1>
           <p className="mt-2 font-display text-body-sm text-smoke">
@@ -557,7 +564,7 @@ export function trackExamDetailMetadata(
   if (!data || !exam || !kind) return {};
   const subjective = kind === "subjective";
   return buildPageMetadata({
-    title: `${exam.year}년 ${track.label} ${exam.sourceCode} ${data.subject.label} ${exam.questionNo}번 기출문제 해설`,
+    title: `${exam.year}년 ${trackSessionSubjectName(track.label, exam.sourceCode, data.subject.label)} ${exam.questionNo}번 기출문제 해설`,
     description: buildExamPageDescription({
       category: exam.category,
       stem: subjective ? [exam.prompt, exam.passage].filter(Boolean).join(" ") : stemWithTranscript(exam),

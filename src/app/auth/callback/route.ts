@@ -3,6 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getKakaoProfileNickname } from "@/lib/kakao-profile";
+import { loginErrorQuery, loginErrorReason } from "@/lib/auth-login-error";
 
 function safeNextPath(next: string | null): string {
   if (!next || !next.startsWith("/") || next.startsWith("//")) {
@@ -35,11 +36,10 @@ export async function GET(request: NextRequest) {
     request.nextUrl.searchParams.get("error_description");
   const next = readNextFromRequest(request);
 
+  // 오류 원문(영어)은 넘기지 않고 정해진 코드만 넘긴다. 화면 글은 로그인 화면이 코드로 고른다.
   if (oauthError) {
-    const message = oauthErrorDescription || oauthError;
-    return NextResponse.redirect(
-      `${origin}/login?error=auth&message=${encodeURIComponent(message)}`,
-    );
+    const reason = loginErrorReason(oauthError, oauthErrorDescription);
+    return NextResponse.redirect(`${origin}/login?${loginErrorQuery(reason)}`);
   }
 
   if (code) {
@@ -91,10 +91,9 @@ export async function GET(request: NextRequest) {
       return response;
     }
 
-    return NextResponse.redirect(
-      `${origin}/login?error=auth&message=${encodeURIComponent(error.message)}`,
-    );
+    const reason = loginErrorReason(null, error.message);
+    return NextResponse.redirect(`${origin}/login?${loginErrorQuery(reason)}`);
   }
 
-  return NextResponse.redirect(`${origin}/login?error=auth`);
+  return NextResponse.redirect(`${origin}/login?${loginErrorQuery("failed")}`);
 }

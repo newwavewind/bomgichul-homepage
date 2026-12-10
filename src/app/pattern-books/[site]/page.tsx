@@ -1,8 +1,24 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { patternBookCatalog, patternBookHref } from "@/lib/pattern-books/catalog";
+import { patternBookCatalog, patternBookHref, patternBookSubjectCount } from "@/lib/pattern-books/catalog";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata = { title: "과목별 패턴 기본서" };
+/**
+ * 시험마다 제목·canonical 을 따로 단다. 예전에는 모든 시험이 「과목별 패턴 기본서」 한 제목에
+ * canonical 이 없어 /pattern-books/police 와 /pattern-books/firefighter 가 검색에서 구별되지 않았다(12-10 검수).
+ */
+export async function generateMetadata({ params }: { params: Promise<{ site: string }> }): Promise<Metadata> {
+  const { site } = await params;
+  const books = patternBookCatalog.filter(book => book.site === site);
+  if (!books.length) return { title: "과목별 패턴 기본서" };
+  const examTitle = books[0].examTitle;
+  return buildPageMetadata({
+    title: `${examTitle} 과목별 패턴 기본서`,
+    description: `${examTitle} 패턴 기본서 ${patternBookSubjectCount(books)}과목의 목차를 보고 과목마다 무료 범위를 읽어 볼 수 있습니다.`,
+    path: patternBookHref(site),
+  });
+}
 
 export default async function PatternBookSubjects({ params }: { params: Promise<{ site: string }> }) {
   const { site } = await params;
