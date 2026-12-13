@@ -44,6 +44,8 @@ jobs:
       - name: 빌드
         run: |
           find . -name .DS_Store -not -path './.git/*' -not -path './node_modules/*' -delete 2>/dev/null || true
+          # 이전 빌드가 남긴 standalone 을 지우지 못하면 Next 가 ENOTEMPTY 로 죽는다(캐시용 clean:false).
+          rm -rf .next/standalone .open-next
           npm run cf:build
       - name: 배포(R2 동기화 → 본체 → 앞단)
         run: npm run cf:deploy
