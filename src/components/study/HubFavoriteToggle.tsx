@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useId, useRef, useState } from "react";
 
 function StarIcon({ filled }: { filled: boolean }) {
   return (
@@ -13,6 +14,23 @@ function StarIcon({ filled }: { filled: boolean }) {
         strokeLinejoin="round"
       />
     </svg>
+  );
+}
+
+function FavoriteTip({ id, saved }: { id: string; saved: boolean }) {
+  return (
+    <div
+      id={id}
+      role="status"
+      className="absolute right-0 top-[calc(100%+8px)] z-20 w-[min(240px,calc(100vw-2.5rem))] rounded-[14px] border border-mist bg-paper px-3.5 py-3 text-left shadow-[0_10px_28px_rgba(15,23,42,0.12)]"
+    >
+      <p className="font-display text-[13px] font-semibold leading-5 text-ink">
+        {saved ? "「내 과목」에 모았습니다" : "즐겨찾기에서 뺐습니다"}
+      </p>
+      <p className="mt-1 font-display text-[12px] leading-5 text-smoke">
+        별을 누르면 자주 보는 과목만 모아 두고, 위쪽 「내 과목」에서 바로 열 수 있어요.
+      </p>
+    </div>
   );
 }
 
@@ -34,6 +52,32 @@ export function HubFavoriteToggle({
   onToggle?: () => void;
   size?: "card" | "inline";
 }) {
+  const tipId = useId();
+  const rootRef = useRef<HTMLSpanElement>(null);
+  const [tip, setTip] = useState<"on" | "off" | null>(null);
+
+  useEffect(() => {
+    if (!tip) return;
+    const timer = window.setTimeout(() => setTip(null), 3200);
+    return () => window.clearTimeout(timer);
+  }, [tip]);
+
+  useEffect(() => {
+    if (!tip) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setTip(null);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setTip(null);
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [tip]);
+
   const box =
     size === "card"
       ? "inline-grid size-9 place-items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-electric-blue"
@@ -44,34 +88,46 @@ export function HubFavoriteToggle({
 
   if (loginHref) {
     return (
-      <Link
-        href={loginHref}
-        aria-label={`${label} 즐겨찾기 · 로그인 후 저장`}
-        title="로그인 후 저장"
-        className={`${box} ${tone}`}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <StarIcon filled={false} />
-      </Link>
+      <span ref={rootRef} className="relative inline-flex">
+        <Link
+          href={loginHref}
+          aria-label={`${label} 즐겨찾기 · 로그인 후 「내 과목」에 모을 수 있어요`}
+          title="로그인하면 「내 과목」에 모아 둘 수 있어요"
+          className={`${box} ${tone}`}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <StarIcon filled={false} />
+        </Link>
+      </span>
     );
   }
 
   return (
-    <button
-      type="button"
-      aria-label={favorited ? `${label} 즐겨찾기 해제` : `${label} 즐겨찾기`}
-      aria-pressed={favorited}
-      aria-busy={pending || undefined}
-      disabled={disabled || pending}
-      title={favorited ? "즐겨찾기 해제" : "즐겨찾기"}
-      className={`${box} ${tone} disabled:opacity-60`}
-      onClick={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        onToggle?.();
-      }}
-    >
-      <StarIcon filled={favorited} />
-    </button>
+    <span ref={rootRef} className="relative inline-flex">
+      <button
+        type="button"
+        aria-label={
+          favorited
+            ? `${label} 즐겨찾기 해제 · 「내 과목」에서 빼기`
+            : `${label} 즐겨찾기 · 「내 과목」에 모으기`
+        }
+        aria-pressed={favorited}
+        aria-busy={pending || undefined}
+        aria-describedby={tip ? tipId : undefined}
+        disabled={disabled || pending}
+        title={favorited ? "「내 과목」에서 빼기" : "「내 과목」에 모으기"}
+        className={`${box} ${tone} disabled:opacity-60`}
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          const nextSaved = !favorited;
+          setTip(nextSaved ? "on" : "off");
+          onToggle?.();
+        }}
+      >
+        <StarIcon filled={favorited} />
+      </button>
+      {tip ? <FavoriteTip id={tipId} saved={tip === "on"} /> : null}
+    </span>
   );
 }

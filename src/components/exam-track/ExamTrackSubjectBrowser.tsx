@@ -97,19 +97,27 @@ export function ExamTrackSubjectBrowser({
     );
   };
 
-  const renderGrid = (items: ExamTrackManifestItem[]) => (
-    <div className="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
-      {items.map((subject) => (
-        <SubjectCard
-          key={subject.id}
-          track={track}
-          subject={subject}
-          offers={cellOffers[subject.id]}
-          favoriteSlot={starForSubject(subject)}
-        />
-      ))}
-    </div>
-  );
+  const renderGrid = (items: ExamTrackManifestItem[]) => {
+    const cols =
+      items.length <= 1
+        ? "grid-cols-1"
+        : items.length === 2
+          ? "grid-cols-1 md:grid-cols-2"
+          : "grid-cols-1 md:grid-cols-2 xl:grid-cols-3";
+    return (
+      <div className={`grid gap-3 md:gap-4 ${cols}`}>
+        {items.map((subject) => (
+          <SubjectCard
+            key={subject.id}
+            track={track}
+            subject={subject}
+            offers={cellOffers[subject.id]}
+            favoriteSlot={starForSubject(subject)}
+          />
+        ))}
+      </div>
+    );
+  };
 
   const renderGrouped = (
     groups: readonly (readonly [string, ExamTrackManifestItem[]])[],
@@ -129,25 +137,21 @@ export function ExamTrackSubjectBrowser({
     </div>
   );
 
-  const showTabs = subjects.length > 1;
-
   return (
     <section id={`${track.id}-subjects`}>
-      {showTabs ? (
-        <div className="mb-5">
-          <HubViewTabs
-            ariaLabel="과목 보기 방식"
-            value={mode}
-            onChange={setMode}
-            options={
-              [
-                { value: "all", label: "전체" },
-                { value: "mine", label: "내 과목" },
-              ] as const
-            }
-          />
-        </div>
-      ) : null}
+      <div className="mb-5">
+        <HubViewTabs
+          ariaLabel="과목 보기 방식"
+          value={mode}
+          onChange={setMode}
+          options={
+            [
+              { value: "all", label: "전체" },
+              { value: "mine", label: "내 과목" },
+            ] as const
+          }
+        />
+      </div>
 
       {mode === "mine" ? (
         mineSubjects.length === 0 ? (
