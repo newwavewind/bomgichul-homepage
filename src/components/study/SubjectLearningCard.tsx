@@ -25,10 +25,8 @@ export function SubjectLearningCard({
   favoriteSlot?: ReactNode;
 }) {
   const columns = 1 + Number(Boolean(dailyHref)) + Number(Boolean(lectureHref)) + Number(cellOffers.length > 0);
-  const compact = columns >= 3;
-  const actionClass = compact
-    ? "flex min-h-11 items-center justify-center rounded-[12px] py-2.5 text-center font-semibold transition-colors px-1.5 text-xs sm:text-sm"
-    : "flex min-h-11 items-center justify-center rounded-[12px] px-3 py-2.5 text-center text-sm font-semibold transition-colors";
+  const actionClass =
+    "flex min-h-11 min-w-[8.5rem] flex-1 items-center justify-center whitespace-nowrap rounded-[12px] px-3 py-2.5 text-center text-sm font-semibold transition-colors";
   const secondaryActionClass = `${actionClass} border border-[color:light-dark(#9dbbe0,var(--color-mist))] bg-paper text-carbon hover:bg-[color:light-dark(#f4f8fd,color-mix(in_srgb,var(--color-snow)_90%,#f4f8fd))]`;
   return (
     <article className="rounded-[20px] border border-[color:light-dark(#d8e3ef,var(--color-mist))] bg-paper p-5 shadow-[0_4px_18px_rgba(15,23,42,0.035)] transition-colors hover:border-[color:light-dark(#b8cde4,var(--color-mist))]">
@@ -42,7 +40,7 @@ export function SubjectLearningCard({
       <p className="mt-1.5 font-display text-sm leading-5 text-smoke">
         {examCount > 0 ? `기출 ${examCount}문항` : "연도별 기출과 선지 해설"}
       </p>
-      <div className={`mt-5 grid gap-2 ${columns === 4 ? "grid-cols-2" : columns === 3 ? "grid-cols-3" : columns === 2 ? "grid-cols-2" : ""}`}>
+      <div className={`mt-5 flex flex-wrap gap-2 ${columns === 1 ? "" : ""}`}>
         <Link
           href={examHref}
           className={`${actionClass} bg-carbon text-paper hover:bg-midnight`}
