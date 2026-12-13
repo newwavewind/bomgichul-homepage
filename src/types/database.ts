@@ -115,7 +115,7 @@ export interface QuestionBookmark {
   created_at: string;
 }
 
-export type HubFavoriteTargetType = "subject" | "series";
+export type HubFavoriteTargetType = "subject" | "series" | "exam";
 
 export interface HubFavorite {
   id: string;

@@ -17,7 +17,16 @@ function StarIcon({ filled }: { filled: boolean }) {
   );
 }
 
-function FavoriteTip({ id, saved }: { id: string; saved: boolean }) {
+function FavoriteTip({
+  id,
+  saved,
+  scope,
+}: {
+  id: string;
+  saved: boolean;
+  scope: "subject" | "exam";
+}) {
+  const folder = scope === "exam" ? "내 시험" : "내 과목";
   return (
     <div
       id={id}
@@ -25,10 +34,12 @@ function FavoriteTip({ id, saved }: { id: string; saved: boolean }) {
       className="absolute right-0 top-[calc(100%+8px)] z-20 w-[min(240px,calc(100vw-2.5rem))] rounded-[14px] border border-mist bg-paper px-3.5 py-3 text-left shadow-[0_10px_28px_rgba(15,23,42,0.12)]"
     >
       <p className="font-display text-[13px] font-semibold leading-5 text-ink">
-        {saved ? "「내 과목」에 모았습니다" : "즐겨찾기에서 뺐습니다"}
+        {saved ? `「${folder}」에 모았습니다` : "즐겨찾기에서 뺐습니다"}
       </p>
       <p className="mt-1 font-display text-[12px] leading-5 text-smoke">
-        별을 누르면 자주 보는 과목만 모아 두고, 위쪽 「내 과목」에서 바로 열 수 있어요.
+        {scope === "exam"
+          ? "별을 누르면 자주 보는 시험만 모아 두고, 위쪽 「내 시험」에서 바로 열 수 있어요."
+          : "별을 누르면 자주 보는 과목만 모아 두고, 위쪽 「내 과목」에서 바로 열 수 있어요."}
       </p>
     </div>
   );
@@ -42,6 +53,7 @@ export function HubFavoriteToggle({
   label,
   onToggle,
   size = "card",
+  scope = "subject",
 }: {
   favorited: boolean;
   pending?: boolean;
@@ -51,10 +63,12 @@ export function HubFavoriteToggle({
   label: string;
   onToggle?: () => void;
   size?: "card" | "inline";
+  scope?: "subject" | "exam";
 }) {
   const tipId = useId();
   const rootRef = useRef<HTMLSpanElement>(null);
   const [tip, setTip] = useState<"on" | "off" | null>(null);
+  const folder = scope === "exam" ? "내 시험" : "내 과목";
 
   useEffect(() => {
     if (!tip) return;
@@ -91,8 +105,8 @@ export function HubFavoriteToggle({
       <span ref={rootRef} className="relative inline-flex">
         <Link
           href={loginHref}
-          aria-label={`${label} 즐겨찾기 · 로그인 후 「내 과목」에 모을 수 있어요`}
-          title="로그인하면 「내 과목」에 모아 둘 수 있어요"
+          aria-label={`${label} 즐겨찾기 · 로그인 후 「${folder}」에 모을 수 있어요`}
+          title={`로그인하면 「${folder}」에 모아 둘 수 있어요`}
           className={`${box} ${tone}`}
           onClick={(event) => event.stopPropagation()}
         >
@@ -108,14 +122,14 @@ export function HubFavoriteToggle({
         type="button"
         aria-label={
           favorited
-            ? `${label} 즐겨찾기 해제 · 「내 과목」에서 빼기`
-            : `${label} 즐겨찾기 · 「내 과목」에 모으기`
+            ? `${label} 즐겨찾기 해제 · 「${folder}」에서 빼기`
+            : `${label} 즐겨찾기 · 「${folder}」에 모으기`
         }
         aria-pressed={favorited}
         aria-busy={pending || undefined}
         aria-describedby={tip ? tipId : undefined}
         disabled={disabled || pending}
-        title={favorited ? "「내 과목」에서 빼기" : "「내 과목」에 모으기"}
+        title={favorited ? `「${folder}」에서 빼기` : `「${folder}」에 모으기`}
         className={`${box} ${tone} disabled:opacity-60`}
         onClick={(event) => {
           event.preventDefault();
@@ -127,7 +141,7 @@ export function HubFavoriteToggle({
       >
         <StarIcon filled={favorited} />
       </button>
-      {tip ? <FavoriteTip id={tipId} saved={tip === "on"} /> : null}
+      {tip ? <FavoriteTip id={tipId} saved={tip === "on"} scope={scope} /> : null}
     </span>
   );
 }

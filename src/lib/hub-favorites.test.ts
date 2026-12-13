@@ -32,4 +32,13 @@ describe("hub-favorites helpers", () => {
     expect(ids.has("bokji")).toBe(true);
     expect(ids.has("hangjunghak")).toBe(true);
   });
+
+  it("ignores exam-level favorites when collecting subjects", () => {
+    const ids = collectFavoriteSubjectIds([
+      { target_type: "exam", target_id: "history" },
+      { target_type: "subject", target_id: "simhwa" },
+    ]);
+    expect(ids.has("simhwa")).toBe(true);
+    expect(ids.has("history")).toBe(false);
+  });
 });

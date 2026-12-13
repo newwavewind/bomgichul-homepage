@@ -29,7 +29,12 @@ export function isHubExamId(value: string): value is HubExamId {
 }
 
 export function isHubFavoriteTargetType(value: string): value is HubFavoriteTargetType {
-  return value === "subject" || value === "series";
+  return value === "subject" || value === "series" || value === "exam";
+}
+
+/** 홈 시험 카드 즐겨찾기 — target_id 는 exam_id 와 같게 둔다. */
+export function isExamFavoriteTarget(examId: string, targetId: string): boolean {
+  return isHubExamId(examId) && targetId === examId;
 }
 
 export function favoriteKey(type: HubFavoriteTargetType, id: string): string {
@@ -63,7 +68,7 @@ export function collectFavoriteSubjectIds(
   const series: string[] = [];
   for (const fav of favorites) {
     if (fav.target_type === "subject") subjects.add(fav.target_id);
-    else series.push(fav.target_id);
+    else if (fav.target_type === "series") series.push(fav.target_id);
   }
   for (const id of expandSeriesSubjectIds(series)) subjects.add(id);
   return subjects;
