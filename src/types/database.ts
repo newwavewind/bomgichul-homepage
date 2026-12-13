@@ -115,6 +115,17 @@ export interface QuestionBookmark {
   created_at: string;
 }
 
+export type HubFavoriteTargetType = "subject" | "series";
+
+export interface HubFavorite {
+  id: string;
+  user_id: string;
+  exam_id: string;
+  target_type: HubFavoriteTargetType;
+  target_id: string;
+  created_at: string;
+}
+
 export type AttemptResult = "correct" | "wrong";
 
 export interface QuestionAttempt {

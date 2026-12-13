@@ -1,6 +1,5 @@
-import { pcStudyOffers } from "@/lib/pc-access/study-context";
 import Link from "next/link";
-import { SubjectLearningCard } from "@/components/study/SubjectLearningCard";
+import { RealEstateSubjectBrowser } from "@/components/study/RealEstateSubjectBrowser";
 import { ExamTrackHubGuide } from "@/components/exam-track/ExamTrackHubGuide";
 import {
   HubBackButton,
@@ -12,6 +11,7 @@ import { TintedAccentCard } from "@/components/ui/Card";
 import { AppStoreButtons } from "@/components/ui/AppStoreButtons";
 import { FloatingStickers } from "@/components/illustrations/Stickers";
 import { AdRail } from "@/components/ads/AdRail";
+import { pcStudyOffers } from "@/lib/pc-access/study-context";
 import {
   EXAM_SUBJECTS,
   ARCHIVE_SUBJECT_MAP,
@@ -24,6 +24,20 @@ import {
 
 /** 학습 허브 — 홈(`/`) 전용. `/study`는 홈으로 영구 리다이렉트. */
 export function StudyHub() {
+  const subjects = EXAM_SUBJECTS.map((entry) => {
+    const subject = entry.value as ExamSubject;
+    return {
+      id: subject,
+      label: ARCHIVE_SUBJECT_MAP[subject],
+      badge: SUBJECT_LANDING_INFO[subject].round,
+      examCount: getExamQuestionsForSubject(subject).length,
+      examHref: `/exam/${subject}`,
+      dailyHref: `/real-estate/daily?subject=${encodeURIComponent(subject)}`,
+      lectureHref: `/real-estate/lectures/${subject}`,
+      cellOffers: pcStudyOffers("real-estate", subject, "cells"),
+    };
+  });
+
   return (
     <div className="px-4 py-6 sm:px-5 md:py-10">
       <div className="mx-auto max-w-[1120px] space-y-10 md:space-y-12">
@@ -34,7 +48,7 @@ export function StudyHub() {
           </div>
           <HubExamIntroLink href="/real-estate/intro" label="공인중개사" />
         </div>
-        <section id="exam"><h2 className="mb-5 text-[22px] font-semibold md:text-2xl">과목별 기출문제</h2><div className="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3">{EXAM_SUBJECTS.map(s=>{const subject=s.value as ExamSubject;return <SubjectLearningCard key={subject} label={ARCHIVE_SUBJECT_MAP[subject]} badge={SUBJECT_LANDING_INFO[subject].round} examCount={getExamQuestionsForSubject(subject).length} examHref={`/exam/${subject}`} dailyHref={`/real-estate/daily?subject=${encodeURIComponent(subject)}`} lectureHref={`/real-estate/lectures/${subject}`} cellOffers={pcStudyOffers("real-estate", subject, "cells")}/>;})}</div></section>
+        <RealEstateSubjectBrowser subjects={subjects} />
 
         <section aria-label="칠판 강의 미리보기" className="flex flex-col gap-6 rounded-[24px] bg-[#1e463b] p-7 text-[#f7f0d6] sm:flex-row sm:items-center sm:justify-between md:p-9">
           <div className="space-y-3">

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { PcStudyAction } from "@/components/pc-pro/PcStudyAction";
 import type { PcStudyOffer } from "@/lib/pc-access/study-features";
 import Link from "next/link";
+
 export function SubjectLearningCard({
   label,
   badge,
@@ -11,6 +12,7 @@ export function SubjectLearningCard({
   lectureHref,
   cellOffers = [],
   extraActions,
+  favoriteSlot,
 }: {
   label: string;
   badge: string;
@@ -20,6 +22,7 @@ export function SubjectLearningCard({
   lectureHref?: string;
   cellOffers?: PcStudyOffer[];
   extraActions?: ReactNode;
+  favoriteSlot?: ReactNode;
 }) {
   const columns = 1 + Number(Boolean(dailyHref)) + Number(Boolean(lectureHref)) + Number(cellOffers.length > 0);
   const compact = columns >= 3;
@@ -29,7 +32,10 @@ export function SubjectLearningCard({
   const secondaryActionClass = `${actionClass} border border-[color:light-dark(#9dbbe0,var(--color-mist))] bg-paper text-carbon hover:bg-[color:light-dark(#f4f8fd,color-mix(in_srgb,var(--color-snow)_90%,#f4f8fd))]`;
   return (
     <article className="rounded-[20px] border border-[color:light-dark(#d8e3ef,var(--color-mist))] bg-paper p-5 shadow-[0_4px_18px_rgba(15,23,42,0.035)] transition-colors hover:border-[color:light-dark(#b8cde4,var(--color-mist))]">
-      <p className="mb-3 font-display text-xs text-fog">{badge}</p>
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <p className="font-display text-xs text-fog">{badge}</p>
+        {favoriteSlot ? <div className="-mt-1 shrink-0">{favoriteSlot}</div> : null}
+      </div>
       <h3 className="font-display text-[22px] font-semibold leading-[1.3] text-ink">
         {label}
       </h3>
