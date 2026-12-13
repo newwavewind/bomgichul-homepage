@@ -156,7 +156,7 @@ export function PublicServiceSubjectBrowser({
                       <span className="font-display text-[12px] text-fog">{series.blurb}</span>
                     )}
                   </div>
-                  <div className="grid gap-3 md:grid-cols-2 md:gap-4 xl:max-w-[66.666%]">
+                  <div className="grid gap-3 md:grid-cols-2 md:gap-4">
                     {visibleSubjects.map((subject) => (
                       <SubjectCard
                         key={`${series.id}-${subject.id}`}
