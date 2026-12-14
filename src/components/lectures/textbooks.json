@@ -31,11 +31,11 @@
       "title": "3강 부동산의 분류",
       "fileName": "봄기출-3강-부동산의-분류-출판시안.pdf",
       "formatLabel": "190×260mm · 인쇄 가능",
-      "pages": 52,
-      "sha256": "fd571e689e659dee7d1d6da474ea7900ffc9d2da5f8027b6076f7eb946431534",
-      "url": "https://pub-018addf460ef45fcad17018a675217b0.r2.dev/textbooks/civil/2026-11-04/fd571e689e659dee7d1d6da474ea7900ffc9d2da5f8027b6076f7eb946431534/reRealEstateClassification.pdf",
-      "remotePath": "https://pub-018addf460ef45fcad17018a675217b0.r2.dev/textbooks/civil/2026-11-04/fd571e689e659dee7d1d6da474ea7900ffc9d2da5f8027b6076f7eb946431534/reRealEstateClassification.pdf",
-      "size": 5618003,
+      "pages": 53,
+      "sha256": "6e328520abaa4a90a311b9acb373eb8adf6c5d93f03095624fd0bbb82234abac",
+      "url": "https://pub-018addf460ef45fcad17018a675217b0.r2.dev/textbooks/civil/2026-12-14/6e328520abaa4a90a311b9acb373eb8adf6c5d93f03095624fd0bbb82234abac/reRealEstateClassification.pdf",
+      "remotePath": "https://pub-018addf460ef45fcad17018a675217b0.r2.dev/textbooks/civil/2026-12-14/6e328520abaa4a90a311b9acb373eb8adf6c5d93f03095624fd0bbb82234abac/reRealEstateClassification.pdf",
+      "size": 5625106,
       "requiresPurchase": false
     },
     "reLandCharacteristics": {
@@ -1009,9 +1009,9 @@
       "title": "50강 매도인의 담보책임",
       "fileName": "봄기출-50강-매도인의-담보책임-출판시안.pdf",
       "formatLabel": "190×260mm · 인쇄 가능",
-      "pages": 31,
-      "sha256": "3a875a68737c095013fcd45d4d4a626ecbac4faa938e80bff7a3b06596bce6c2",
-      "size": 2664771,
+      "pages": 32,
+      "sha256": "678f3fb2db0424f541e0d2c2b535eb44626356d6dfd5ec44cb544a3f49fb20ea",
+      "size": 2666616,
       "requiresPurchase": true
     },
     "repurchase": {
@@ -1039,9 +1039,9 @@
       "title": "53강 임대차의 효력",
       "fileName": "봄기출-53강-임대차의-효력-출판시안.pdf",
       "formatLabel": "190×260mm · 인쇄 가능",
-      "pages": 30,
-      "sha256": "5ca3973aa3e786b7e92fb2230044b0b51b54e1e35e295d736dfca3f510bac943",
-      "size": 2404188,
+      "pages": 31,
+      "sha256": "271f7cb894b79c220613011550177513bb67e8e4bf1c2126732fffe3396c95f1",
+      "size": 2407641,
       "requiresPurchase": true
     },
     "leaseCostsFixtures": {
@@ -1214,10 +1214,10 @@
       "fileName": "봄기출-3강-공인중개사-정책심의위원회-출판시안.pdf",
       "formatLabel": "190×260mm · 인쇄 가능",
       "pages": 33,
-      "sha256": "9cbbc12505c8052c1c4954a8de01dec93a0f4c508ee48d42c42ab3f16c135188",
-      "url": "https://pub-018addf460ef45fcad17018a675217b0.r2.dev/textbooks/civil/2026-11-04/9cbbc12505c8052c1c4954a8de01dec93a0f4c508ee48d42c42ab3f16c135188/blPolicyCommittee.pdf",
-      "remotePath": "https://pub-018addf460ef45fcad17018a675217b0.r2.dev/textbooks/civil/2026-11-04/9cbbc12505c8052c1c4954a8de01dec93a0f4c508ee48d42c42ab3f16c135188/blPolicyCommittee.pdf",
-      "size": 2412333,
+      "sha256": "bb8fe798197bd15af164733d302b551a2054e2008121277d1bfcb8849fa94ddc",
+      "url": "https://pub-018addf460ef45fcad17018a675217b0.r2.dev/textbooks/civil/2026-12-14/bb8fe798197bd15af164733d302b551a2054e2008121277d1bfcb8849fa94ddc/blPolicyCommittee.pdf",
+      "remotePath": "https://pub-018addf460ef45fcad17018a675217b0.r2.dev/textbooks/civil/2026-12-14/bb8fe798197bd15af164733d302b551a2054e2008121277d1bfcb8849fa94ddc/blPolicyCommittee.pdf",
+      "size": 2413281,
       "requiresPurchase": false
     },
     "blQualificationExam": {
@@ -1236,8 +1236,8 @@
       "fileName": "봄기출-5강-중개사무소-개설등록-출판시안.pdf",
       "formatLabel": "190×260mm · 인쇄 가능",
       "pages": 45,
-      "sha256": "ea0766e3eaf2ab6aaa944041b1d60c42086694ed16fa325981783387d5d9afd0",
-      "size": 4940499,
+      "sha256": "b91d8d9001d81e8bc18316ac8a030543e6fad6cbdcb3ac04f7b5c5f6e00c4a79",
+      "size": 4940829,
       "requiresPurchase": true
     },
     "blDisqualification": {
@@ -1285,9 +1285,9 @@
       "title": "10강 고용인",
       "fileName": "봄기출-10강-고용인-출판시안.pdf",
       "formatLabel": "190×260mm · 인쇄 가능",
-      "pages": 37,
-      "sha256": "97fdc6bc25b8bdd3c018371732592b1eb1d4dfbe66f014782484f15eba1c4e30",
-      "size": 3256312,
+      "pages": 38,
+      "sha256": "4c1afb7d044a9f38481c30ad46e2df78b0cede1296a829e1e52b7a58fb3807cf",
+      "size": 3259329,
       "requiresPurchase": true
     },
     "blSealRegistration": {
@@ -1305,9 +1305,9 @@
       "title": "12강 휴업 및 폐업",
       "fileName": "봄기출-12강-휴업-및-폐업-출판시안.pdf",
       "formatLabel": "190×260mm · 인쇄 가능",
-      "pages": 41,
-      "sha256": "d4a21ca2c60b5afcafd1fe8aa5181423bf31fd079260053a3b731676be9713cd",
-      "size": 4075780,
+      "pages": 42,
+      "sha256": "b98113aba5f64460cafda0e03bc4cc35a241ae99f96fd91d429616c0eb1ca142",
+      "size": 4079121,
       "requiresPurchase": true
     },
     "blBrokerageContract": {
@@ -1366,8 +1366,8 @@
       "fileName": "봄기출-18강-손해배상책임과-업무보증설정-출판시안.pdf",
       "formatLabel": "190×260mm · 인쇄 가능",
       "pages": 35,
-      "sha256": "c1272b664cd191fb3d8da679c0e23f3c8a8e094c635d1732dcb22fbbad592291",
-      "size": 3407496,
+      "sha256": "b017cb0bd498f3aa61ce5f041ed8c763a159262e348e51317c94339cf583b860",
+      "size": 3407698,
       "requiresPurchase": true
     },
     "blDepositGuarantee": {
@@ -1376,8 +1376,8 @@
       "fileName": "봄기출-19강-계약금등의-반환채무이행의-보장-출판시안.pdf",
       "formatLabel": "190×260mm · 인쇄 가능",
       "pages": 30,
-      "sha256": "08ed4894be0cb8c8a1ee9f02bb681fea61c330a43867987e032717b39e1648bd",
-      "size": 2840525,
+      "sha256": "2ac181db95c20c621b5be2eaaffb1eb902fa08e295d3c8e1597917cb1ba73260",
+      "size": 2840846,
       "requiresPurchase": true
     },
     "blBrokerageFee": {
@@ -1436,8 +1436,8 @@
       "fileName": "봄기출-25강-협회의-설립,-구성-및-업무-출판시안.pdf",
       "formatLabel": "190×260mm · 인쇄 가능",
       "pages": 35,
-      "sha256": "0bc02f506059592be96f60ff115bfe8f3d617ff016f326685a36bef43c07b773",
-      "size": 1861152,
+      "sha256": "2b7a310d5015b4a6c00c26f83130571c5d995282892c4910b26554ee982373bb",
+      "size": 1861582,
       "requiresPurchase": true
     },
     "blMutualAid": {
@@ -1476,8 +1476,8 @@
       "fileName": "봄기출-29강-등록의-취소-출판시안.pdf",
       "formatLabel": "190×260mm · 인쇄 가능",
       "pages": 30,
-      "sha256": "de1c9372c005f9f95d40a17da63271e4f3671d3659c12ae6bc800d3af3b48fc6",
-      "size": 2939711,
+      "sha256": "d69350b9024da7077ded5971d4b70ed8f12abcbaad8c7244101c7526807f33d3",
+      "size": 2940391,
       "requiresPurchase": true
     },
     "blBusinessSuspension": {
@@ -1485,9 +1485,9 @@
       "title": "30강 업무의 정지",
       "fileName": "봄기출-30강-업무의-정지-출판시안.pdf",
       "formatLabel": "190×260mm · 인쇄 가능",
-      "pages": 25,
-      "sha256": "6bfc2a0f0ceb3af344b2eab563cf120475a2445737d2cb6992ad2dd7f33668cd",
-      "size": 1630638,
+      "pages": 26,
+      "sha256": "bb4ebf04ff92812aeddf38289eed444cd589c14529fb88aa9c2dd69e048280cc",
+      "size": 1634183,
       "requiresPurchase": true
     },
     "blSanctionSuccession": {
@@ -1516,8 +1516,8 @@
       "fileName": "봄기출-33강-과태료-출판시안.pdf",
       "formatLabel": "190×260mm · 인쇄 가능",
       "pages": 28,
-      "sha256": "02d002427d2ebb8bcd55791ffaf44a99d9c783fdd60ba3bfaa9a253837129548",
-      "size": 2673385,
+      "sha256": "b4e846367cc7750190d6d0bdaf263053cbd17a5583080e571901af36cee3ded9",
+      "size": 2674062,
       "requiresPurchase": true
     },
     "blReportableContracts": {

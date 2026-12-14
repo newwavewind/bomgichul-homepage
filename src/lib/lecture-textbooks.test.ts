@@ -25,10 +25,14 @@ vi.mock('@/components/lectures/TextbookAccess', async importOriginal => {
   return { ...actual, TextbookButton: vi.fn(actual.TextbookButton) };
 });
 
+/** 처음 낸 뒤 고쳐 다시 올린 공개 교재 — 폴더 날짜가 다르다 */
+const REISSUED: Record<string, string> = { reRealEstateClassification: '2026-12-14', blPolicyCommittee: '2026-12-14' };
+
 describe('웹 강의·교재 과목별 첫3강 공개와 앱 이용 안내', () => {
   it('현재758강 메타데이터를 보존하고 첫3 READY 교재에만 원격 URL을 제공한다', () => {
     for (const [product, manifest, outline, count, pages, release] of [
-      ['civil', civil, civilOutline, 311, 12723, '2026-11-04'],
+      // 12-14 공인중개사 교재 13권을 다시 만들어 쪽수가 6쪽 늘고, 공개 2권(3강)은 2026-12-14 폴더로 옮겨 갔다
+      ['civil', civil, civilOutline, 311, 12729, '2026-11-04'],
       ['fire', fire, fireOutline, 215, 5913, '2026-11-04'],
       ['police', police, policeOutline, 232, 8236, '2026-11-11'],
     ] as const) {
@@ -46,7 +50,7 @@ describe('웹 강의·교재 과목별 첫3강 공개와 앱 이용 안내', () 
           expect(book.sha256).toMatch(/^[a-f0-9]{64}$/);
           if(index < 3) {
             expect(book.requiresPurchase).toBe(false);
-            expect(book.url).toBe(`https://pub-018addf460ef45fcad17018a675217b0.r2.dev/textbooks/${product}/${release}/${book.sha256}/${book.id}.pdf`);
+            expect(book.url).toBe(`https://pub-018addf460ef45fcad17018a675217b0.r2.dev/textbooks/${product}/${REISSUED[book.id] ?? release}/${book.sha256}/${book.id}.pdf`);
           } else {
             expect(book.requiresPurchase).toBe(true);
             expect(book.url).toBeUndefined();

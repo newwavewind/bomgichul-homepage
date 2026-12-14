@@ -374,8 +374,8 @@
       "path": "/textbooks/civil/2026-11-04/28b643a5ffae45ccdfcbc7f6e65c5ad10eace68ce4c9bf1cf727dd0ccecd3d21/saleEffects.pdf"
     },
     "sellerWarranty": {
-      "sha256": "3a875a68737c095013fcd45d4d4a626ecbac4faa938e80bff7a3b06596bce6c2",
-      "path": "/textbooks/civil/2026-11-04/3a875a68737c095013fcd45d4d4a626ecbac4faa938e80bff7a3b06596bce6c2/sellerWarranty.pdf"
+      "sha256": "678f3fb2db0424f541e0d2c2b535eb44626356d6dfd5ec44cb544a3f49fb20ea",
+      "path": "/textbooks/civil/2026-12-14/678f3fb2db0424f541e0d2c2b535eb44626356d6dfd5ec44cb544a3f49fb20ea/sellerWarranty.pdf"
     },
     "repurchase": {
       "sha256": "19b3e5c60d6d4fe695dbb46db3ac40687eeb7cb0049c346094603522e6b32fec",
@@ -386,8 +386,8 @@
       "path": "/textbooks/civil/2026-11-04/0788b67b7687796fee23ace988d59c7f5136cd3107938e86b8ef0b49ad2335fa/exchange.pdf"
     },
     "leaseEffects": {
-      "sha256": "5ca3973aa3e786b7e92fb2230044b0b51b54e1e35e295d736dfca3f510bac943",
-      "path": "/textbooks/civil/2026-11-04/5ca3973aa3e786b7e92fb2230044b0b51b54e1e35e295d736dfca3f510bac943/leaseEffects.pdf"
+      "sha256": "271f7cb894b79c220613011550177513bb67e8e4bf1c2126732fffe3396c95f1",
+      "path": "/textbooks/civil/2026-12-14/271f7cb894b79c220613011550177513bb67e8e4bf1c2126732fffe3396c95f1/leaseEffects.pdf"
     },
     "leaseCostsFixtures": {
       "sha256": "658ebb1ff8fc18b3feaffdef1ecf9e12e8622c90f5aa479a7dc092f3d6d7e733",
@@ -450,8 +450,8 @@
       "path": "/textbooks/civil/2026-11-04/f8ffa59fb3f564afb7157f7290c78237ef5efd2b0eea8f4629182ed7faaeacc7/blQualificationExam.pdf"
     },
     "blOfficeRegistration": {
-      "sha256": "ea0766e3eaf2ab6aaa944041b1d60c42086694ed16fa325981783387d5d9afd0",
-      "path": "/textbooks/civil/2026-11-04/ea0766e3eaf2ab6aaa944041b1d60c42086694ed16fa325981783387d5d9afd0/blOfficeRegistration.pdf"
+      "sha256": "b91d8d9001d81e8bc18316ac8a030543e6fad6cbdcb3ac04f7b5c5f6e00c4a79",
+      "path": "/textbooks/civil/2026-12-14/b91d8d9001d81e8bc18316ac8a030543e6fad6cbdcb3ac04f7b5c5f6e00c4a79/blOfficeRegistration.pdf"
     },
     "blDisqualification": {
       "sha256": "0c8cb86c38febc5bef766dfb957598a1e2ac40b535e2d73fe10196bebde2e0dc",
@@ -470,16 +470,16 @@
       "path": "/textbooks/civil/2026-11-04/8f5f6e1eb5ceaa5382f0e28231cebd841632a3d80d5311e9f2e274b498852046/blBusinessScope.pdf"
     },
     "blEmployees": {
-      "sha256": "97fdc6bc25b8bdd3c018371732592b1eb1d4dfbe66f014782484f15eba1c4e30",
-      "path": "/textbooks/civil/2026-11-04/97fdc6bc25b8bdd3c018371732592b1eb1d4dfbe66f014782484f15eba1c4e30/blEmployees.pdf"
+      "sha256": "4c1afb7d044a9f38481c30ad46e2df78b0cede1296a829e1e52b7a58fb3807cf",
+      "path": "/textbooks/civil/2026-12-14/4c1afb7d044a9f38481c30ad46e2df78b0cede1296a829e1e52b7a58fb3807cf/blEmployees.pdf"
     },
     "blSealRegistration": {
       "sha256": "4343718d6baf429a0ea85eed9c5a153055443b18b6397d71e0ce95f81189e7d5",
       "path": "/textbooks/civil/2026-11-04/4343718d6baf429a0ea85eed9c5a153055443b18b6397d71e0ce95f81189e7d5/blSealRegistration.pdf"
     },
     "blSuspensionClosure": {
-      "sha256": "d4a21ca2c60b5afcafd1fe8aa5181423bf31fd079260053a3b731676be9713cd",
-      "path": "/textbooks/civil/2026-11-04/d4a21ca2c60b5afcafd1fe8aa5181423bf31fd079260053a3b731676be9713cd/blSuspensionClosure.pdf"
+      "sha256": "b98113aba5f64460cafda0e03bc4cc35a241ae99f96fd91d429616c0eb1ca142",
+      "path": "/textbooks/civil/2026-12-14/b98113aba5f64460cafda0e03bc4cc35a241ae99f96fd91d429616c0eb1ca142/blSuspensionClosure.pdf"
     },
     "blBrokerageContract": {
       "sha256": "bb76455f37b420b87fee01e2ba2fc35dbe357b2b44ec3a5d2d2db124b33479ae",
@@ -502,12 +502,12 @@
       "path": "/textbooks/civil/2026-11-04/9b957d605fa27dedd889cc2d5a11974687451b12e04ee05f6e0c1c1055441ea5/blProhibitedActs.pdf"
     },
     "blLiabilityBond": {
-      "sha256": "c1272b664cd191fb3d8da679c0e23f3c8a8e094c635d1732dcb22fbbad592291",
-      "path": "/textbooks/civil/2026-11-04/c1272b664cd191fb3d8da679c0e23f3c8a8e094c635d1732dcb22fbbad592291/blLiabilityBond.pdf"
+      "sha256": "b017cb0bd498f3aa61ce5f041ed8c763a159262e348e51317c94339cf583b860",
+      "path": "/textbooks/civil/2026-12-14/b017cb0bd498f3aa61ce5f041ed8c763a159262e348e51317c94339cf583b860/blLiabilityBond.pdf"
     },
     "blDepositGuarantee": {
-      "sha256": "08ed4894be0cb8c8a1ee9f02bb681fea61c330a43867987e032717b39e1648bd",
-      "path": "/textbooks/civil/2026-11-04/08ed4894be0cb8c8a1ee9f02bb681fea61c330a43867987e032717b39e1648bd/blDepositGuarantee.pdf"
+      "sha256": "2ac181db95c20c621b5be2eaaffb1eb902fa08e295d3c8e1597917cb1ba73260",
+      "path": "/textbooks/civil/2026-12-14/2ac181db95c20c621b5be2eaaffb1eb902fa08e295d3c8e1597917cb1ba73260/blDepositGuarantee.pdf"
     },
     "blBrokerageFee": {
       "sha256": "e0f7984bf962ec8dc857fec96b313479389fd1940447e2e54f23cdf5b666490d",
@@ -530,8 +530,8 @@
       "path": "/textbooks/civil/2026-11-04/bf93db0bc576804c02d5f59f054783b04c26d0401cb4b58161479e062933ad6e/blDisruptionCenter.pdf"
     },
     "blAssociation": {
-      "sha256": "0bc02f506059592be96f60ff115bfe8f3d617ff016f326685a36bef43c07b773",
-      "path": "/textbooks/civil/2026-11-04/0bc02f506059592be96f60ff115bfe8f3d617ff016f326685a36bef43c07b773/blAssociation.pdf"
+      "sha256": "2b7a310d5015b4a6c00c26f83130571c5d995282892c4910b26554ee982373bb",
+      "path": "/textbooks/civil/2026-12-14/2b7a310d5015b4a6c00c26f83130571c5d995282892c4910b26554ee982373bb/blAssociation.pdf"
     },
     "blMutualAid": {
       "sha256": "b22ab71b3439a09902c81a362791442fe156d17a467eb82e80ce45d414e869ba",
@@ -546,12 +546,12 @@
       "path": "/textbooks/civil/2026-11-04/f95a483f7cb34e7752e858106b12c916f48d9a461cb7131878197a62b12d736f/blQualificationSuspension.pdf"
     },
     "blRegistrationRevocation": {
-      "sha256": "de1c9372c005f9f95d40a17da63271e4f3671d3659c12ae6bc800d3af3b48fc6",
-      "path": "/textbooks/civil/2026-11-04/de1c9372c005f9f95d40a17da63271e4f3671d3659c12ae6bc800d3af3b48fc6/blRegistrationRevocation.pdf"
+      "sha256": "d69350b9024da7077ded5971d4b70ed8f12abcbaad8c7244101c7526807f33d3",
+      "path": "/textbooks/civil/2026-12-14/d69350b9024da7077ded5971d4b70ed8f12abcbaad8c7244101c7526807f33d3/blRegistrationRevocation.pdf"
     },
     "blBusinessSuspension": {
-      "sha256": "6bfc2a0f0ceb3af344b2eab563cf120475a2445737d2cb6992ad2dd7f33668cd",
-      "path": "/textbooks/civil/2026-11-04/6bfc2a0f0ceb3af344b2eab563cf120475a2445737d2cb6992ad2dd7f33668cd/blBusinessSuspension.pdf"
+      "sha256": "bb4ebf04ff92812aeddf38289eed444cd589c14529fb88aa9c2dd69e048280cc",
+      "path": "/textbooks/civil/2026-12-14/bb4ebf04ff92812aeddf38289eed444cd589c14529fb88aa9c2dd69e048280cc/blBusinessSuspension.pdf"
     },
     "blSanctionSuccession": {
       "sha256": "d743379e5ce47d4355c043587519b652784ffbcdb493693e4347179351bb5ce3",
@@ -562,8 +562,8 @@
       "path": "/textbooks/civil/2026-11-04/15cd8dd062065aeb43e9e7e8434ddeadcb7a41369c989732c2fd9e2625f26c18/blCriminalPenalties.pdf"
     },
     "blFines": {
-      "sha256": "02d002427d2ebb8bcd55791ffaf44a99d9c783fdd60ba3bfaa9a253837129548",
-      "path": "/textbooks/civil/2026-11-04/02d002427d2ebb8bcd55791ffaf44a99d9c783fdd60ba3bfaa9a253837129548/blFines.pdf"
+      "sha256": "b4e846367cc7750190d6d0bdaf263053cbd17a5583080e571901af36cee3ded9",
+      "path": "/textbooks/civil/2026-12-14/b4e846367cc7750190d6d0bdaf263053cbd17a5583080e571901af36cee3ded9/blFines.pdf"
     },
     "blReportableContracts": {
       "sha256": "80394d2117ef8f1e63e15135f1c70f75833cc6dc17449f0ab7d5a6367237989a",
