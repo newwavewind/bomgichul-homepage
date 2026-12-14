@@ -91,6 +91,8 @@ export function applyHistoryPatternExtras(book, extras = JSON.parse(readFileSync
 
   // 1. 자리별
   for (const r of extras.pathReplacements ?? []) {
+    // 앱이 그 뒤에 근거를 직접 바꾼 자리(superseded) — 옛 교체를 다시 걸지 않는다(12-15 우리역사넷 → 대백과)
+    if (r.superseded) continue;
     const volume = volumes[Number(r.part.replace(/^part/u, '')) - 1];
     const at = volume ? listAt(volume, r.path) : null;
     if (!at) { problems.push(`자리 꼴 모름 ${r.part} ${r.path}`); continue; }

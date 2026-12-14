@@ -4,6 +4,7 @@ import { readDataJsonGzOrThrow } from "../server-data";
 import { findPatternBook } from "./catalog";
 import type {
   PatternBook, PatternBookContents, PatternEdition, PatternExamReference, PatternRule, PatternSaryo,
+  PatternSection, PatternSource, PatternSourceArticle,
 } from "./types";
 
 export const readPatternBook = cache(async (site: string, id: string): Promise<PatternBook | null> => {
@@ -74,12 +75,36 @@ function withSaryo(rule: PatternRule, cards?: Record<string, PatternSaryo>): Pat
   return saryo.length ? { ...rest, saryo } : rest;
 }
 
+type Articles = Record<string, PatternSourceArticle> | undefined;
+
+function sourcesWithArticles(sources: PatternSource[] | undefined, articles: Articles) {
+  return sources?.map(source => {
+    const article = source.href ? articles?.[source.href] : undefined;
+    return article ? { ...source, summary: article.summary, ...(article.facts?.length ? { facts: article.facts } : {}) } : source;
+  });
+}
+
+/** 한국사 근거 상자 — 근거 글의 시험 범위 요약·사실(책에 한 번만 둔 sourceArticles)을 그 절 근거에만 풀어 보낸다(앱 12-14 근거 상자) */
+function withSourceArticles(section: PatternSection, articles: Articles): PatternSection {
+  if (!articles) return section;
+  return {
+    ...section,
+    backgroundSources: sourcesWithArticles(section.backgroundSources, articles),
+    rules: section.rules.map(rule => ({
+      ...rule,
+      sources: sourcesWithArticles(rule.sources, articles),
+      terms: rule.terms?.map(term => ({ ...term, sources: sourcesWithArticles(term.sources, articles) })),
+    })),
+  };
+}
+
 export function patternSectionForViewer(book: PatternBook, id: string, entitled: boolean) {
   for (const [index, volume] of book.volumes.entries()) {
-    const section = volume.sections.find(entry => entry.id === id);
-    if (!section) continue;
+    const found = volume.sections.find(entry => entry.id === id);
+    if (!found) continue;
+    if (!entitled && !isFreePatternVolume(index)) return { title: found.title, section: undefined };
+    const section = withSourceArticles(found, book.sourceArticles);
     if (entitled) return { title: section.title, section: { ...section, rules: section.rules.map(rule => withSaryo(rule, book.saryoCards)) } };
-    if (!isFreePatternVolume(index)) return { title: section.title, section: undefined };
     return {
       title: section.title,
       section: {

@@ -619,6 +619,12 @@
 .disclosureBody h4 { font-family: var(--sans); font-weight: 750; }
 .disclosureBody p + p { margin-top: 5px; }
 .disclosureBody .sourceLink { display: inline-block; margin-top: 5px; }
+/* 한국사 근거 상자 — 시험에 잘 나오는 사실 목록과 「이 패턴과 이어지는 대목」(앱 12-14 hpb-src-facts·hpb-src-point) */
+.sourceFacts { display: grid; gap: 4px; margin: 10px 0 0; padding: 0 0 0 18px; list-style: disc; white-space: normal; word-break: keep-all; }
+.sourceFacts li::marker { color: var(--accent); }
+.sourcePoint { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--edge); }
+.disclosureBody .sourcePointLabel { margin: 0; color: var(--accent); font-family: var(--sans); font-size: .8rem; }
+.disclosureBody .sourcePoint p + p { margin-top: 4px; }
 .termHeading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px; }
 
 .references { margin-top: 8px; }

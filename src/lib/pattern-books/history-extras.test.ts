@@ -59,6 +59,21 @@ describe("사료 한국사 패턴 기본서 보강", () => {
     }
   });
 
+  it.skipIf(!hasApp)("근거 상자 — 이어지는 대목(point)·근거 글 요약이 앱(12-15)과 같다", () => {
+    const meta = JSON.parse(readFileSync(join(appDir, "meta.json"), "utf8")) as { volumes: { file: string }[] };
+    const appSections = meta.volumes.flatMap(volume =>
+      (JSON.parse(readFileSync(join(appDir, `${volume.file}.json`), "utf8")) as { sections: Extras[] }).sections);
+    const sourcesOf = (section: Extras) => ({
+      background: section.backgroundSources ?? [],
+      rules: section.rules.map(rule => ({ sources: rule.sources ?? [], terms: (rule.terms ?? []).map(term => term.sources ?? []) })),
+    });
+    const book = readBook();
+    expect(sectionsOf(book).map(sourcesOf)).toEqual(appSections.map(sourcesOf));
+    const articles = JSON.parse(readFileSync(join(appDir, "sourceArticles.json"), "utf8")) as Record<string, { summary: string; facts?: string[] }>;
+    for (const [href, article] of Object.entries(book.sourceArticles ?? {})) expect(article).toEqual(articles[href]);
+    expect(Object.keys(book.sourceArticles ?? {}).length).toBe(956);
+  });
+
   it("세기는 앱과 같은 규칙으로 붙인다", () => {
     expect(centuryOf("331~384년")).toBe("4세기");
     expect(centuryOf("기원전 194년, 기원전 108년")).toBe("기원전 2세기");

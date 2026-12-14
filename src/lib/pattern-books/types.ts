@@ -2,7 +2,15 @@ export type PatternSource = {
   label: string;
   href?: string;
   body?: string;
+  /** 한국사 — 이 패턴과 이어지는 원문 대목 요약(앱 사료 한국사 12-14) */
+  point?: string;
+  /** 한국사 — 근거 글의 한능검 심화 범위 요약·자주 나오는 사실(정본 sourceArticles 에서 화면에 보낼 때 풀어 담는다) */
+  summary?: string;
+  facts?: string[];
 };
+
+/** 한국사 근거 글 요약(앱 sourceArticles.json, href 열쇠) — 정본에 책 한 번만 */
+export type PatternSourceArticle = { summary: string; facts?: string[] };
 
 export type PatternVisual =
   | { type: "table"; title?: string; headers: string[]; rows: string[][] }
@@ -105,6 +113,7 @@ export type PatternBook = {
   offerIds: string[];
   volumes: { id: string; title: string; sections: PatternSection[] }[];
   saryoCards?: Record<string, PatternSaryo>;
+  sourceArticles?: Record<string, PatternSourceArticle>;
 };
 
 export type PatternSectionSummary = {

@@ -32,11 +32,17 @@ export function PatternSources({ sources }: { sources?: PatternSource[] }) {
   if (!sources?.length) return null;
   return <div className={styles.sources}>
     <strong>근거</strong>
-    {sources.map(({ label, href, body }, i) => body ? (
+    {sources.map(({ label, href, body, summary, facts, point }, i) => body || summary || point ? (
       <details className={styles.chipDisclosure} key={i}>
         <summary>{label}</summary>
+        {/* 한국사 근거 상자(앱 12-14): 시험 범위 요약(없으면 표제어 뜻) · 자주 나오는 사실 · 이 패턴과 이어지는 대목 */}
         <div className={styles.disclosureBody}>
-          <p>{body}</p>
+          {(summary || body) && <p>{summary || body}</p>}
+          {facts?.length ? <ul className={styles.sourceFacts}>{facts.map((fact, j) => <li key={j}>{fact}</li>)}</ul> : null}
+          {point && <div className={styles.sourcePoint}>
+            <p className={styles.sourcePointLabel}>이 패턴과 이어지는 대목</p>
+            <p>{point}</p>
+          </div>}
           {href && <SourceLink href={href}>원문에서 보기</SourceLink>}
         </div>
       </details>

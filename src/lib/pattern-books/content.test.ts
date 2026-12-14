@@ -62,6 +62,25 @@ describe("pattern book server projection", () => {
     expect(patternSectionForViewer(book, "paid", false)?.section).toBeUndefined();
   });
 
+  it("attaches the source article summary to readable sections only", () => {
+    const withArticles: PatternBook = {
+      ...book,
+      sourceArticles: { "https://example.test/a": { summary: "시험 범위 요약", facts: ["사실 하나"] } },
+      volumes: book.volumes.map(volume => ({ ...volume, sections: volume.sections.map(section => ({
+        ...section,
+        backgroundSources: [{ label: "근거 가", href: "https://example.test/a", body: "뜻" }],
+        rules: section.rules.map(item => ({ ...item, sources: [{ label: "근거 가", href: "https://example.test/a", point: "이어지는 대목" }, { label: "근거 나", href: "https://example.test/b" }] })),
+      })) })),
+    };
+    const section = patternSectionForViewer(withArticles, "sample", false)?.section;
+    expect(section?.backgroundSources?.[0]).toMatchObject({ body: "뜻", summary: "시험 범위 요약", facts: ["사실 하나"] });
+    expect(section?.rules[0].sources).toEqual([
+      { label: "근거 가", href: "https://example.test/a", point: "이어지는 대목", summary: "시험 범위 요약", facts: ["사실 하나"] },
+      { label: "근거 나", href: "https://example.test/b" },
+    ]);
+    expect(patternSectionForViewer(withArticles, "paid", false)).toEqual({ title: "고구려", section: undefined });
+  });
+
   it("pairs sections in edition order and keeps the purchase boundary on the facing page", () => {
     const contents = patternBookContents(book, false);
     const first = patternReadingSpread(contents, "basic", "sample");
