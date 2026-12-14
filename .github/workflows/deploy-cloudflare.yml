@@ -26,6 +26,8 @@ jobs:
       NEXT_PUBLIC_ADSENSE_CLIENT: ca-pub-2810884671058928
       NEXT_PUBLIC_ADSENSE_SLOT_EXAM: "9784462960"
       NEXT_PUBLIC_ADSENSE_SLOT_HUB: "8455069426"
+      # 홈페이지 「Apple로 로그인」 버튼과 Apple 계정의 같은 계정 PC Pro 연결(12-14 켬)
+      NEXT_PUBLIC_BOMGICHUL_WEB_APPLE_LOGIN: "on"
     steps:
       - uses: actions/checkout@v4
         with:
