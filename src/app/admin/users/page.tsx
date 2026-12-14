@@ -3,6 +3,7 @@ import { AdminTable, formatDateTime } from "@/components/admin/AdminUi";
 import { AdminAuthProviderBadge } from "@/components/admin/AdminAuthProviderBadge";
 import { ElevatedCard } from "@/components/ui/Card";
 import { SectionHeading } from "@/components/ui/Typography";
+import { isApplePrivateRelayEmail } from "@/lib/auth-providers";
 
 export default async function AdminUsersPage() {
   const users = await getAdminUsers(200);
@@ -16,7 +17,8 @@ export default async function AdminUsersPage() {
         <p className="font-display text-body-sm text-smoke">
           전체 회원의 로그인 이메일과 공개 아이디(닉네임)를 함께 볼 수 있습니다.
           홈페이지 가입은 Google·카카오로 구분하고, 기존 앱 회원은 앱 계정으로
-          표시합니다. 관리자에게만 표시됩니다.
+          표시합니다. Apple 로그인은 앱과 홈페이지가 같은 계정이라 「Apple
+          계정」으로 함께 표시합니다. 관리자에게만 표시됩니다.
         </p>
       </div>
 
@@ -40,7 +42,11 @@ export default async function AdminUsersPage() {
             rows={users.map((u) => [
               u.nickname,
               u.providerNickname ?? "—",
-              u.email ?? "—",
+              u.email
+                ? isApplePrivateRelayEmail(u.email)
+                  ? `${u.email} (Apple 이메일 가리기)`
+                  : u.email
+                : "—",
               <AdminAuthProviderBadge
                 key={`${u.id}-provider`}
                 provider={u.provider}

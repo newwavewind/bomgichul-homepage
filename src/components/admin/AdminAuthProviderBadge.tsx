@@ -12,6 +12,10 @@ const PROVIDER_STYLE: Record<
     label: "카카오 가입",
     className: "border-[#f0d000] bg-[#fee500] text-[#3c1e1e]",
   },
+  apple: {
+    label: "Apple 계정",
+    className: "border-[#000] bg-[#000] text-[#fff] dark:border-[#fff] dark:bg-[#fff] dark:text-[#000]",
+  },
   app: {
     label: "기존 앱 계정",
     className: "border-[color:light-dark(#cbd5e1,var(--color-mist))] bg-[color:light-dark(#f8fafc,var(--color-snow))] text-[color:light-dark(#111827,var(--color-ink))]",

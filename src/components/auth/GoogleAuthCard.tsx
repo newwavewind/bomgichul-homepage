@@ -7,6 +7,14 @@ import { PrimaryButton, OutlineButton } from "@/components/ui/Button";
 import { EyebrowLabel, SectionHeading } from "@/components/ui/Typography";
 import { SITE_IDENTITY } from "@/lib/constants";
 import { loginErrorReason, loginErrorText } from "@/lib/auth-login-error";
+import {
+  loginProviderChoice,
+  loginProviderLabel,
+  loginProviderList,
+  webAppleLoginEnabled,
+} from "@/lib/auth-providers";
+
+type OAuthProvider = "google" | "kakao" | "apple";
 
 function GoogleIcon() {
   return (
@@ -41,6 +49,21 @@ function KakaoIcon() {
       className="fill-current"
     >
       <path d="M12 3C6.48 3 2 6.58 2 11c0 2.82 1.82 5.3 4.57 6.72l-.94 3.46a.55.55 0 0 0 .82.61l4.12-2.73c.47.05.95.08 1.43.08 5.52 0 10-3.58 10-8.14S17.52 3 12 3Z" />
+    </svg>
+  );
+}
+
+/** Apple 로고(단색). Apple 디자인 지침대로 단추 글자색과 같은 색으로 칠한다. */
+function AppleIcon() {
+  return (
+    <svg
+      aria-hidden
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      className="-mt-0.5 fill-current"
+    >
+      <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z" />
     </svg>
   );
 }
@@ -85,9 +108,10 @@ export function GoogleAuthCard({
   previewLogin?: boolean;
 }) {
   const isSignup = mode === "signup";
-  const [loadingProvider, setLoadingProvider] = useState<
-    "google" | "kakao" | null
-  >(null);
+  const [loadingProvider, setLoadingProvider] = useState<OAuthProvider | null>(
+    null,
+  );
+  const showApple = webAppleLoginEnabled();
   const [message, setMessage] = useState<string | null>(null);
   const [previewEmail, setPreviewEmail] = useState("");
   const [nextPath, setNextPath] = useState(isSignup ? "/onboarding" : "/");
@@ -113,7 +137,7 @@ export function GoogleAuthCard({
     return () => window.cancelAnimationFrame(frame);
   }, [isSignup, previewLogin]);
 
-  const handleOAuth = async (provider: "google" | "kakao") => {
+  const handleOAuth = async (provider: OAuthProvider) => {
     setLoadingProvider(provider);
     setMessage(null);
 
@@ -147,7 +171,7 @@ export function GoogleAuthCard({
       }
 
       setMessage(
-        `${provider === "google" ? "Google" : "카카오"} 로그인 URL을 받지 못했습니다. 잠시 후 다시 시도해주세요.`,
+        `${loginProviderLabel(provider)} 로그인 URL을 받지 못했습니다. 잠시 후 다시 시도해주세요.`,
       );
       setLoadingProvider(null);
     } catch (err) {
@@ -156,6 +180,20 @@ export function GoogleAuthCard({
       setLoadingProvider(null);
     }
   };
+
+  // Apple 디자인 지침: 밝은 화면엔 검은 단추·흰 로고, 어두운 화면엔 흰 단추·검은 로고. 다른 단추와 같은 크기.
+  const appleButton = (
+    <button
+      type="button"
+      onClick={() => handleOAuth("apple")}
+      disabled={loadingProvider !== null}
+      lang="ko"
+      className={`${buttonClassName} !border-[#000] !bg-[#000] !font-semibold !text-[#fff] hover:!bg-[#1d1d1f] dark:!border-[#fff] dark:!bg-[#fff] dark:!text-[#000] dark:hover:!bg-[#f2f2f7]`}
+    >
+      <AppleIcon />
+      {loadingProvider === "apple" ? "Apple로 이동 중..." : "Apple로 로그인"}
+    </button>
+  );
 
   return (
     <div className="px-4 py-12 md:py-16">
@@ -167,7 +205,7 @@ export function GoogleAuthCard({
               무료로 시작하기
             </SectionHeading>
             <p className="mt-3 font-display text-body-sm text-smoke">
-              홈페이지 기능은 전부 무료입니다. Google 또는 카카오 계정으로
+              홈페이지 기능은 전부 무료입니다. {loginProviderChoice()} 계정으로
               로그인하면 결제 없이 바로 쓸 수 있어요.
             </p>
           </div>
@@ -176,7 +214,7 @@ export function GoogleAuthCard({
             <li>✓ 웹 기능 전부 무료 · 구독·결제 없음</li>
             <li>✓ 해설·오답노트·북마크·복습·모의고사</li>
             <li>✓ 복습 PDF 다운로드</li>
-            <li>✓ 기기마다 이어서 학습 · Google·카카오 계정으로 시작</li>
+            <li>✓ 기기마다 이어서 학습 · {loginProviderList()} 계정으로 시작</li>
           </ul>
 
           {message && (
@@ -250,6 +288,7 @@ export function GoogleAuthCard({
                   ? "카카오로 이동 중..."
                   : "카카오로 계속하기"}
               </button>
+              {showApple && appleButton}
             </div>
           ) : (
             <div className="space-y-3">
@@ -274,12 +313,13 @@ export function GoogleAuthCard({
                   ? "카카오로 이동 중..."
                   : "카카오로 계속하기"}
               </button>
+              {showApple && appleButton}
             </div>
           )}
 
           <p className="mt-5 text-center font-display text-[12px] leading-relaxed text-smoke">
             {previewLogin
-              ? "배포 사이트에서는 Google·카카오 로그인을 모두 사용할 수 있습니다."
+              ? `배포 사이트에서는 ${loginProviderList()} 로그인을 모두 사용할 수 있습니다.`
               : "가입·로그인은 같은 버튼입니다. 홈페이지 기능은 전부 무료이며 결제가 없습니다."}
           </p>
 

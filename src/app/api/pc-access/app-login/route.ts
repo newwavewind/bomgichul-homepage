@@ -1,5 +1,6 @@
 import { createAdminClient } from '@/lib/supabase/admin';
-import { appLoginLinkable, mobileOffer, productSubject } from '@/lib/pc-access/catalog';
+import { appLoginSubject, platformInOffer } from '@/lib/pc-access/catalog';
+import { webAppleLoginEnabled } from '@/lib/auth-providers';
 import { pcJson } from '@/lib/pc-access/session';
 import { isStoreProof, pcTesterAllowed, storeVerificationConfigured, unverifiedIfRejected, verifyStorePurchase } from '@/lib/pc-access/store';
 
@@ -12,6 +13,8 @@ import { isStoreProof, pcTesterAllowed, storeVerificationConfigured, unverifiedI
  * - 계정은 앱이 보낸 Supabase 접속 토큰을 서버에서 확인해 정한다(본문의 user id 는 믿지 않는다).
  * - 테스트·샌드박스 구매는 QR 과 같은 규칙: iOS 이고 시험용 계정(BOMGICHUL_PC_TEST_EMAIL_SHA256)일 때만 24시간.
  * - 이미 다른 계정에 연결된 구매는 빼앗지 않는다(409).
+ * - 모든 앱(PC_SUBJECTS 의 번들)을 받는다. 경찰·공인중개사 앱은 productId 만, 다른 앱은 bundle·subjectId·productId 를 보낸다.
+ * - Apple 로만 로그인한 계정은 홈페이지 Apple 로그인 스위치(NEXT_PUBLIC_BOMGICHUL_WEB_APPLE_LOGIN=on)가 켜졌을 때만 받는다.
  * - 이 결과로 앱의 잠금은 바뀌지 않는다(앱은 응답을 화면 안내에만 쓴다).
  */
 function cors(request: Request): Record<string, string> | null {
@@ -39,10 +42,10 @@ export async function POST(request: Request) {
     const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
     if (!token || token.length > 4096) return respond({ error: '앱에서 로그인한 뒤 다시 시도해 주세요.', reason: 'login_required' }, 401);
     const body = await request.json().catch(() => null);
-    const subject = body && productSubject(body.productId);
-    if (!subject || !appLoginLinkable(subject) || !mobileOffer(body, subject)) return respond({ error: '이 과목은 로그인 연결 대상이 아니에요.', reason: 'not_linkable' }, 400);
+    const subject = body && typeof body === 'object' ? appLoginSubject(body) : undefined;
+    if (!subject) return respond({ error: '이 과목은 로그인 연결 대상이 아니에요.', reason: 'not_linkable' }, 400);
     const { platform, proof } = body;
-    if ((platform !== 'ios' && platform !== 'android') || !isStoreProof(platform, proof)) {
+    if ((platform !== 'ios' && platform !== 'android') || !platformInOffer(subject, platform) || !isStoreProof(platform, proof)) {
       return respond({ error: '유효한 스토어 구매 내역을 찾지 못했어요.', reason: 'invalid_proof' }, 400);
     }
     if (!storeVerificationConfigured(platform)) return respond({ error: '이 스토어의 구매 연동을 준비 중이에요.', reason: 'store_unavailable' }, 503);
@@ -51,13 +54,14 @@ export async function POST(request: Request) {
     const { data: auth, error: authError } = await admin.auth.getUser(token);
     if (authError || !auth.user) return respond({ error: '앱에서 다시 로그인해 주세요.', reason: 'login_required' }, 401);
     const user = auth.user;
-    // 홈페이지는 Google·카카오로만 로그인한다 — Apple 로만 로그인한 계정에 묶으면 PC 에서 그 계정으로 들어올 수 없다
+    // 홈페이지 Apple 로그인이 꺼져 있으면 Apple 로만 로그인한 계정에 묶지 않는다 — PC 에서 그 계정으로 들어올 수 없다
     const providers = new Set([
       ...(user.identities ?? []).map(identity => identity.provider),
       ...((user.app_metadata?.providers as string[] | undefined) ?? []),
       user.app_metadata?.provider as string | undefined,
     ].filter(Boolean));
-    if (!providers.has('google') && !providers.has('kakao')) {
+    const webLoginProviders = webAppleLoginEnabled() ? ['google', 'kakao', 'apple'] : ['google', 'kakao'];
+    if (!webLoginProviders.some(provider => providers.has(provider))) {
       return respond({ error: 'Apple로만 로그인한 계정에는 PC 이용권을 연결하지 않아요. Google·카카오 계정으로 연결하거나 홈페이지의 QR 연결을 써 주세요.', reason: 'apple_only' }, 409);
     }
 

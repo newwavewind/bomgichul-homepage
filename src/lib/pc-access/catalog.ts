@@ -77,12 +77,26 @@ export function mobileOffer(request: { bundle?: unknown; subjectId?: unknown; pr
 
 /**
  * 앱에 로그인한 채 구매·복원하면 QR 없이 같은 계정으로 PC Pro 가 열리는 앱(api/pc-access/app-login).
- * 앱 쪽 보강이 들어간 앱만 적는다 — 다른 앱으로 옮길 때 여기에 번들 id 를 더한다.
+ * PC_SUBJECTS 에 있는 모든 앱 번들을 받는다(2026-12-14) — 과목을 더하면 저절로 따라온다.
+ * 앱 쪽 연결 코드가 아직 없는 앱은 부르지 않을 뿐이라, 미리 열어 두어도 해가 없다.
  */
-export const APP_LOGIN_BUNDLES: ReadonlySet<string> = new Set(['com.sanghyun.civillaw']);
+export const APP_LOGIN_BUNDLES: ReadonlySet<string> = new Set(Object.values(PC_SUBJECTS).map(offer => offer.bundle));
 
 export function appLoginLinkable(subject: PcSubject) {
   return canLinkPcSubject(subject) && APP_LOGIN_BUNDLES.has(PC_SUBJECTS[subject].bundle);
+}
+
+/**
+ * 앱이 보낸 본문으로 연결할 과목을 정한다.
+ * - 번들 없이 productId 만 보내는 옛 형식: 경찰·공인중개사 앱(productSubject).
+ * - 그 밖의 앱: 번들·과목 id·상품 id 셋이 모두 한 과목과 맞아야 한다(국가직·지방직처럼 과목 id 가 같은 상품을 가른다).
+ */
+export function appLoginSubject(request: { bundle?: unknown; subjectId?: unknown; productId?: unknown }): PcSubject | undefined {
+  const subject = request.bundle === undefined
+    ? productSubject(request.productId)
+    : Object.values(PC_SUBJECTS).find(offer => offer.bundle === request.bundle &&
+      offer.subjectId === request.subjectId && offer.productId === request.productId)?.id;
+  return subject && appLoginLinkable(subject) && mobileOffer(request, subject) ? subject : undefined;
 }
 
 export function platformInOffer(subject: PcSubject, platform: Platform) {

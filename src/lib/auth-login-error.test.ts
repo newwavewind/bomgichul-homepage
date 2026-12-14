@@ -6,6 +6,8 @@ describe('로그인 실패 안내', () => {
     expect(loginErrorReason(null, 'PKCE code verifier not found in storage. This can happen if the auth flow was initiated in a different browser or device')).toBe('browser');
     expect(loginErrorReason(null, 'invalid flow state, no valid flow state found')).toBe('browser');
     expect(loginErrorReason('access_denied', 'The user denied the request')).toBe('cancelled');
+    expect(loginErrorReason('user_cancelled_authorize', null)).toBe('cancelled');
+    expect(loginErrorReason('server_error', 'Error getting user profile from external provider: user_cancelled_authorize')).toBe('cancelled');
     expect(loginErrorReason('server_error', 'Unable to exchange external code')).toBe('failed');
     expect(loginErrorReason(null, null)).toBe('failed');
     expect(loginErrorQuery('browser')).toBe('error=auth&reason=browser');

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PC_APPS } from "@/lib/pc-access/catalog";
+import { loginProviderList, webAppleLoginEnabled } from "@/lib/auth-providers";
 import { PC_STUDY_FEATURES } from "@/lib/pc-access/study-features";
 import { patternBookHref } from "@/lib/pattern-books/catalog";
 import { AppStoreButtons } from "@/components/ui/AppStoreButtons";
@@ -50,7 +51,7 @@ export default function PcProPage() {
         <h2 id="pc-pro-connect-heading" className="font-display text-subheading font-semibold text-ink">앱 구매 연결</h2>
         <p className="mt-2 text-body-sm text-smoke">객관식 과목의 앱 구매 내역을 QR로 연결할 수 있어요.</p>
         <p className="mt-2 rounded-2xl bg-ios-blue/[0.07] p-4 text-body-sm leading-relaxed text-ink">
-          <strong className="font-semibold">공인중개사 앱은 같은 계정이면 바로 열려요.</strong> 앱에서 Google·카카오로 로그인한 채 구매하거나 「구매 복원」을 한 뒤 「이 계정에 연결」을 고르면, 홈페이지에 같은 계정으로 로그인만 해도 Pro가 열려요. 앱에서 Apple로 로그인했다면 아래 QR 연결을 써 주세요.
+          <strong className="font-semibold">같은 계정이면 QR 없이 열려요.</strong> 앱에서 {loginProviderList()}로 로그인한 채 구매하거나 「구매 복원」을 한 뒤 「이 계정에 연결」을 고르면, 홈페이지에 같은 계정으로 로그인만 해도 Pro가 열려요. 이 메뉴는 앱마다 차례로 넣고 있어요. 앱에 메뉴가 없{webAppleLoginEnabled() ? '으면' : '거나 앱에서 Apple로 로그인했다면'} 아래 QR 연결을 써 주세요.
         </p>
         <ol className="mt-4 grid gap-3 text-body-sm text-ink sm:grid-cols-3">
           {[

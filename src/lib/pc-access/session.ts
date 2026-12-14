@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { isSupabaseConfigured } from '@/lib/supabase/env';
 import { pcTesterAllowed } from './store';
+import { isApplePrivateRelayEmail, loginProviderLabel } from '@/lib/auth-providers';
 
 export async function getPcViewer() {
   if (!isSupabaseConfigured()) return null;
@@ -14,8 +15,10 @@ export async function getPcViewer() {
   if (data?.claims.sub !== user.id || typeof sessionId !== 'string') return null;
 
   const provider = user.app_metadata?.provider;
-  const label = { google: 'Google', kakao: '카카오', apple: 'Apple' }[provider as string] || '봄기출';
-  const raw = user.email?.split('@')[0] || user.user_metadata?.full_name || user.user_metadata?.name;
+  const label = loginProviderLabel(provider) || '봄기출';
+  // Apple 「이메일 가리기」 중계 주소의 앞부분은 아무 글자라 본인이 알아보지 못한다 — 이름이나 id 끝자리를 쓴다
+  const email = isApplePrivateRelayEmail(user.email) ? '' : user.email;
+  const raw = email?.split('@')[0] || user.user_metadata?.full_name || user.user_metadata?.name;
   const alias = typeof raw === 'string' ? Array.from(raw.trim())[0] : '';
   return { id: user.id, sessionId, beta: pcTesterAllowed(user), label: `${label} · ${alias ? `${alias}○○` : user.id.slice(-4)} 계정` };
 }

@@ -24,6 +24,8 @@ export function loginErrorReason(
 ): LoginErrorReason {
   if (oauthError === "access_denied") return "cancelled";
   const text = `${oauthError ?? ""} ${detail ?? ""}`;
+  // Apple 은 사용자가 창을 닫으면 user_cancelled_authorize 를 낸다(Supabase 가 설명 글에 실어 넘긴다).
+  if (/user_cancelled_authorize/i.test(text)) return "cancelled";
   if (BROWSER_MISMATCH.test(text)) return "browser";
   return "failed";
 }

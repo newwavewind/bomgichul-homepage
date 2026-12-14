@@ -11,6 +11,7 @@ import { AdminAuthProviderBadge } from "@/components/admin/AdminAuthProviderBadg
 import { ElevatedCard } from "@/components/ui/Card";
 import { SectionHeading } from "@/components/ui/Typography";
 import { formatKstDateTime } from "@/lib/datetime";
+import { isApplePrivateRelayEmail } from "@/lib/auth-providers";
 import { Pagination } from "@/components/board/Pagination";
 import { AdminPageSizeSelect } from "@/components/admin/AdminPageSizeSelect";
 
@@ -59,7 +60,7 @@ export default async function AdminDashboardPage({
           <AdminStatCard
             label="오늘 가입"
             value={signupStats.today.all}
-            hint={`Google ${signupStats.today.google}명 · 카카오 ${signupStats.today.kakao}명`}
+            hint={`Google ${signupStats.today.google}명 · 카카오 ${signupStats.today.kakao}명 · Apple ${signupStats.today.apple}명`}
           />
           <AdminStatCard
             label="Google 가입"
@@ -70,6 +71,11 @@ export default async function AdminDashboardPage({
             label="카카오 가입"
             value={signupStats.total.kakao}
             hint={`오늘 ${signupStats.today.kakao}명`}
+          />
+          <AdminStatCard
+            label="Apple 계정"
+            value={signupStats.total.apple}
+            hint={`앱·홈페이지 Apple 로그인 · 오늘 ${signupStats.today.apple}명`}
           />
           <AdminStatCard
             href="/admin/community"
@@ -167,7 +173,11 @@ export default async function AdminDashboardPage({
                       <AdminAuthProviderBadge provider={s.provider} />
                     </div>
                     <p className="mt-0.5 font-display text-[12px] text-smoke">
-                      {s.email ?? "이메일 없음"}
+                      {s.email
+                        ? isApplePrivateRelayEmail(s.email)
+                          ? `${s.email} (Apple 이메일 가리기)`
+                          : s.email
+                        : "이메일 없음"}
                     </p>
                   </div>
                   <time className="font-display text-[12px] text-fog">

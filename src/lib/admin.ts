@@ -17,7 +17,11 @@ export type AdminUserRow = {
   isAdmin: boolean;
 };
 
-export type AdminAuthProvider = "google" | "kakao" | "app" | "email" | "other";
+/**
+ * apple: Apple 로그인 계정 전부. 앱 네이티브 로그인과 홈페이지 「Apple로 로그인」(2026-12-14 추가)은
+ * 같은 계정이 되고 auth 기록으로 어디서 처음 만들었는지 가를 수 없어 한데 센다.
+ */
+export type AdminAuthProvider = "google" | "kakao" | "apple" | "app" | "email" | "other";
 
 type RawAuthProvider = "google" | "kakao" | "apple" | "email" | "other";
 
@@ -94,7 +98,8 @@ function authProviderOf(user: User): AdminAuthProvider {
   ) {
     return "kakao";
   }
-  if (provider === "apple" || provider === "kakao") return "app";
+  if (provider === "apple") return "apple";
+  if (provider === "kakao") return "app";
   return "other";
 }
 
@@ -135,7 +140,7 @@ async function getProfilesByIds(
 }
 
 function emptyProviderCounts(): Record<AdminAuthProvider | "all", number> {
-  return { all: 0, google: 0, kakao: 0, app: 0, email: 0, other: 0 };
+  return { all: 0, google: 0, kakao: 0, apple: 0, app: 0, email: 0, other: 0 };
 }
 
 /** Auth Admin listUsers 전체 스캔 대신, 필요한 id만 getUserById로 조회 */
