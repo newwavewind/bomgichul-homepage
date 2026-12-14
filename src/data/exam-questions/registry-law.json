@@ -47,7 +47,7 @@
       }
     ],
     "comboChoices": [],
-    "explanationSummary": "토지가 해면 또는 수면에 접할 때 지상 경계는 평균해수면이 아니라 최대만조위 또는 최대만수위가 되는 선을 기준으로 결정한다.",
+    "explanationSummary": "광천지는 온수·약수·석유류 등이 솟아나는 용출구와 그 유지에 쓰이는 부지이고, 이를 일정한 장소로 보내는 송수관·송유관 및 저장시설의 부지는 광천지에서 빠지므로 ②가 틀렸다.",
     "free": false,
     "examDate": "2016-10-29",
     "lawVersions": {
@@ -209,7 +209,7 @@
       }
     ],
     "comboChoices": [],
-    "explanationSummary": "수용등기 시 처분제한등기는 직권말소되지만 요역지를 위하여 존재하는 지역권등기는 존속한다. 두 등기를 모두 말소할 수 없다고 묶은 설명은 옳지 않다.",
+    "explanationSummary": "토지가 해면 또는 수면에 접하면 지상 경계는 평균해수면이 아니라 최대만조위 또는 최대만수위가 되는 선을 기준으로 정하므로 ②가 틀렸다.",
     "free": false,
     "examDate": "2016-10-29",
     "lawVersions": {
@@ -7839,7 +7839,7 @@
         "isCorrect": false
       }
     ],
-    "explanationSummary": "②·정답 ㄴ,ㄹ이 단독신청 대상이므로 정답은 ②이다.",
+    "explanationSummary": "②·정답 ㄱ,ㄴ이 단독신청 대상이므로 정답은 ②이다.",
     "free": false
   },
   {
@@ -9383,7 +9383,7 @@
       }
     ],
     "comboChoices": [],
-    "explanationSummary": "법원이 신탁관리인을 선임한 경우 신탁원부 기록의 변경은 신탁관리인의 신청이 아니라 법원의 촉탁으로 이루어진다.",
+    "explanationSummary": "등기관은 거래가액을 갑구의 등기원인란이 아니라 권리자 및 기타사항란에 기록하고, 매매목록이 제공되면 그 매매목록의 번호를 같은 란에 기록하므로 ⑤가 틀렸다.",
     "free": false,
     "examDate": "2022-10-29",
     "lawVersions": {

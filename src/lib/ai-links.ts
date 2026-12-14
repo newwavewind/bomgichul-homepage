@@ -105,7 +105,8 @@ export function buildExamItemAiPrompt({
     correctChoice ? `【기출 정답】 ${correctChoice.split("·").map(choiceMarker).join("·")}` : "",
   ];
 
-  if (!Number.isNaN(choiceNo) && correctChoice === item.key) {
+  // 복수정답·전항정답은 「2·4」처럼 목록으로 온다 — 그 가운데 하나면 이 보기도 기출 정답이다.
+  if (!Number.isNaN(choiceNo) && correctChoice.split("·").map((key) => key.trim()).includes(item.key)) {
     lines.push("【참고】 이 보기가 기출 정답입니다.");
   }
 

@@ -15,6 +15,7 @@ import {
   type ExamSubject,
 } from "@/lib/exam-questions";
 import { ensurePdfFontsRegistered, PDF_FONT_FAMILY } from "@/lib/pdf-fonts";
+import { answerKeyString, matchesCorrectChoice } from "@/lib/answer-key";
 
 const styles = StyleSheet.create({
   page: {
@@ -154,7 +155,7 @@ export async function renderExamYearPdfBuffer(
                     <Text style={styles.itemBadge}>{choice.label}</Text>
                     <Text style={styles.itemText}>
                       {choice.text}
-                      {String(choice.no) === q.correctChoice ? (
+                      {matchesCorrectChoice(answerKeyString(q), choice.no) ? (
                         <Text style={styles.correctTag}> (정답)</Text>
                       ) : null}
                     </Text>
@@ -168,7 +169,7 @@ export async function renderExamYearPdfBuffer(
                     <Text style={styles.itemBadge}>{item.label}</Text>
                     <Text style={styles.itemText}>
                       {item.text} [{item.answer}]
-                      {item.key === q.correctChoice ? (
+                      {matchesCorrectChoice(answerKeyString(q), item.key) ? (
                         <Text style={styles.correctTag}> (정답)</Text>
                       ) : null}
                     </Text>

@@ -22,8 +22,9 @@ const output = 'data/pc-pro-study';
 const glossaryOutput = 'data/pc-pro-glossary';
 const glossaryOnly = process.argv.includes('--glossary-only');
 const selectedSite = process.argv.find(arg => arg.startsWith('--site='))?.slice('--site='.length);
-if (selectedSite && (!glossaryOnly || !programs.some(program => program.site === selectedSite))) {
-  throw new Error('--site requires --glossary-only and a known site');
+// --site=<site> 는 그 시험만 다시 만든다. manifest 의 다른 시험 칸(sourceCommits·scopes)은 그대로 둔다.
+if (selectedSite && !programs.some(program => program.site === selectedSite)) {
+  throw new Error('--site requires a known site');
 }
 await mkdir(glossaryOutput, { recursive: true });
 await mkdir(output, { recursive: true });
@@ -356,7 +357,14 @@ for (const program of programs) {
   } finally { await vite.close(); }
 }
 if (!glossaryOnly) {
-  await writeFile(path.join(output,'manifest.json'),JSON.stringify({sourceCommits,scopes:manifest},null,2)+'\n');
+  let written = { sourceCommits, scopes: manifest };
+  if (selectedSite) {
+    const previous = await load(path.join(output,'manifest.json'));
+    const siteScopes = new Set(programs.find(program => program.site === selectedSite).subjects.map(offer => offer.id));
+    const scopes = Object.fromEntries(Object.entries(previous.scopes).filter(([id]) => !siteScopes.has(id) || Object.hasOwn(manifest, id)));
+    written = { sourceCommits: { ...previous.sourceCommits, ...sourceCommits }, scopes: Object.assign(scopes, manifest) };
+  }
+  await writeFile(path.join(output,'manifest.json'),JSON.stringify(written,null,2)+'\n');
   console.log(Object.keys(manifest).length,'study scopes');
   await import('./sync-pc-pro-question-traps.mjs');
 }

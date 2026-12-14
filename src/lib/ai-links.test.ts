@@ -46,6 +46,16 @@ describe("buildExamItemAiPrompt", () => {
     expect(prompt).toContain("이 보기가 기출 정답입니다");
   });
 
+  it("marks every accepted choice of a multiple-answer question as correct", () => {
+    const prompt = buildExamItemAiPrompt({
+      ...baseInput,
+      correctChoice: "2·4",
+      item: { ...baseInput.item, key: "4" },
+    });
+    expect(prompt).toContain("【기출 정답】 ②·④");
+    expect(prompt).toContain("이 보기가 기출 정답입니다");
+  });
+
   it("does not claim correctness when the item is not the correct choice", () => {
     const prompt = buildExamItemAiPrompt({
       ...baseInput,

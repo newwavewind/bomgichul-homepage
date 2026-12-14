@@ -457,6 +457,7 @@ export function buildExamQuizJsonLd({
   stem,
   choices,
   correctChoice,
+  correctChoices,
   educationalLevel = "Professional certification",
   aboutName,
 }: {
@@ -469,12 +470,16 @@ export function buildExamQuizJsonLd({
   stem: string;
   choices: { label: string; text: string; key: string }[];
   correctChoice: string;
+  /** 복수정답·전항정답 — 있으면 이 번호들을 모두 정답으로 싣는다(채점과 같은 기준) */
+  correctChoices?: number[];
   educationalLevel?: string;
   aboutName?: string;
 }) {
   if (choices.length === 0) return null;
 
-  const accepted = choices.find((c) => c.key === correctChoice);
+  const acceptedKeys = correctChoices?.length ? correctChoices.map(String) : [String(correctChoice)];
+  const acceptedList = choices.filter((c) => acceptedKeys.includes(c.key));
+  const answerOf = (c: { label: string; text: string }) => ({ "@type": "Answer", text: `${c.label} ${c.text}`.trim() });
   return {
     "@context": "https://schema.org",
     "@type": "Quiz",
@@ -496,13 +501,8 @@ export function buildExamQuizJsonLd({
         alignmentType: "educationalSubject",
         targetName: subjectLabel,
       },
-      ...(accepted
-        ? {
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: `${accepted.label} ${accepted.text}`.trim(),
-            },
-          }
+      ...(acceptedList.length
+        ? { acceptedAnswer: acceptedList.length === 1 ? answerOf(acceptedList[0]) : acceptedList.map(answerOf) }
         : {}),
       suggestedAnswer: choices.map((c) => ({
         "@type": "Answer",

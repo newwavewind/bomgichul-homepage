@@ -37,8 +37,14 @@ const SRC = {
 /** 공인중개사 앱 채점기(pastExamGrade.getCorrectChoiceNos)와 같은 판정 */
 const ALL_ACCEPTED = /전\s*항\s*정답|전\s*원\s*정답/;
 function acceptedChoices(q) {
-  const numericKeys = (q.items ?? []).map((it) => Number(it.key)).filter((n) => Number.isFinite(n));
-  if (ALL_ACCEPTED.test(q.explanation_summary ?? "") && numericKeys.length) return numericKeys;
+  if (ALL_ACCEPTED.test(q.explanation_summary ?? "")) {
+    // 앱 채점기는 전항정답이면 보기 모양과 상관없이 1~5 를 모두 정답으로 본다.
+    // 보기가 ㄱ·ㄴ·ㄷ 이고 조합 선지(①~⑤)로 고르는 문항(민법 2021-Q77·2024-Q67)도 빠뜨리지 않는다.
+    const numericKeys = (q.items ?? []).map((it) => Number(it.key)).filter((n) => Number.isFinite(n));
+    if (numericKeys.length) return numericKeys;
+    const comboNos = (q.combo_choices ?? []).map((c) => Number(c.no)).filter((n) => Number.isFinite(n));
+    return comboNos.length ? comboNos : [1, 2, 3, 4, 5];
+  }
   if (Array.isArray(q.correct_choices) && q.correct_choices.length > 1) return q.correct_choices.map(Number);
   if (Array.isArray(q.correct_choice) && q.correct_choice.length > 1) return q.correct_choice.map(Number);
   return null;

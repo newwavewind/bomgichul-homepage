@@ -1,5 +1,5 @@
 {
-  "appCommit": "f62378a981205c813b4aa23a505747d0eb24b856",
+  "appCommit": "1c4e0503b695b81466470664e9e8e68ae7efcf9d",
   "subjects": {
     "realestate": {
       "public": 3,
@@ -9,12 +9,12 @@
     "civillaw": {
       "public": 3,
       "paid": 64,
-      "sha256": "afc9f05c276b17b7502528ab105c75a1e412666956b963d152c9ebd0fed76b86"
+      "sha256": "07812325d3e2ee2d5b7297a6516c171208e6075b6a8d491d21d8bc97ad8a0ee0"
     },
     "broker-law": {
       "public": 3,
       "paid": 52,
-      "sha256": "0fc91700ef77813afd3dc8f3e23a2863f728daf7585e6276d039322d72fa7942"
+      "sha256": "1f7f1ce1dffd86559d9ac4090bc486e7856c137e44c287c67488dd0043262a2f"
     },
     "registry-law": {
       "public": 3,

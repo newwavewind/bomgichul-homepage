@@ -147,6 +147,7 @@ export default async function ExamQuestionPage({ params }: ExamQuestionPageProps
     stem: question.stem,
     choices: quizChoices,
     correctChoice: question.correctChoice,
+    correctChoices: question.correctChoices,
   });
 
   return (
