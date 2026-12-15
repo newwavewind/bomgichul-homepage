@@ -317,5 +317,19 @@
     "examTitle": "사회복지사 1급",
     "source": "2017~2026",
     "sectionCount": 41
+  },
+  {
+    "site": "english",
+    "id": "english",
+    "title": "공무원 영어",
+    "examTitle": "9급 공무원 영어",
+    "sectionCount": 55
+  },
+  {
+    "site": "gugeo",
+    "id": "gugeo",
+    "title": "공무원 국어",
+    "examTitle": "9급 공무원 국어",
+    "sectionCount": 63
   }
 ]

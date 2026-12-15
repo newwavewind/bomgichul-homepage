@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { isPatternBookSupplement, isPatternSectionInEdition, type PatternReadingSpread } from "@/lib/pattern-books/reading";
+import { isPatternBookSupplement, isPatternSectionInEdition, patternRuleStars, type PatternReadingSpread } from "@/lib/pattern-books/reading";
 import type { PatternBookContents, PatternEdition, PatternSection, PatternSectionSummary } from "@/lib/pattern-books/types";
 import { PatternBookControls, PatternBookPreface, PatternBookResume } from "./PatternBookControls";
 import { PatternReferences, PatternSources, PatternStudyRule, PatternVisuals } from "./PatternBookStudy";
@@ -132,8 +132,7 @@ function ReaderPage({ book, section, edition, partNumber, partTitle, sectionNumb
 }) {
   const supplement = isPatternBookSupplement(section.id);
   const view = supplement ? "basic" : edition;
-  const rules = view === "week" ? section.rules.filter(rule => (rule.occurrenceCount
-    ?? new Set(rule.references?.filter(reference => !reference.related).map(reference => reference.id.split("#")[0])).size) >= 2) : section.rules;
+  const rules = view === "week" ? section.rules.filter(rule => patternRuleStars(rule) >= 2) : section.rules;
   const directReferences = section.references ?? [];
   const references = new Map(
     [...directReferences, ...section.rules.flatMap(rule => rule.references ?? [])]
@@ -169,7 +168,7 @@ function ReaderPage({ book, section, edition, partNumber, partTitle, sectionNumb
             {section.background.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
             <PatternSources sources={section.backgroundSources} />
           </div>
-        ) : null}
+        ) : !section.background?.length ? <PatternSources sources={section.backgroundSources} /> : null}
       </>}
       {view !== "week" && <PatternReferences references={directReferences} />}
     </header>
