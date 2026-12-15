@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { readDataJsonGzOrThrow } from "../server-data";
 import { findPatternBook } from "./catalog";
+import { patternRuleStars } from "./reading";
 import type {
   PatternBook, PatternBookContents, PatternEdition, PatternExamReference, PatternRule, PatternSaryo,
   PatternSection, PatternSource, PatternSourceArticle,
@@ -25,10 +26,6 @@ function primaryExamIds(references: readonly PatternExamReference[] = []) {
   return references.filter(reference => !reference.related).map(reference => reference.id.split("#", 1)[0]);
 }
 
-function occurrenceCount(rule: PatternRule) {
-  return rule.occurrenceCount ?? new Set(primaryExamIds(rule.references)).size;
-}
-
 export function patternBookContents(book: PatternBook, entitled: boolean): PatternBookContents {
   const { site, id, title, examTitle, source, subtitle, preface } = book;
   const sections = book.volumes.flatMap(volume => volume.sections);
@@ -40,7 +37,7 @@ export function patternBookContents(book: PatternBook, entitled: boolean): Patte
   return {
     site, id, title, examTitle, source, subtitle, preface,
     patternCount: rules.size,
-    threeStarCount: Array.from(rules.values()).filter(rule => occurrenceCount(rule) >= 3).length,
+    threeStarCount: Array.from(rules.values()).filter(rule => patternRuleStars(rule) >= 3).length,
     examCount: examIds.size,
     sectionCount: sections.length,
     volumes: book.volumes.map((volume, index) => {
@@ -49,12 +46,12 @@ export function patternBookContents(book: PatternBook, entitled: boolean): Patte
         id: volume.id,
         title: volume.title,
         patternCount: unique.size,
-        frequentCount: Array.from(unique.values()).filter(rule => occurrenceCount(rule) >= 2).length,
+        frequentCount: Array.from(unique.values()).filter(rule => patternRuleStars(rule) >= 2).length,
         sections: volume.sections.map(section => ({
           id: section.id, title: section.title,
           locked: !entitled && !isFreePatternVolume(index),
           patternCount: section.rules.length,
-          frequentCount: section.rules.filter(rule => occurrenceCount(rule) >= 2).length,
+          frequentCount: section.rules.filter(rule => patternRuleStars(rule) >= 2).length,
         })),
       };
     }),

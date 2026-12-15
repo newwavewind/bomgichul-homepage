@@ -32,6 +32,8 @@ export type PatternExamReference = {
 
 export type PatternTerm = {
   label: string;
+  /** 칩 앞 이름(없으면 「용어」) — 공무원 영어의 「신호어」·「Reading Skill」 */
+  kicker?: string;
   hanja?: string;
   description?: string;
   tip?: string;
@@ -68,6 +70,8 @@ export type PatternRule = {
   sources?: PatternSource[];
   references?: PatternExamReference[];
   occurrenceCount?: number;
+  /** 앱이 출제 수와 다른 잣대로 별을 매기는 책(공무원 영어: 6문항 이상 ★★★, 3~5 ★★, 1~2 ★). 없으면 출제 문항 수(최대 3) */
+  stars?: number;
   primaryReferenceId?: string;
   terms?: PatternTerm[];
   /** 정본에는 id 만, 화면에 보낼 때 카드로 풀어 saryo 에 담는다 */

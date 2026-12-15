@@ -2,6 +2,7 @@ import type {
   PatternEdition, PatternExamReference, PatternFigure, PatternRule, PatternSource, PatternTerm, PatternVisual,
 } from "@/lib/pattern-books/types";
 import { GlossaryHanjaButton } from "@/components/pc-pro/glossary/GlossaryDetails";
+import { patternRuleStars } from "@/lib/pattern-books/reading";
 import { PatternImageZoom, PatternKeyword } from "./PatternBookControls";
 import { PatternQuestionList, PatternRoundLine, PatternSaryoCards } from "./PatternHistory";
 import styles from "./pattern-book.module.css";
@@ -146,9 +147,9 @@ function PatternTerms({ terms }: { terms?: PatternTerm[] }) {
   if (!terms?.length) return null;
   const hanjaTerms = terms.flatMap(({ label, hanja }) => hanja ? [{ term: label, hanja }] : []);
   return <div className={styles.terms}>
-    {terms.map(({ label, hanja, description, tip, sources }) => (
+    {terms.map(({ label, kicker, hanja, description, tip, sources }) => (
       <details key={label} className={styles.chipDisclosure}>
-        <summary>용어 · {label}</summary>
+        <summary>{kicker ?? "용어"} · {label}</summary>
         <div className={styles.disclosureBody}>
           <div className={styles.termHeading}>
             <h4>{label}</h4>
@@ -180,7 +181,7 @@ export function PatternStudyRule({ rule, edition, background, backgroundSources,
   const references = rule.references ?? [];
   const occurrences = new Map(references.filter(reference => !reference.related).map(reference => [reference.id.split("#")[0], reference]));
   const count = rule.occurrenceCount ?? occurrences.size;
-  const stars = Math.min(count, 3);
+  const stars = patternRuleStars(rule);
   const primary = references.find(reference => reference.id === rule.primaryReferenceId);
   const hasMaterial = Boolean(primary?.material || primary?.images?.length);
   const full = edition === "basic";

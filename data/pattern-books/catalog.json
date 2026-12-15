@@ -477,5 +477,19 @@
     "examTitle": "감정평가사",
     "source": "2017~2026",
     "sectionCount": 64
+  },
+  {
+    "site": "english",
+    "id": "english",
+    "title": "공무원 영어",
+    "examTitle": "9급 공무원 영어",
+    "sectionCount": 55
+  },
+  {
+    "site": "gugeo",
+    "id": "gugeo",
+    "title": "공무원 국어",
+    "examTitle": "9급 공무원 국어",
+    "sectionCount": 63
   }
 ]
