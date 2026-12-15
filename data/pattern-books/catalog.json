@@ -389,5 +389,93 @@
     "examTitle": "공인노무사 1차",
     "source": "2017~2026",
     "sectionCount": 97
+  },
+  {
+    "site": "haengjeongsa",
+    "id": "minbeop",
+    "title": "민법",
+    "examTitle": "행정사",
+    "source": "2017~2026",
+    "sectionCount": 83
+  },
+  {
+    "site": "haengjeongsa",
+    "id": "haengjeongbeop",
+    "title": "행정법",
+    "examTitle": "행정사",
+    "source": "2017~2026",
+    "sectionCount": 72
+  },
+  {
+    "site": "haengjeongsa",
+    "id": "haengjeonghak",
+    "title": "행정학개론",
+    "examTitle": "행정사",
+    "source": "2017~2026",
+    "sectionCount": 129
+  },
+  {
+    "site": "sonhae",
+    "id": "sangbeop",
+    "title": "「상법」 보험편",
+    "examTitle": "손해평가사",
+    "source": "2017~2026",
+    "sectionCount": 59
+  },
+  {
+    "site": "sonhae",
+    "id": "nongeoeop",
+    "title": "농어업재해보험법령",
+    "examTitle": "손해평가사",
+    "source": "2017~2026",
+    "sectionCount": 41
+  },
+  {
+    "site": "sonhae",
+    "id": "nonghak",
+    "title": "농학개론(재배학·원예작물학)",
+    "examTitle": "손해평가사",
+    "source": "2017~2026",
+    "sectionCount": 49
+  },
+  {
+    "site": "gamjeong",
+    "id": "beopgyu",
+    "title": "감정평가관계법규",
+    "examTitle": "감정평가사",
+    "source": "2017~2026",
+    "sectionCount": 125
+  },
+  {
+    "site": "gamjeong",
+    "id": "gyeongje",
+    "title": "경제학원론",
+    "examTitle": "감정평가사",
+    "source": "2017~2026",
+    "sectionCount": 49
+  },
+  {
+    "site": "gamjeong",
+    "id": "minbeop",
+    "title": "민법",
+    "examTitle": "감정평가사",
+    "source": "2017~2026",
+    "sectionCount": 68
+  },
+  {
+    "site": "gamjeong",
+    "id": "budongsan",
+    "title": "부동산학원론",
+    "examTitle": "감정평가사",
+    "source": "2017~2026",
+    "sectionCount": 54
+  },
+  {
+    "site": "gamjeong",
+    "id": "hoegye",
+    "title": "회계학",
+    "examTitle": "감정평가사",
+    "source": "2017~2026",
+    "sectionCount": 64
   }
 ]
