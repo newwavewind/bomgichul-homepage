@@ -7,6 +7,7 @@ import {
   getPublicServiceSubject,
 } from "./public-service-content";
 import { parseQuestionStem } from "./exam-stem";
+import { buildExamPageDescription, buildExamQuizJsonLd } from "./seo";
 
 describe("공무원 공개 콘텐츠", () => {
   it("15개 과목의 개념과 기출이 모두 연결된다", () => {
@@ -56,5 +57,20 @@ describe("공무원 공개 콘텐츠", () => {
     const exam = getPublicServiceExam("hangjunghak", 2026, "국가직", 1)!;
     expect(exam.explanationTopic).toContain("ㄱ, ㄷ");
     expect([exam.category, exam.subcategory]).not.toContain(exam.explanationTopic);
+  });
+
+  it("복수정답 문항은 정답 목록을 싣고 설명·구조화 데이터에 모두 적는다(앱 getCorrectChoiceNos 와 같게)", () => {
+    // 행정학-2018-지방직-Q18: ①·③ 모두 정답(앱 12-15 복수정답 화면)
+    const exam = getPublicServiceExam("hangjunghak", 2018, "지방직", 18)!;
+    expect(exam.correctChoices).toEqual([1, 3]);
+    expect(buildExamPageDescription({ stem: exam.stem, correctChoice: exam.correctChoice,
+      correctChoices: exam.correctChoices, items: exam.items, explanationSummary: "해설" })).toContain("정답은 ①·③입니다.");
+    const jsonLd = buildExamQuizJsonLd({ title: "t", description: "d", path: "/p", subjectLabel: "행정학개론", year: 2018,
+      questionNo: 18, stem: exam.stem, choices: exam.items.map((item) => ({ label: item.label ?? item.key, text: item.text, key: item.key })),
+      correctChoice: String(exam.correctChoice), correctChoices: exam.correctChoices, educationalLevel: "9급", aboutName: "9급" });
+    const accepted = (jsonLd!.hasPart as { acceptedAnswer: { text: string }[] }).acceptedAnswer;
+    expect(accepted.map((answer) => answer.text.slice(0, 1))).toEqual(["①", "③"]);
+    // 하나만 정답인 문항은 그대로
+    expect(getPublicServiceExam("hangjunghak", 2018, "지방직", 17)!.correctChoices).toBeUndefined();
   });
 });

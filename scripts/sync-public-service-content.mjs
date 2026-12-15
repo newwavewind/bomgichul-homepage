@@ -115,6 +115,16 @@ function toHomepageTable(question) {
   return null;
 }
 
+/** 앱 src/data/pastExamGrade.js getCorrectChoiceNos 와 같은 규칙 */
+function correctChoiceList(question) {
+  const summary = typeof question.explanation_summary === "string" ? question.explanation_summary : "";
+  if (/전\s*항\s*정답|전\s*원\s*정답/.test(summary)) return [1, 2, 3, 4, 5];
+  const list = Array.isArray(question.correct_choices) && question.correct_choices.length
+    ? question.correct_choices
+    : Array.isArray(question.correct_choice) ? question.correct_choice : [question.correct_choice];
+  return list.map(Number).filter((n) => Number.isFinite(n));
+}
+
 function examMaterialFields(question) {
   const out = {};
   const table = toHomepageTable(question);
@@ -167,6 +177,8 @@ for (const subject of subjects) {
       ...(question.underlines?.length ? { underlines: question.underlines } : {}),
       questionType: question.question_type,
       correctChoice: question.correct_choice,
+      // 복수정답·전항정답은 앱 채점기(getCorrectChoiceNos)와 같은 정답 목록을 함께 싣는다(행정학-2018-지방직-Q18 ①·③)
+      ...(correctChoiceList(question).length > 1 ? { correctChoices: correctChoiceList(question) } : {}),
       category: question.category,
       subcategory: question.subcategory,
       explanationTopic: question.explanation_topic,

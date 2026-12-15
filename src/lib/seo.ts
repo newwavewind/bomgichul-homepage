@@ -78,28 +78,33 @@ export function buildExamPageDescription({
   category,
   stem,
   correctChoice,
+  correctChoices,
   explanationSummary,
   items,
 }: {
   category?: string;
   stem: string;
   correctChoice?: number;
+  /** 복수정답·전항정답 — 있으면 「정답은 ①·③입니다.」처럼 모두 적는다(채점과 같은 기준) */
+  correctChoices?: number[];
   explanationSummary?: string;
   items?: { key: string; label?: string; explanation?: string }[];
 }): string {
   const correctKey = correctChoice == null ? null : String(correctChoice);
   const correctItem = correctKey ? items?.find((item) => item.key === correctKey) : undefined;
-  const answerLabel = correctItem?.label || (correctChoice == null ? "" : `${correctChoice}번`);
+  const labelOf = (no: number) => items?.find((item) => item.key === String(no))?.label || `${no}번`;
+  const answerLabel = correctChoices && correctChoices.length > 1
+    ? correctChoices.length >= 5 ? "전항정답" : correctChoices.map(labelOf).join("·")
+    : correctItem?.label || (correctChoice == null ? "" : `${correctChoice}번`);
   const explanation = stripMath(
     explanationSummary?.trim() ||
     correctItem?.explanation?.trim() ||
     items?.find((item) => item.explanation?.trim())?.explanation?.trim() ||
     "정답과 선지별 해설을 제공합니다.",
   );
-  const answerText =
-    answerLabel && !explanation.includes(`정답은 ${answerLabel}`)
-      ? `정답은 ${answerLabel}입니다.`
-      : "";
+  const answerText = !answerLabel || explanation.includes(`정답은 ${answerLabel}`)
+    ? ""
+    : answerLabel === "전항정답" ? "모든 보기를 정답으로 처리한 문항입니다." : `정답은 ${answerLabel}입니다.`;
 
   return truncateDescription(
     [category ? `${category} ·` : "", stem, answerText, explanation]

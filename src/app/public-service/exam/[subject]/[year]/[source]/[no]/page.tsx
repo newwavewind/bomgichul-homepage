@@ -52,6 +52,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       category: exam.category,
       stem: exam.stem,
       correctChoice: exam.correctChoice,
+      correctChoices: exam.correctChoices,
       explanationSummary: exam.explanationSummary,
       items: exam.items,
     }),
@@ -104,6 +105,7 @@ export default async function PublicServiceExamDetailPage({ params }: Props) {
       key: item.key,
     })),
     correctChoice: String(exam.correctChoice ?? ""),
+    correctChoices: exam.correctChoices,
     educationalLevel: "9급 공무원 시험",
     aboutName: `9급 공무원 ${data.subject.label}`,
   });

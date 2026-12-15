@@ -569,6 +569,7 @@ export function trackExamDetailMetadata(
       category: exam.category,
       stem: subjective ? [exam.prompt, exam.passage].filter(Boolean).join(" ") : stemWithTranscript(exam),
       correctChoice: exam.correctChoice,
+      correctChoices: exam.correctChoices,
       explanationSummary: subjective
         ? (exam.blanks ?? [])
             .map((blank) => `${blank.label} ${blank.answer}`)
@@ -640,6 +641,7 @@ export async function TrackExamDetailPage({
       key: item.key,
     })),
     correctChoice: String(exam.correctChoice ?? ""),
+    correctChoices: exam.correctChoices,
     educationalLevel: track.educationalLevel,
     aboutName: `${track.aboutName} ${data.subject.label}`,
   });
