@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 
 const directory = new URL("../data/pattern-books/", import.meta.url);
-const sites = ["history", "public-service", "real-estate", "police", "firefighter", "social-worker"];
+const sites = ["history", "public-service", "real-estate", "police", "firefighter", "social-worker", "housing", "nomusa"];
 const editions = readdirSync(directory)
   .filter(name => name.endsWith(".json.gz"))
   .map(name => {

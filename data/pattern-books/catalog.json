@@ -317,5 +317,77 @@
     "examTitle": "사회복지사 1급",
     "source": "2017~2026",
     "sectionCount": 41
+  },
+  {
+    "site": "housing",
+    "id": "facilities",
+    "title": "공동주택시설개론",
+    "examTitle": "주택관리사보 1차",
+    "source": "2016~2026",
+    "sectionCount": 87
+  },
+  {
+    "site": "housing",
+    "id": "civil-law",
+    "title": "민법",
+    "examTitle": "주택관리사보 1차",
+    "source": "2016~2026",
+    "sectionCount": 83
+  },
+  {
+    "site": "housing",
+    "id": "accounting",
+    "title": "회계원리",
+    "examTitle": "주택관리사보 1차",
+    "source": "2016~2026",
+    "sectionCount": 39
+  },
+  {
+    "site": "nomusa",
+    "id": "gyeongyeong",
+    "title": "경영학개론",
+    "examTitle": "공인노무사 1차",
+    "source": "2017~2026",
+    "sectionCount": 82
+  },
+  {
+    "site": "nomusa",
+    "id": "gyeongje",
+    "title": "경제학원론",
+    "examTitle": "공인노무사 1차",
+    "source": "2017~2026",
+    "sectionCount": 54
+  },
+  {
+    "site": "nomusa",
+    "id": "nodong1",
+    "title": "노동법(1)",
+    "examTitle": "공인노무사 1차",
+    "source": "2017~2026",
+    "sectionCount": 82
+  },
+  {
+    "site": "nomusa",
+    "id": "nodong2",
+    "title": "노동법(2)",
+    "examTitle": "공인노무사 1차",
+    "source": "2017~2026",
+    "sectionCount": 70
+  },
+  {
+    "site": "nomusa",
+    "id": "minbeop",
+    "title": "민법",
+    "examTitle": "공인노무사 1차",
+    "source": "2017~2026",
+    "sectionCount": 99
+  },
+  {
+    "site": "nomusa",
+    "id": "sahoeboheom",
+    "title": "사회보험법",
+    "examTitle": "공인노무사 1차",
+    "source": "2017~2026",
+    "sectionCount": 97
   }
 ]
