@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { PastExamPdfSearch } from "@/components/platform/PastExamPdfSearch";
 import { PersonalHomeGate } from "@/components/platform/PersonalHomeGate";
 import {
@@ -183,7 +182,7 @@ export function PlatformHome() {
   return (
     <div className="relative overflow-hidden bg-white px-4 py-10 md:py-16">
       <div className="relative mx-auto max-w-[var(--page-max-width)]">
-        <section className="relative isolate mx-auto max-w-5xl overflow-hidden rounded-2xl bg-white px-5 py-8 dark:bg-cream shadow-[0_24px_70px_rgba(0,0,0,0.1)] sm:px-8 sm:py-10 md:px-12 md:py-12" aria-labelledby="platform-home-heading">
+        <section className="relative isolate mx-auto mb-10 max-w-5xl overflow-hidden rounded-2xl bg-white px-5 py-8 dark:bg-cream shadow-[0_24px_70px_rgba(0,0,0,0.1)] sm:px-8 sm:py-10 md:px-12 md:py-12" aria-labelledby="platform-home-heading">
           <div className="pointer-events-none absolute -right-14 -top-20 size-56 rounded-full bg-[#b5d9ff]/40 blur-2xl" aria-hidden />
           <div className="pointer-events-none absolute bottom-0 right-0 h-1.5 w-28 bg-ios-blue" aria-hidden />
           <div className="relative max-w-4xl">
@@ -196,15 +195,6 @@ export function PlatformHome() {
             </p>
           </div>
         </section>
-
-        <nav aria-label="무료 학습 자료" className="mx-auto flex min-h-10 max-w-5xl flex-wrap items-center justify-center gap-x-5 px-2 text-body-sm font-medium text-carbon">
-          <Link href="/exam/realestate/2026/1" className="underline-offset-4 hover:underline">
-            대표 기출 해설 <span aria-hidden="true">›</span>
-          </Link>
-          <Link href="/pattern-books" className="underline-offset-4 hover:underline">
-            무료 패턴 기본서 <span aria-hidden="true">›</span>
-          </Link>
-        </nav>
 
         <HomeExamSelection exams={visibleExams} />
 
