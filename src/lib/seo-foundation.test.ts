@@ -53,7 +53,9 @@ describe("search engine foundations", () => {
       if (!isPublicExamVisible(entry.site)) continue;
       const path = new URL(`../../data/pattern-books/${entry.site}--${entry.id}.json.gz`, import.meta.url);
       const book: PatternBook = JSON.parse(gunzipSync(readFileSync(path)).toString("utf8"));
-      expected.add(`${SITE_URL}${patternBookHref(book.site)}`);
+      if (patternBookCatalog.filter(other => other.site === book.site).length > 1) {
+        expected.add(`${SITE_URL}${patternBookHref(book.site)}`);
+      }
       expected.add(`${SITE_URL}${patternBookHref(book.site, book.id)}`);
       for (const [index, volume] of book.volumes.entries()) {
         if (!isFreePatternVolume(index)) continue;

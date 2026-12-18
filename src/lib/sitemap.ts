@@ -496,10 +496,10 @@ export function buildStaticSitemapGroup(group: SitemapGroup): MetadataRoute.Site
     const entries = [{ url: `${SITE_URL}${patternBookHref()}` }];
     for (const book of patternBookCatalog) {
       if (!isPublicExamVisible(book.site)) continue;
-      entries.push(
-        { url: `${SITE_URL}${patternBookHref(book.site)}` },
-        { url: `${SITE_URL}${patternBookHref(book.site, book.id)}` },
-      );
+      if (patternBookCatalog.filter(entry => entry.site === book.site).length > 1) {
+        entries.push({ url: `${SITE_URL}${patternBookHref(book.site)}` });
+      }
+      entries.push({ url: `${SITE_URL}${patternBookHref(book.site, book.id)}` });
       for (const [index, ids] of book.sectionIdsByVolume.entries()) {
         if (!isFreePatternVolume(index)) continue;
         for (const id of ids) {
