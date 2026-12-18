@@ -290,7 +290,7 @@ function getNamespacedTrackUrls(
   return urls;
 }
 
-function getTrackLearningUrls(group: Exclude<SitemapGroup, "core" | "real-estate">) {
+function getTrackLearningUrls(group: Exclude<SitemapGroup, "core" | "real-estate" | "pattern-books">) {
   switch (group) {
     case "public-service":
       return getNamespacedTrackUrls(
