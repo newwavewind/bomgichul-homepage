@@ -100,12 +100,14 @@ import { hasPublicListingContent } from "@/lib/exam-track/public-listing-content
 import type { ExamTrackExam } from "@/lib/exam-track/types";
 import type { CommunityScope } from "@/types/database";
 import { isPublicExamVisible } from "@/lib/public-exam-visibility";
+import { isFreePatternVolume, patternBookCatalog, patternBookHref } from "@/lib/pattern-books/catalog";
 
 type SitemapEntry = MetadataRoute.Sitemap[number];
 type ExamRenderCheck = Pick<ExamTrackExam, "kind" | "stem" | "prompt" | "blanks">;
 
 const ALL_SITEMAP_GROUPS = [
   "core",
+  "pattern-books",
   "real-estate",
   "public-service",
   "police",
@@ -489,6 +491,24 @@ function uniqueEntries(entries: MetadataRoute.Sitemap): MetadataRoute.Sitemap {
 export function buildStaticSitemapGroup(group: SitemapGroup): MetadataRoute.Sitemap {
   if (!isPublicExamVisible(group)) return [];
   if (group === "core") return CORE_PAGES;
+
+  if (group === "pattern-books") {
+    const entries = [{ url: `${SITE_URL}${patternBookHref()}` }];
+    for (const book of patternBookCatalog) {
+      if (!isPublicExamVisible(book.site)) continue;
+      entries.push(
+        { url: `${SITE_URL}${patternBookHref(book.site)}` },
+        { url: `${SITE_URL}${patternBookHref(book.site, book.id)}` },
+      );
+      for (const [index, ids] of book.sectionIdsByVolume.entries()) {
+        if (!isFreePatternVolume(index)) continue;
+        for (const id of ids) {
+          entries.push({ url: `${SITE_URL}${patternBookHref(book.site, book.id, id)}` });
+        }
+      }
+    }
+    return uniqueEntries(entries);
+  }
 
   if (group === "real-estate") {
     return uniqueEntries([

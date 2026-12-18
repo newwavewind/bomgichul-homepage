@@ -1,7 +1,8 @@
 import { readDataFile } from "@/lib/server-data";
 import { pcJson } from "@/lib/pc-access/session";
 import { patternBookAccess } from "@/lib/pattern-books/access";
-import { isFreePatternVolume, readPatternBook } from "@/lib/pattern-books/content";
+import { isFreePatternVolume } from "@/lib/pattern-books/catalog";
+import { readPatternBook } from "@/lib/pattern-books/content";
 
 const imageFormats: Record<string, string> = {
   webp: "image/webp",

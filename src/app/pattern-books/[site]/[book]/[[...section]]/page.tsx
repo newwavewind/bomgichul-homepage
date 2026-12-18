@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { PatternBookCover, PatternBookReader } from "@/components/pattern-books/PatternBook";
 import { canLinkPcSubject } from "@/lib/pc-access/catalog";
 import { pcStudyPlanPath } from "@/lib/pc-access/study-context";
-import { findPatternBook, patternBookCatalog, patternBookHref } from "@/lib/pattern-books/catalog";
+import { isFreePatternVolume, patternBookCatalog, patternBookHref } from "@/lib/pattern-books/catalog";
+import { isPublicExamVisible } from "@/lib/public-exam-visibility";
+import { buildPageMetadata } from "@/lib/seo";
 import { patternBookAccess } from "@/lib/pattern-books/access";
 import { patternBookContents, patternEdition, patternSectionForViewer, readPatternBook } from "@/lib/pattern-books/content";
 import { patternReadingSpread } from "@/lib/pattern-books/reading";
@@ -17,10 +19,30 @@ type Props = {
   searchParams: Promise<{ edition?: string | string[] }>;
 };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { site, book } = await params;
-  const entry = findPatternBook(site, book);
-  return { title: entry ? `${entry.title} · 패턴 기본서` : "패턴 기본서", robots: { index: false, follow: true } };
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const [{ site, book: id, section }, { edition }] = await Promise.all([params, searchParams]);
+  if (section && section.length !== 1) notFound();
+  const book = await readPatternBook(site, id);
+  if (!book) notFound();
+
+  const sectionId = section?.[0];
+  const volumeIndex = sectionId
+    ? book.volumes.findIndex(volume => volume.sections.some(entry => entry.id === sectionId))
+    : -1;
+  const currentSection = sectionId
+    ? book.volumes[volumeIndex]?.sections.find(entry => entry.id === sectionId)
+    : undefined;
+  if (sectionId && !currentSection) notFound();
+
+  return buildPageMetadata({
+    title: currentSection
+      ? `${currentSection.title} · ${book.title} 패턴 기본서`
+      : `${book.examTitle} ${book.title} · 패턴 기본서`,
+    description: `${book.examTitle} ${book.title} 패턴 기본서${currentSection ? `의 ${currentSection.title} 절` : "의 목차와 무료 본문"}입니다.`,
+    path: patternBookHref(site, id, sectionId),
+    noIndex: !isPublicExamVisible(site) || (Boolean(sectionId) && !isFreePatternVolume(volumeIndex))
+      || patternEdition(edition) !== "basic",
+  });
 }
 
 export default async function PatternBookPage({ params, searchParams }: Props) {

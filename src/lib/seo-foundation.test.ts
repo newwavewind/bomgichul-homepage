@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
 import robots from "@/app/robots";
 import { SITE_URL } from "@/lib/constants";
@@ -11,6 +13,9 @@ import {
   sitemapChildUrl,
 } from "@/lib/sitemap";
 import { hasPublicListingContent } from "@/lib/exam-track/public-listing-content";
+import { isFreePatternVolume, patternBookCatalog, patternBookHref } from "@/lib/pattern-books/catalog";
+import type { PatternBook } from "@/lib/pattern-books/types";
+import { isPublicExamVisible } from "@/lib/public-exam-visibility";
 
 vi.mock("@/lib/exam-track/public-listing-content", () => ({ hasPublicListingContent: vi.fn() }));
 vi.mock("@/lib/supabase/env", () => ({ isSupabaseConfigured: () => false }));
@@ -39,6 +44,25 @@ describe("search engine foundations", () => {
     expect(organization.sameAs).toContain(
       "https://apps.apple.com/kr/app/id6815671838",
     );
+  });
+
+  it("lists only the canonical public pattern book pages, including every free section", () => {
+    expect(renderSitemapIndex()).toContain(sitemapChildUrl("pattern-books"));
+    const expected = new Set([`${SITE_URL}${patternBookHref()}`]);
+    for (const entry of patternBookCatalog) {
+      if (!isPublicExamVisible(entry.site)) continue;
+      const path = new URL(`../../data/pattern-books/${entry.site}--${entry.id}.json.gz`, import.meta.url);
+      const book: PatternBook = JSON.parse(gunzipSync(readFileSync(path)).toString("utf8"));
+      expected.add(`${SITE_URL}${patternBookHref(book.site)}`);
+      expected.add(`${SITE_URL}${patternBookHref(book.site, book.id)}`);
+      for (const [index, volume] of book.volumes.entries()) {
+        if (!isFreePatternVolume(index)) continue;
+        for (const section of volume.sections) {
+          expected.add(`${SITE_URL}${patternBookHref(book.site, book.id, section.id)}`);
+        }
+      }
+    }
+    expect(buildStaticSitemapGroup("pattern-books").map(entry => entry.url).sort()).toEqual([...expected].sort());
   });
 
   it("uses each exam's canonical archive path in the sitemap", () => {

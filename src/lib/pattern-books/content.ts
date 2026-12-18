@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { readDataJsonGzOrThrow } from "../server-data";
-import { findPatternBook } from "./catalog";
+import { findPatternBook, isFreePatternVolume } from "./catalog";
 import { patternRuleStars } from "./reading";
 import type {
   PatternBook, PatternBookContents, PatternEdition, PatternExamReference, PatternRule, PatternSaryo,
@@ -16,10 +16,6 @@ export const readPatternBook = cache(async (site: string, id: string): Promise<P
 
 export function patternEdition(value: string | string[] | undefined): PatternEdition {
   return value === "week" || value === "month" ? value : "basic";
-}
-
-export function isFreePatternVolume(volumeIndex: number) {
-  return volumeIndex === 0;
 }
 
 function primaryExamIds(references: readonly PatternExamReference[] = []) {

@@ -12,7 +12,11 @@ const editions = readdirSync(directory)
     if (name !== `${site}--${id}.json.gz` || !sites.includes(site) || !title || !examTitle) {
       throw new Error(`Invalid book metadata in ${name}`);
     }
-    return { site, id, title, examTitle, source, sectionCount: volumes.flatMap(volume => volume.sections).length };
+    return {
+      site, id, title, examTitle, source,
+      sectionCount: volumes.flatMap(volume => volume.sections).length,
+      sectionIdsByVolume: volumes.map(volume => volume.sections.map(section => section.id)),
+    };
   }).sort((a, b) => sites.indexOf(a.site) - sites.indexOf(b.site) ||
     a.title.localeCompare(b.title, "ko") || (a.source ?? "").localeCompare(b.source ?? "", "ko"));
 

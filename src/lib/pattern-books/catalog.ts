@@ -7,9 +7,14 @@ export type PatternBookEntry = {
   examTitle: string;
   source?: string;
   sectionCount: number;
+  sectionIdsByVolume: readonly (readonly string[])[];
 };
 
 export const patternBookCatalog: readonly PatternBookEntry[] = catalogue;
+
+export function isFreePatternVolume(volumeIndex: number) {
+  return volumeIndex === 0;
+}
 
 export function patternBookHref(site?: string, book?: string, section?: string) {
   const segments = [site, book, section].filter((value): value is string => Boolean(value));

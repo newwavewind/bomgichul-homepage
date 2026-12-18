@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { PastExamPdfSearch } from "@/components/platform/PastExamPdfSearch";
 import { PersonalHomeGate } from "@/components/platform/PersonalHomeGate";
 import {
@@ -197,6 +198,15 @@ export function PlatformHome() {
         </section>
 
         <HomeExamSelection exams={visibleExams} />
+
+        <nav aria-label="무료 학습 자료" className="mx-auto mb-10 flex max-w-5xl flex-wrap justify-center gap-x-6 gap-y-3 border-t border-mist px-2 pt-5 text-body-sm font-medium text-carbon">
+          <Link href="/exam/realestate/2026/1" className="underline-offset-4 hover:underline">
+            대표 기출 해설 <span aria-hidden="true">›</span>
+          </Link>
+          <Link href="/pattern-books" className="underline-offset-4 hover:underline">
+            무료 패턴 기본서 <span aria-hidden="true">›</span>
+          </Link>
+        </nav>
 
         <AdRail coupang spacingClassName="mx-auto mb-10 max-w-5xl" />
 

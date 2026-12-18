@@ -13,6 +13,7 @@ import {
 import { PdfDownloadButton } from "@/components/exam/PdfDownloadButton";
 import { MockExamHistoryLoader } from "@/components/exam/MockExamHistoryLoader";
 import { absoluteUrl } from "@/lib/seo";
+import { plainCopyText } from "@/lib/study-text";
 
 const VALID_SUBJECTS = EXAM_SUBJECTS.map((s) => s.value);
 
@@ -42,7 +43,7 @@ export async function generateMetadata({
 
   const label = ARCHIVE_SUBJECT_MAP[subject];
   const title = `${year}년 공인중개사 ${label} 기출문제`;
-  const description = `${year}년 공인중개사 ${label} 기출문제 전체 문항의 정답과 해설을 확인하세요.`;
+  const description = `${year}년 공인중개사 ${label} 기출문제의 단원별 출제와 대표 해설을 확인하고, 각 문항에서 선지별 해설을 읽어 보세요.`;
 
   return {
     title,
@@ -67,6 +68,18 @@ export default async function ExamYearPage({ params }: ExamYearPageProps) {
   const questions = getExamQuestionsForYear(subject, year);
   if (questions.length === 0) notFound();
 
+  const categoryCounts = new Map<string, number>();
+  for (const { category } of questions) {
+    if (category) categoryCounts.set(category, (categoryCounts.get(category) ?? 0) + 1);
+  }
+  const categories = [...categoryCounts.entries()].sort(([, a], [, b]) => b - a);
+  const sample = questions.find(question =>
+    question.free && question.questionType !== "composite" &&
+    question.correctChoice && (question.correctChoices?.length ?? 1) === 1 &&
+    question.items.some(item => item.key === question.correctChoice && item.explanation?.trim())
+  );
+  const explanation = sample?.items.find(item => item.key === sample.correctChoice);
+
   return (
     <div className="px-4 py-8 md:py-12">
       <div className="mx-auto max-w-[var(--page-max-width)]">
@@ -86,6 +99,31 @@ export default async function ExamYearPage({ params }: ExamYearPageProps) {
             </Link>
             <PdfDownloadButton subject={subject} year={year} />
           </div>
+        </div>
+
+        <div className="mb-8 grid gap-4 md:grid-cols-2">
+          {categories.length > 0 && (
+            <section className="rounded-xl border border-mist bg-paper p-4 sm:p-5">
+              <h2 className="font-semibold text-ink">단원별 출제</h2>
+              <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-body-sm text-smoke">
+                {categories.map(([category, count]) => (
+                  <li key={category}>{category} <strong className="text-ink">{count}문항</strong></li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {sample && explanation && (
+            <section className="rounded-xl border border-mist bg-paper p-4 sm:p-5">
+              <h2 className="font-semibold text-ink">대표 기출 해설</h2>
+              <p className="mt-2 text-body-sm text-smoke">
+                {sample.questionNo}번 · 정답 {explanation.label}
+              </p>
+              <p className="mt-1 text-body-sm leading-relaxed text-ink">{plainCopyText(explanation.explanation)}</p>
+              <Link href={`/exam/${subject}/${year}/${sample.questionNo}`} className="mt-3 inline-block text-body-sm font-semibold text-carbon underline underline-offset-4">
+                문제와 선지별 해설 보기
+              </Link>
+            </section>
+          )}
         </div>
 
         <MockExamHistoryLoader subject={subject} year={year} />
