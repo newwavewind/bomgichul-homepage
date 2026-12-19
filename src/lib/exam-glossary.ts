@@ -1,10 +1,9 @@
 import "server-only";
 
 import glossary from "@/data/exam-glossary-terms.json";
-import { semusaGlossaryTerms } from "@/lib/semusa-glossary";
 import type { CommunityScope } from "@/types/database";
 
-export type ChoiceGlossary = { terms: string[]; firstDefinition?: string; definitions?: Record<string, string> };
+export type ChoiceGlossary = { terms: string[]; firstDefinition?: string };
 type GlossaryByChoice = Record<string, ChoiceGlossary>;
 type ChoiceText = { key: string; text: string; explanation?: string };
 type Vocabulary = { term: string; meaning: string };
@@ -28,7 +27,6 @@ export async function examGlossaryTerms(
   choices: ChoiceText[],
   vocabulary: Vocabulary[] = [],
 ): Promise<GlossaryByChoice> {
-  if (scope === "semusa") return semusaGlossaryTerms(examId, choices);
   const entry = glossaryByExam[examId];
   if (!entry && !vocabulary.length) return {};
 

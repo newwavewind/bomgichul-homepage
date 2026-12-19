@@ -40,7 +40,7 @@ import {
 } from "@/lib/public-service-content";
 import { getSananSubject, SANAN_SUBJECT_IDS } from "@/lib/sanan-content";
 import { getSemusaSubject, SEMUSA_SUBJECT_IDS } from "@/lib/semusa-content";
-import { semusaChoiceFixes } from "@/lib/semusa-glossary";
+import { readPcGlossaryLabels, readPcQuestionTraps } from "@/lib/pc-access/question-study";
 import {
   getSocialWorkerSubject,
   SOCIAL_WORKER_SUBJECT_IDS,
@@ -525,8 +525,7 @@ async function questionGlossary(location: PcQuestionLocation) {
   const items = (exam.items ?? []).map(item => ({ ...item, text: item.text ?? "" }));
   const entries = await examGlossaryTerms(scope, id, items, exam.vocab);
   const definition = (entry: ChoiceGlossary, term: string) =>
-    Promise.resolve(entry.definitions?.[term]
-      || (entry.terms[0] === term ? entry.firstDefinition : null)
+    Promise.resolve((entry.terms[0] === term ? entry.firstDefinition : null)
       || exam.vocab?.find(item => item.term === term)?.meaning
       || findExamGlossaryDefinition(scope, term));
   return { entries, definition };
@@ -563,10 +562,19 @@ export async function getDailyExplanation(slug: string, daily: DailyQuestion): P
     sources: [...(item.sources ?? []), ...(verified[item.key] ?? [])],
   }));
   const scope = scopeFromPathname(daily.href);
-  const [glossaryByChoice, corrections] = await Promise.all([
-    examGlossaryTerms(scope, examId, items, exam.vocab),
-    scope === "semusa" ? semusaChoiceFixes(examId, items) : undefined,
+  // 재활용하는 PC Pro 데이터는 문항별 조각으로 읽는다. 매일 10문제에는
+  // 용어 이름만 내려 보내고, 용어의 정의는 기존 권한 확인 경로에서 가져온다.
+  const glossaryOffers = pcQuestionOffers(daily.href);
+  const [glossaryByChoice, traps] = await Promise.all([
+    scope === "semusa"
+      ? readPcGlossaryLabels(daily.href).then(labels =>
+          Object.fromEntries(Object.entries(labels).map(([key, terms]) => [key, { terms }])))
+      : examGlossaryTerms(scope, examId, items, exam.vocab),
+    scope === "semusa" && glossaryOffers[0]
+      ? readPcQuestionTraps(glossaryOffers[0].id, daily.href)
+      : [],
   ]);
+  const correctionById = new Map(traps.map(trap => [trap.id, trap]));
   const question: SeoExplanationQuestion = {
     year: exam.year,
     questionNo,
@@ -579,10 +587,13 @@ export async function getDailyExplanation(slug: string, daily: DailyQuestion): P
     examDate: exam.examDate,
     lawVersions: exam.lawVersions,
     explanationSummary: exam.explanationSummary,
-    items: corrections ? items.map((item) => ({ ...item, correction: corrections[item.key] })) : items,
+    items: traps.length ? items.map((item) => {
+      const correction = correctionById.get(`${examId}::${item.key}`);
+      if (item.answer !== "X" || !correction?.wrong || item.text.split(correction.wrong).length !== 2) return item;
+      return { ...item, correction: { wrong: correction.wrong, right: correction.right } };
+    }) : items,
     comboChoices: toExamOxCombos(exam.comboChoices, Number(exam.correctChoice)),
   };
-  const glossaryOffers = pcQuestionOffers(daily.href);
   return { question, glossaryOffers, glossaryByChoice: glossaryOffers.length
     ? Object.fromEntries(Object.entries(glossaryByChoice).map(([key, entry]) => [key, { terms: entry.terms }]))
     : glossaryByChoice };
