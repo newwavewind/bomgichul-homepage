@@ -1,6 +1,8 @@
 import { cache } from "react";
 import type { User } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth";
+import { reportDeviceLabel } from "@/lib/app-report-device";
 import { CATEGORY_MAP } from "@/lib/constants";
 import type { PostCategory } from "@/types/database";
 import { kstDayBounds, toKstDateKey } from "@/lib/site-visits";
@@ -360,6 +362,7 @@ export type AdminPostRow = {
   title: string;
   category: PostCategory;
   categoryLabel: string;
+  deviceLabel: string | null;
   communityScope: string;
   authorNickname: string;
   viewCount: number;
@@ -420,6 +423,7 @@ export async function getAdminPosts(options: {
   pageSize: number;
   totalPages: number;
 }> {
+  await requireAdmin();
   const page = Math.max(1, options.page ?? 1);
   const pageSize = options.pageSize ?? 30;
   const from = (page - 1) * pageSize;
@@ -449,6 +453,10 @@ export async function getAdminPosts(options: {
     return { rows: [], total, page, pageSize, totalPages };
   }
 
+  const reportIds = data
+    .filter((row) => row.category === "bug" || row.category === "feedback")
+    .map((row) => row.id);
+  const devices = await getAdminReportDevices(admin, reportIds);
   const rows = data.map((row) => {
     const profile = Array.isArray(row.profiles)
       ? row.profiles[0]
@@ -461,6 +469,9 @@ export async function getAdminPosts(options: {
       title: row.title,
       category,
       categoryLabel: CATEGORY_MAP[category] ?? category,
+      deviceLabel: category === "bug" || category === "feedback"
+        ? reportDeviceLabel(devices.get(row.id))
+        : null,
       communityScope: row.community_scope ?? "real_estate",
       authorNickname: profile?.nickname ?? "익명",
       viewCount: row.view_count,
@@ -470,6 +481,22 @@ export async function getAdminPosts(options: {
   });
 
   return { rows, total, page, pageSize, totalPages };
+}
+
+async function getAdminReportDevices(
+  admin: ReturnType<typeof getAdminClient>,
+  postIds: string[],
+) {
+  const devices = new Map<string, string>();
+  if (postIds.length === 0) return devices;
+
+  const { data, error } = await admin
+    .from("app_report_devices")
+    .select("post_id, device")
+    .in("post_id", postIds);
+  if (error) console.warn("제보 기기 조회 실패", error.code);
+  for (const row of data ?? []) devices.set(row.post_id, row.device);
+  return devices;
 }
 
 export type AdminPremiumRow = {

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getAdminPosts } from "@/lib/admin";
-import { AdminTable, formatDateTime } from "@/components/admin/AdminUi";
+import { AdminTable, formatDateTime, formatReportDevice } from "@/components/admin/AdminUi";
 import { AdminPostDeleteButton } from "@/components/admin/AdminPostDeleteButton";
 import { Pagination } from "@/components/board/Pagination";
 import { ElevatedCard } from "@/components/ui/Card";
@@ -39,8 +39,8 @@ export default async function AdminCommunityPage({
         ) : (
           <>
             <AdminTable
-              headers={["트랙", "카테고리", "제목", "작성자", "조회", "답글", "등록일", ""]}
-              mobilePrimaryIndex={2}
+              headers={["트랙", "카테고리", "기기", "제목", "작성자", "조회", "답글", "등록일", ""]}
+              mobilePrimaryIndex={3}
               rows={posts.map((p) => {
                 const scope = isValidCommunityScope(p.communityScope)
                   ? p.communityScope
@@ -49,6 +49,7 @@ export default async function AdminCommunityPage({
                 return [
                   scope,
                   p.categoryLabel,
+                  formatReportDevice(p.deviceLabel),
                   <span
                     key={`title-${p.id}`}
                     className="inline-flex max-w-md items-center gap-2"

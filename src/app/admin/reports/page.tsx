@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getAdminPosts } from "@/lib/admin";
-import { AdminTable, formatDateTime } from "@/components/admin/AdminUi";
+import { AdminTable, formatDateTime, formatReportDevice } from "@/components/admin/AdminUi";
 import { AdminPostDeleteButton } from "@/components/admin/AdminPostDeleteButton";
 import { Pagination } from "@/components/board/Pagination";
 import { ElevatedCard } from "@/components/ui/Card";
@@ -29,7 +29,7 @@ export default async function AdminReportsPage({
           오류 신고 · 피드백
         </SectionHeading>
         <p className="font-display text-body-sm text-smoke">
-          앱에서 자동 전송된 제보와 피드백 글입니다. 클릭하면 본문을 확인할 수 있습니다.
+          앱이 보낸 정보로 기기 종류를 추정합니다. 안드로이드 기기 중 갤럭시로 확인되는 경우만 따로 표시합니다.
           {total > 0 ? ` · 총 ${total}건` : null}
         </p>
       </div>
@@ -42,8 +42,8 @@ export default async function AdminReportsPage({
         ) : (
           <>
             <AdminTable
-              headers={["트랙", "유형", "제목", "작성자", "조회", "답글", "등록일", ""]}
-              mobilePrimaryIndex={2}
+              headers={["트랙", "유형", "기기", "제목", "작성자", "조회", "답글", "등록일", ""]}
+              mobilePrimaryIndex={3}
               rows={posts.map((p) => {
                 const scope = isValidCommunityScope(p.communityScope)
                   ? p.communityScope
@@ -52,6 +52,7 @@ export default async function AdminReportsPage({
                 return [
                   scope,
                   p.categoryLabel,
+                  formatReportDevice(p.deviceLabel),
                   <span
                     key={`title-${p.id}`}
                     className="inline-flex max-w-md items-center gap-2"

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { detectReportDevice } from "@/lib/app-report-device";
 import {
   createAdminClient,
   ensureAppReportAuthorId,
@@ -68,6 +69,19 @@ export async function POST(request: Request) {
 
     if (error) {
       return json({ error: error.message }, 500);
+    }
+
+    // 글은 이미 등록됐다. 기기 저장 실패로 앱이 같은 글을 다시 보내지 않게 한다.
+    const device = detectReportDevice(request.headers);
+    if (device) {
+      try {
+        const { error: deviceError } = await admin
+          .from("app_report_devices")
+          .insert({ post_id: data.id, device });
+        if (deviceError) console.warn("제보 기기 저장 실패", deviceError.code);
+      } catch {
+        console.warn("제보 기기 저장 실패");
+      }
     }
 
     const communityPath = communityBaseHref(communityScope);

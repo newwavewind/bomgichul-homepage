@@ -11,6 +11,18 @@ export function formatDateTimeShort(iso: string | null): string {
   return formatKstDateTimeShort(iso);
 }
 
+export function formatReportDevice(label: string | null) {
+  if (!label) return "—";
+  return (
+    <span
+      key="device"
+      className={`whitespace-nowrap ${label === "확인 불가" ? "text-fog" : "font-medium"}`}
+    >
+      {label}
+    </span>
+  );
+}
+
 export function AdminTable({
   headers,
   rows,
