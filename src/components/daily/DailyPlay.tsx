@@ -641,7 +641,7 @@ export function DailyPlay({
         ) : (
           <Link
             href={rankedDailyHref}
-            className={`flex items-center justify-center rounded-lg px-2 py-2 ${mode === "ranked" ? "bg-[#007AFF] text-white" : "text-smoke hover:bg-white"}`}
+            className={`flex items-center justify-center rounded-lg px-2 py-2 ${mode === "ranked" ? "bg-[#007AFF] text-white" : "text-smoke hover:bg-paper"}`}
           >
             오늘의 10문제
           </Link>
@@ -649,7 +649,7 @@ export function DailyPlay({
         {nextReview ? (
           <Link
             href={nextReview.href}
-            className={`flex items-center justify-center rounded-lg px-2 py-2 ${mode === "review" ? "bg-[#007AFF] text-white" : "text-[color:light-dark(#0066D6,var(--color-carbon))] hover:bg-white"}`}
+            className={`flex items-center justify-center rounded-lg px-2 py-2 ${mode === "review" ? "bg-[#007AFF] text-white" : "text-[color:light-dark(#0066D6,var(--color-carbon))] hover:bg-paper"}`}
           >
             <span>
               {nextReview.label}
@@ -666,7 +666,7 @@ export function DailyPlay({
         )}
         <Link
           href={`/${exam}/daily/wrong?subject=${encodeURIComponent(subjectId)}`}
-          className="flex items-center justify-center rounded-lg px-2 py-2 text-smoke hover:bg-white"
+          className="flex items-center justify-center rounded-lg px-2 py-2 text-smoke hover:bg-paper"
         >
           특별한 오답노트
         </Link>
@@ -681,7 +681,7 @@ export function DailyPlay({
         <BackLink href={backHref}>
           {label} · {subjectLabel}
         </BackLink>
-        <section className="rounded-[28px] border border-white/80 bg-white/75 px-3 py-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:px-5 md:px-7 md:py-7">
+        <section className="rounded-[28px] border border-mist bg-paper px-3 py-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:px-5 md:px-7 md:py-7">
           {isArchive || mode === "review" || mode === "practice" ? (
             <p className="mt-2 text-sm leading-6 text-smoke first:mt-0">
               {isArchive
@@ -693,7 +693,7 @@ export function DailyPlay({
           ) : null}
           {/* 채점 뒤엔 이 소개·메뉴가 학습 리포트 아래로 내려간다(rotationIntro). */}
           {!challenge && step !== "result" ? (
-            <section className="mt-4 rounded-2xl border border-black/10 bg-white p-3 first:mt-0 sm:p-3.5">
+            <section className="mt-4 rounded-2xl border border-mist bg-paper p-3 first:mt-0 sm:p-3.5">
               {rotationIntro}
             </section>
           ) : null}
@@ -709,7 +709,7 @@ export function DailyPlay({
                     role="tab"
                     aria-selected={rankBoard === "today"}
                     onClick={() => setRankBoard("today")}
-                    className={`rounded-full px-3 py-1.5 text-sm font-semibold ${rankBoard === "today" ? "bg-white text-ink shadow-sm" : "text-fog"}`}
+                    className={`rounded-full px-3 py-1.5 text-sm font-semibold ${rankBoard === "today" ? "bg-paper text-ink shadow-sm" : "text-fog"}`}
                   >
                     {isArchive ? formatKoreanDate(dateKey) : "오늘 순위"}
                   </button>
@@ -718,7 +718,7 @@ export function DailyPlay({
                     role="tab"
                     aria-selected={rankBoard === "total"}
                     onClick={() => setRankBoard("total")}
-                    className={`rounded-full px-3 py-1.5 text-sm font-semibold ${rankBoard === "total" ? "bg-white text-ink shadow-sm" : "text-fog"}`}
+                    className={`rounded-full px-3 py-1.5 text-sm font-semibold ${rankBoard === "total" ? "bg-paper text-ink shadow-sm" : "text-fog"}`}
                   >
                     누적 순위
                   </button>
@@ -727,7 +727,7 @@ export function DailyPlay({
                   type="button"
                   onClick={() => void toggleRanking()}
                   aria-expanded={showAllRanking}
-                  className="rounded-full border border-[color:light-dark(#cfe0f5,var(--color-mist))] bg-white px-3 py-2 text-xs font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))] hover:border-[#007AFF]"
+                  className="rounded-full border border-[color:light-dark(#cfe0f5,var(--color-mist))] bg-paper px-3 py-2 text-xs font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))] hover:border-[#007AFF]"
                 >
                   {showAllRanking ? "순위 접기 ↑" : "전체 순위 보기 ↓"}
                 </button>
@@ -777,25 +777,25 @@ export function DailyPlay({
                 매일 새로운 기출 10문제를 무료로 풀고, 채점과 해설까지 확인해 보세요.
               </p>
               <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-bold text-[color:light-dark(#075AA8,var(--color-carbon))]">
-                <span className="rounded-full bg-white/80 px-2.5 py-1">
+                <span className="rounded-full bg-paper px-2.5 py-1">
                   {subjectLabel}
                 </span>
-                <span className="rounded-full bg-white/80 px-2.5 py-1">
+                <span className="rounded-full bg-paper px-2.5 py-1">
                   {questions.length}문제
                 </span>
-                <span className="rounded-full bg-white/80 px-2.5 py-1">
+                <span className="rounded-full bg-paper px-2.5 py-1">
                   채점·해설 무료
                 </span>
               </div>
             </div>
           ) : null}
           {challenge ? (
-            <p className="mt-4 rounded-2xl border border-[color:light-dark(#cfe3fb,var(--color-mist))] bg-white/80 px-4 py-3 text-sm text-[color:light-dark(#0B3A66,var(--color-carbon))]">
+            <p className="mt-4 rounded-2xl border border-[color:light-dark(#cfe3fb,var(--color-mist))] bg-paper px-4 py-3 text-sm text-[color:light-dark(#0B3A66,var(--color-carbon))]">
               초대한 친구 기록 {challenge.correct}/{challenge.total} · 도전하고
               순위에 이름을 올려보세요.
             </p>
           ) : invitedBy ? (
-            <p className="mt-4 rounded-2xl border border-[color:light-dark(#cfe3fb,var(--color-mist))] bg-white/80 px-4 py-3 text-sm text-[color:light-dark(#0B3A66,var(--color-carbon))]">
+            <p className="mt-4 rounded-2xl border border-[color:light-dark(#cfe3fb,var(--color-mist))] bg-paper px-4 py-3 text-sm text-[color:light-dark(#0B3A66,var(--color-carbon))]">
               {invitedBy}님이 {subjectLabel} 오늘의 10문제에 초대했어요.
               함께 풀고 결과를 비교해 보세요.
             </p>
@@ -808,7 +808,7 @@ export function DailyPlay({
               onChange={(event) => setNickname(event.target.value)}
               placeholder="닉네임"
               aria-label="닉네임"
-              className="mt-5 w-full rounded-2xl border border-[color:light-dark(#d7e3f4,var(--color-mist))] bg-white px-4 py-3 text-sm outline-none placeholder:text-[color:light-dark(#94a3b8,var(--color-smoke))] focus:border-[#007AFF]"
+              className="mt-5 w-full rounded-2xl border border-[color:light-dark(#d7e3f4,var(--color-mist))] bg-paper px-4 py-3 text-sm outline-none placeholder:text-[color:light-dark(#94a3b8,var(--color-smoke))] focus:border-[#007AFF]"
             />
           ) : null}
           {error && step === "play" ? (
@@ -817,7 +817,7 @@ export function DailyPlay({
         </section>
 
         {step === "play" ? (
-          <section className="rounded-[28px] border border-white/80 bg-white/75 px-3 py-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:px-5 md:px-7 md:py-7">
+          <section className="rounded-[28px] border border-mist bg-paper px-3 py-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:px-5 md:px-7 md:py-7">
             {!challenge ? (
               <DailyCalendar
                 exam={exam}
@@ -937,7 +937,7 @@ export function DailyPlay({
                           aria-pressed={selected}
                           data-daily-choice={choiceIndex + 1}
                           aria-keyshortcuts={keyboardEnabled && activeQuestionIndex === questionIndex && choiceIndex < 9 ? String(choiceIndex + 1) : undefined}
-                          className={`rounded-2xl border px-3 py-2.5 text-left text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007AFF] focus-visible:ring-offset-2 disabled:opacity-60 sm:px-4 ${selected ? "border-[color:light-dark(#91C6FF,var(--color-mist))] bg-[color:light-dark(#F1F8FF,color-mix(in_srgb,var(--color-snow)_90%,#F1F8FF))]" : "border-[color:light-dark(#DDE9F6,var(--color-mist))] bg-white hover:border-[color:light-dark(#A9D2FF,var(--color-mist))] hover:bg-[color:light-dark(#F8FBFF,var(--color-snow))]"}`}
+                          className={`rounded-2xl border px-3 py-2.5 text-left text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007AFF] focus-visible:ring-offset-2 disabled:opacity-60 sm:px-4 ${selected ? "border-[color:light-dark(#91C6FF,var(--color-mist))] bg-[color:light-dark(#F1F8FF,color-mix(in_srgb,var(--color-snow)_90%,#F1F8FF))]" : "border-[color:light-dark(#DDE9F6,var(--color-mist))] bg-paper hover:border-[color:light-dark(#A9D2FF,var(--color-mist))] hover:bg-[color:light-dark(#F8FBFF,var(--color-snow))]"}`}
                         >
                           <div className={choice.originalImage ? "flex items-center gap-3 [&>span:first-child]:mt-0" : "flex gap-3"}>
                             <DailyChoiceBadge
@@ -990,7 +990,7 @@ export function DailyPlay({
                         disabled={!isComplete || busy}
                         placeholder={isComplete ? "순위에 표시할 닉네임" : "10문제를 모두 선택하면 활성화됩니다"}
                         aria-label="제출 전 닉네임"
-                        className="mt-3 w-full rounded-2xl border border-[color:light-dark(#cfe0f5,var(--color-mist))] bg-white px-4 py-3 text-sm outline-none placeholder:text-[color:light-dark(#94a3b8,var(--color-smoke))] focus:border-[#007AFF] focus:ring-4 focus:ring-[#007AFF]/10 disabled:cursor-not-allowed disabled:bg-[color:light-dark(#eef2f7,color-mix(in_srgb,var(--color-snow)_90%,#eef2f7))] disabled:text-[color:light-dark(#94a3b8,var(--color-smoke))]"
+                        className="mt-3 w-full rounded-2xl border border-[color:light-dark(#cfe0f5,var(--color-mist))] bg-paper px-4 py-3 text-sm outline-none placeholder:text-[color:light-dark(#94a3b8,var(--color-smoke))] focus:border-[#007AFF] focus:ring-4 focus:ring-[#007AFF]/10 disabled:cursor-not-allowed disabled:bg-[color:light-dark(#eef2f7,color-mix(in_srgb,var(--color-snow)_90%,#eef2f7))] disabled:text-[color:light-dark(#94a3b8,var(--color-smoke))]"
                       />
                     </div>
                   ) : null}
@@ -1031,7 +1031,7 @@ export function DailyPlay({
         ) : null}
 
         {step === "result" && score && share ? (
-          <section className="rounded-[24px] border border-white/80 bg-white/75 p-2.5 shadow-[0_10px_30px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:p-5 md:p-7">
+          <section className="min-w-0">
             {!challenge ? (
               <DailyCalendar
                 exam={exam}
@@ -1073,7 +1073,7 @@ export function DailyPlay({
                   value={nickname}
                   maxLength={16}
                   onChange={(event) => setNickname(event.target.value)}
-                  className="min-w-0 flex-1 rounded-2xl border border-[color:light-dark(#d7e3f4,var(--color-mist))] bg-white px-4 py-3 text-sm outline-none placeholder:text-[color:light-dark(#94a3b8,var(--color-smoke))]"
+                  className="min-w-0 flex-1 rounded-2xl border border-[color:light-dark(#d7e3f4,var(--color-mist))] bg-paper px-4 py-3 text-sm outline-none placeholder:text-[color:light-dark(#94a3b8,var(--color-smoke))]"
                   placeholder="닉네임"
                   aria-label="닉네임"
                 />
@@ -1203,7 +1203,7 @@ function Shell({
     <div className="daily-page-background px-4 py-8">
       <div className="mx-auto max-w-xl">
         <BackLink href={home}>{label} 학습 홈</BackLink>
-        <div className="mt-5 rounded-[28px] border border-white/80 bg-white/75 p-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)] backdrop-blur-xl md:p-7">
+        <div className="mt-5 rounded-[28px] border border-mist bg-paper p-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)] backdrop-blur-xl md:p-7">
           <p className="text-xs font-semibold text-fog">{label}</p>
           {children}
         </div>

@@ -95,7 +95,7 @@ export function DailyCalendar({
       className={
         embedded
           ? "mb-5 border-b border-[color:light-dark(#e6eef8,var(--color-mist))] pb-5"
-          : "rounded-[24px] border border-[color:light-dark(#dbe7f5,var(--color-mist))] bg-white/90 p-4 shadow-[0_8px_24px_rgba(15,23,42,0.05)]"
+          : "rounded-[24px] border border-[color:light-dark(#dbe7f5,var(--color-mist))] bg-paper/90 p-4 shadow-[0_8px_24px_rgba(15,23,42,0.05)]"
       }
       aria-label="날짜별 매일 10문제"
     >
@@ -104,7 +104,7 @@ export function DailyCalendar({
           <Link
             href={hrefFor(exam, subjectId, previousDay)}
             aria-label={`이전 날짜 ${formatKoreanDate(previousDay)} 문제 보기`}
-            className="flex min-h-12 items-center justify-center rounded-[14px] border border-[color:light-dark(#e1e7ef,var(--color-mist))] bg-white/80 text-[color:light-dark(#4d78a8,var(--color-carbon))] shadow-[0_3px_12px_rgba(15,23,42,0.06)] transition-colors hover:bg-white active:bg-[color:light-dark(#f4f7fb,var(--color-snow))]"
+            className="flex min-h-12 items-center justify-center rounded-[14px] border border-[color:light-dark(#e1e7ef,var(--color-mist))] bg-paper text-[color:light-dark(#4d78a8,var(--color-carbon))] shadow-[0_3px_12px_rgba(15,23,42,0.06)] transition-colors hover:bg-paper active:bg-[color:light-dark(#f4f7fb,var(--color-snow))]"
           >
             <svg
               viewBox="0 0 24 24"
@@ -119,7 +119,7 @@ export function DailyCalendar({
             type="button"
             disabled
             aria-label="이전 날짜는 제공되지 않습니다"
-            className="flex min-h-12 items-center justify-center rounded-[14px] border border-[color:light-dark(#e1e7ef,var(--color-mist))] bg-white/50 text-[color:light-dark(#b8c2cf,var(--color-smoke))]"
+            className="flex min-h-12 items-center justify-center rounded-[14px] border border-[color:light-dark(#e1e7ef,var(--color-mist))] bg-paper/50 text-[color:light-dark(#b8c2cf,var(--color-smoke))]"
           >
             <svg
               viewBox="0 0 24 24"
@@ -136,7 +136,7 @@ export function DailyCalendar({
           onClick={() => setOpen((current) => !current)}
           aria-expanded={open}
           aria-controls="daily-calendar-panel"
-          className="flex min-w-0 items-center justify-between rounded-[14px] border border-[color:light-dark(#e1e7ef,var(--color-mist))] bg-white/80 px-3 py-2.5 text-left text-[color:light-dark(#1d1d1f,var(--color-ink))] shadow-[0_3px_12px_rgba(15,23,42,0.07)] backdrop-blur-xl transition-colors hover:bg-white active:bg-[color:light-dark(#f4f7fb,var(--color-snow))] sm:px-4"
+          className="flex min-w-0 items-center justify-between rounded-[14px] border border-[color:light-dark(#e1e7ef,var(--color-mist))] bg-paper px-3 py-2.5 text-left text-[color:light-dark(#1d1d1f,var(--color-ink))] shadow-[0_3px_12px_rgba(15,23,42,0.07)] backdrop-blur-xl transition-colors hover:bg-paper active:bg-[color:light-dark(#f4f7fb,var(--color-snow))] sm:px-4"
         >
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="truncate text-[15px] font-semibold tracking-[-0.01em]">
@@ -166,7 +166,7 @@ export function DailyCalendar({
           <Link
             href={hrefFor(exam, subjectId, nextDay)}
             aria-label={`다음 날짜 ${formatKoreanDate(nextDay)} 문제 보기`}
-            className="flex min-h-12 items-center justify-center rounded-[14px] border border-[color:light-dark(#e1e7ef,var(--color-mist))] bg-white/80 text-[color:light-dark(#4d78a8,var(--color-carbon))] shadow-[0_3px_12px_rgba(15,23,42,0.06)] transition-colors hover:bg-white active:bg-[color:light-dark(#f4f7fb,var(--color-snow))]"
+            className="flex min-h-12 items-center justify-center rounded-[14px] border border-[color:light-dark(#e1e7ef,var(--color-mist))] bg-paper text-[color:light-dark(#4d78a8,var(--color-carbon))] shadow-[0_3px_12px_rgba(15,23,42,0.06)] transition-colors hover:bg-paper active:bg-[color:light-dark(#f4f7fb,var(--color-snow))]"
           >
             <svg
               viewBox="0 0 24 24"
@@ -181,7 +181,7 @@ export function DailyCalendar({
             type="button"
             disabled
             aria-label="다음 날짜는 아직 열리지 않았습니다"
-            className="flex min-h-12 items-center justify-center rounded-[14px] border border-[color:light-dark(#e1e7ef,var(--color-mist))] bg-white/50 text-[color:light-dark(#b8c2cf,var(--color-smoke))]"
+            className="flex min-h-12 items-center justify-center rounded-[14px] border border-[color:light-dark(#e1e7ef,var(--color-mist))] bg-paper/50 text-[color:light-dark(#b8c2cf,var(--color-smoke))]"
           >
             <svg
               viewBox="0 0 24 24"
@@ -199,7 +199,7 @@ export function DailyCalendar({
           <section
             id="daily-calendar-panel"
             aria-label="날짜별 기출 10문제 달력"
-            className="mt-3 w-full overflow-hidden rounded-[20px] border border-[color:light-dark(#e1e7ef,var(--color-mist))] bg-white shadow-[0_8px_24px_rgba(15,23,42,0.06)]"
+            className="mt-3 w-full overflow-hidden rounded-[20px] border border-[color:light-dark(#e1e7ef,var(--color-mist))] bg-paper shadow-[0_8px_24px_rgba(15,23,42,0.06)]"
           >
             <header className="grid grid-cols-[auto_1fr_auto] items-center gap-2 border-b border-[color:light-dark(#e5e7eb,var(--color-mist))] px-4 py-4 sm:px-6">
               {dateKey === todayDateKey ? (

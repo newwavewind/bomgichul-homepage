@@ -8,7 +8,7 @@ import path from "node:path";
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
 const dataDir = path.join(root, "src", "data");
 // 하나만 쓰는 일이 많은 폴더(시험별 용어 묶음)는 묶어 읽지 않는다.
-const SINGLE = new Set(["glossary-first"]);
+const SINGLE = new Set(["glossary-first", "semusa/glossary"]);
 const groups = {};
 function walk(dir) {
   for (const name of readdirSync(dir)) {

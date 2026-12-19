@@ -47,7 +47,7 @@ export function DailyReviewList({
 }) {
   const [rawIndex, setIndex] = useState(0);
   const [explanations, setExplanations] = useState<ReviewExplanations>({});
-  const questionIds = items.filter((item) => !item.structuredExplanation).map(({ id }) => id).join("\n");
+  const questionIds = items.map(({ id }) => id).join("\n");
 
   useEffect(() => {
     if (!showAnswers || !questionIds) return;
@@ -104,7 +104,7 @@ export function DailyReviewList({
         <ol className="flex min-w-0 flex-1 flex-wrap justify-center gap-1 py-1 sm:gap-1.5">
           {items.map((entry, i) => {
             const tone = !showAnswers
-              ? "border-[color:light-dark(#DDE9F6,var(--color-mist))] bg-white text-smoke"
+              ? "border-[color:light-dark(#DDE9F6,var(--color-mist))] bg-paper text-smoke"
               : entry.ok
                 ? "border-[color:light-dark(#91C6FF,var(--color-mist))] bg-[color:light-dark(#F1F8FF,color-mix(in_srgb,var(--color-snow)_90%,#F1F8FF))] text-[color:light-dark(#0066D6,var(--color-carbon))]"
                 : "border-[color:light-dark(#FFB3C1,var(--color-mist))] bg-[color:light-dark(#FFF2F5,color-mix(in_srgb,var(--color-snow)_90%,#FFF2F5))] text-[color:light-dark(#D7003A,var(--color-coral))]";
@@ -157,7 +157,7 @@ export function DailyReviewList({
           total={items.length}
           showAnswers={showAnswers}
           subjectLabel={subjectLabel}
-          explanation={item.structuredExplanation ?? explanations[item.id]}
+          explanation={explanations[item.id] ?? item.structuredExplanation}
         />
       </div>
 
@@ -166,7 +166,7 @@ export function DailyReviewList({
           type="button"
           onClick={() => go(index - 1, true)}
           disabled={index === 0}
-          className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[color:light-dark(#cfe0f5,var(--color-mist))] bg-white px-4 text-sm font-semibold text-ink transition-colors hover:border-[#007AFF] disabled:cursor-default disabled:opacity-40 disabled:hover:border-[color:light-dark(#cfe0f5,var(--color-mist))]"
+          className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[color:light-dark(#cfe0f5,var(--color-mist))] bg-paper px-4 text-sm font-semibold text-ink transition-colors hover:border-[#007AFF] disabled:cursor-default disabled:opacity-40 disabled:hover:border-[color:light-dark(#cfe0f5,var(--color-mist))]"
         >
           <span aria-hidden>←</span> 이전 문제
         </button>
@@ -198,7 +198,7 @@ function ArrowButton({
       onClick={onClick}
       disabled={disabled}
       aria-label={direction === "prev" ? "이전 문제" : "다음 문제"}
-      className="hidden size-9 shrink-0 items-center justify-center rounded-full border border-[color:light-dark(#cfe0f5,var(--color-mist))] bg-white text-ink transition-colors hover:border-[#007AFF] disabled:cursor-default disabled:opacity-35 disabled:hover:border-[color:light-dark(#cfe0f5,var(--color-mist))] sm:flex"
+      className="hidden size-9 shrink-0 items-center justify-center rounded-full border border-[color:light-dark(#cfe0f5,var(--color-mist))] bg-paper text-ink transition-colors hover:border-[#007AFF] disabled:cursor-default disabled:opacity-35 disabled:hover:border-[color:light-dark(#cfe0f5,var(--color-mist))] sm:flex"
     >
       <svg viewBox="0 0 20 20" className="size-4" aria-hidden>
         <path
@@ -241,7 +241,7 @@ function ReviewCard({
     <article
       aria-roledescription="slide"
       aria-label={`${total}문제 중 ${index + 1}번`}
-      className="rounded-2xl border border-[color:light-dark(#e6eef8,var(--color-mist))] bg-white/70 px-2.5 py-3 sm:px-4"
+      className="min-w-0"
     >
       <div className="flex items-center justify-between gap-3">
         <p className="min-w-0 text-xs text-fog">
@@ -303,6 +303,7 @@ function ReviewCard({
             glossaryPro={explanation?.glossaryOffers?.length ? { path: item.href, offers: explanation.glossaryOffers } : undefined}
             pickedChoice={item.pickedLabel.normalize("NFKC").replace(/^(\d+)$/, "$1번")}
             embedded
+            showNotebook={false}
           />
         </ExplanationChoiceSelection>
         </PcQuestionStudyProvider>

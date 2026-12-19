@@ -17,8 +17,9 @@ export function ExamExplanationGlossary({ glossary, hasApp, choice, pro }: { glo
   const native = useQuestionGlossaryTerms(choice);
   const terms = native?.length ? native : glossary?.terms ?? [];
   if (!terms.length && !pro) return null;
+  const definitions = pro ? undefined : glossary?.definitions;
   const firstDefinition = pro ? undefined : glossary?.firstDefinition;
-  const remaining = firstDefinition ? terms.slice(1) : terms;
+
 
   return (
     <section aria-label="용어 사전" className="exam-choice-glossary">
@@ -32,16 +33,6 @@ export function ExamExplanationGlossary({ glossary, hasApp, choice, pro }: { glo
         용어 사전
       </h3>
       <ul className="flex flex-wrap items-start gap-1.5">
-        {firstDefinition ? (
-          <li className="max-w-full has-[details[open]]:basis-full">
-            <details className="exam-choice-glossary-first">
-              <summary className="exam-choice-glossary-term w-fit">
-                {terms[0]} <TermPlus />
-              </summary>
-              <p className="exam-choice-glossary-definition">{firstDefinition}</p>
-            </details>
-          </li>
-        ) : null}
         {pro && !terms.length && (
           <li className="max-w-full has-[.exam-choice-glossary-definition]:basis-full">
             <PcGlossaryTerm choice={choice} term="용어 사전" offers={pro.offers} emptyMessage="이 선지에 등록된 용어가 없어요.">
@@ -49,21 +40,29 @@ export function ExamExplanationGlossary({ glossary, hasApp, choice, pro }: { glo
             </PcGlossaryTerm>
           </li>
         )}
-        {remaining.map((term) => (
-          <li key={term} className="max-w-full has-[.exam-choice-glossary-definition]:basis-full">
-            {pro ? (
-              <PcGlossaryTerm choice={choice} term={term} offers={pro.offers}>
-                {term} <TermPlus />
-              </PcGlossaryTerm>
-            ) : hasApp ? (
-              <ExplanationAppFeatureButton feature="glossary" className="exam-choice-glossary-term">
-                {term} <TermPlus />
-              </ExplanationAppFeatureButton>
-            ) : (
-              <span className="exam-choice-glossary-term">{term}</span>
-            )}
-          </li>
-        ))}
+        {terms.map((term, index) => {
+          const definition = definitions?.[term] ?? (index === 0 ? firstDefinition : undefined);
+          return (
+            <li key={term} className="max-w-full has-[.exam-choice-glossary-definition]:basis-full">
+              {definition ? (
+                <details className="exam-choice-glossary-first">
+                  <summary className="exam-choice-glossary-term w-fit">{term} <TermPlus /></summary>
+                  <p className="exam-choice-glossary-definition whitespace-pre-line">{definition}</p>
+                </details>
+              ) : pro ? (
+                <PcGlossaryTerm choice={choice} term={term} offers={pro.offers}>
+                  {term} <TermPlus />
+                </PcGlossaryTerm>
+              ) : hasApp ? (
+                <ExplanationAppFeatureButton feature="glossary" className="exam-choice-glossary-term">
+                  {term} <TermPlus />
+                </ExplanationAppFeatureButton>
+              ) : (
+                <span className="exam-choice-glossary-term">{term}</span>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

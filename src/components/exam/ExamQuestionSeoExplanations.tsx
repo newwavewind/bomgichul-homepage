@@ -35,6 +35,7 @@ export type SeoExplanationQuestion = {
     answer?: string;
     explanation?: string;
     sources?: AttachedExplanationSource[];
+    correction?: ChoiceCorrection;
     /** 선지 글 안 밑줄 자리 — 「밑줄 친 부분이 …」 문항(국어·영어) */
     underlines?: readonly UnderlineRange[];
   }[];
@@ -90,6 +91,8 @@ function EvidenceCheck() {
   );
 }
 
+type ChoiceCorrection = { wrong: string; right: string };
+
 function ExplanationCard({
   label,
   choiceNumber,
@@ -98,6 +101,7 @@ function ExplanationCard({
   answer,
   explanation,
   sources = [],
+  correction,
   glossary,
   choiceKey,
   glossaryPro,
@@ -113,6 +117,7 @@ function ExplanationCard({
   answer?: string;
   explanation?: string;
   sources?: AttachedExplanationSource[];
+  correction?: ChoiceCorrection;
   glossary?: ChoiceGlossary;
   choiceKey: string;
   glossaryPro?: PcQuestionAccess;
@@ -140,6 +145,14 @@ function ExplanationCard({
           </span>
         ) : null}
       </div>
+      {correction ? (
+        <div className="mb-3 rounded-xl border border-mist bg-snow px-3 py-2 text-body-sm">
+          <span className="mr-2 font-semibold text-ink">바르게</span>
+          <del className="text-smoke">{correction.wrong}</del>
+          <span aria-hidden className="mx-1.5 text-fog">→</span>
+          <strong className="text-carbon">{correction.right}</strong>
+        </div>
+      ) : null}
       {explanation?.trim() ? (
         <>
           <div className="exam-explanation-eyebrow">
@@ -174,6 +187,7 @@ export function ExamQuestionSeoExplanations({
   glossaryByChoice = {},
   glossaryPro,
   notebookPro,
+  showNotebook = true,
   pickedChoice,
 }: {
   question: SeoExplanationQuestion;
@@ -184,6 +198,7 @@ export function ExamQuestionSeoExplanations({
   glossaryByChoice?: Record<string, ChoiceGlossary>;
   glossaryPro?: PcQuestionAccess;
   notebookPro?: PcQuestionAccess;
+  showNotebook?: boolean;
   pickedChoice?: string;
 }) {
   const links = appStoreLinksForScope(scope);
@@ -327,6 +342,7 @@ export function ExamQuestionSeoExplanations({
                 answer={item.answer}
                 explanation={item.explanation}
                 sources={item.sources}
+                correction={item.correction}
                 glossary={glossaryByChoice[item.key]}
                 choiceKey={item.key}
                 glossaryPro={glossaryPro}
@@ -366,7 +382,7 @@ export function ExamQuestionSeoExplanations({
             ))}
           </ol>
         ) : null}
-        <ExplanationAppTools notebookPro={notebookPro} noteTitle={question.subcategory || question.category || subjectLabel} questionPrompt={itemsWithAnswerOrExpl.length + comboWithExplanation.length === 0
+        <ExplanationAppTools showNotebook={showNotebook} notebookPro={notebookPro} noteTitle={question.subcategory || question.category || subjectLabel} questionPrompt={itemsWithAnswerOrExpl.length + comboWithExplanation.length === 0
           ? [`${subjectLabel} ${question.year}년 ${question.questionNo}번 기출을 설명해 주세요.`, question.stem, plainCopyText(summary)].filter(Boolean).join("\n\n")
           : undefined} />
       </ExplanationAppFeatures>

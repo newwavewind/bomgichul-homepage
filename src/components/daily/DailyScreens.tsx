@@ -253,7 +253,7 @@ export async function DailyResultPage({
 
   return (
     <div className="daily-page-background px-2 py-8 sm:px-4">
-      <div className="mx-auto max-w-[900px] rounded-[24px] border border-white/80 bg-white/75 p-2.5 shadow-[0_10px_30px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:p-5 md:p-7">
+      <div className="mx-auto min-w-0 max-w-[900px] px-2 sm:px-4">
         {attempt && attempt.exam === slug ? (
           <>
             <p className="text-sm text-[color:light-dark(#0066D6,var(--color-carbon))]">
@@ -385,14 +385,14 @@ export async function DailyRanksPage({
         </div>
         <ol className="mt-4 space-y-2">
           {rows.length === 0 ? (
-            <li className="rounded-2xl bg-white/80 px-4 py-6 text-sm text-smoke">
+            <li className="rounded-2xl bg-paper px-4 py-6 text-sm text-smoke">
               아직 기록이 없습니다.
             </li>
           ) : (
             rows.map((row) => (
               <li
                 key={`${row.rank}-${row.nickname}`}
-                className={`flex items-center justify-between rounded-2xl px-4 py-3 ${row.mine ? "bg-[color:light-dark(#E8F4FF,color-mix(in_srgb,var(--color-snow)_90%,#E8F4FF))]" : "bg-white/80"}`}
+                className={`flex items-center justify-between rounded-2xl px-4 py-3 ${row.mine ? "bg-[color:light-dark(#E8F4FF,color-mix(in_srgb,var(--color-snow)_90%,#E8F4FF))]" : "bg-paper"}`}
               >
                 <div>
                   <p className="flex items-center text-sm font-semibold text-ink">
@@ -425,4 +425,4 @@ export async function DailyRanksPage({
 const tabOn =
   "rounded-full bg-[#007AFF] px-4 py-2 text-sm font-semibold text-white";
 const tabOff =
-  "rounded-full bg-white px-4 py-2 text-sm font-semibold text-[color:light-dark(#334155,var(--color-ink))]";
+  "rounded-full bg-paper px-4 py-2 text-sm font-semibold text-[color:light-dark(#334155,var(--color-ink))]";

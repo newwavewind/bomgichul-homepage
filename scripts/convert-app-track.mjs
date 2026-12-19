@@ -217,6 +217,7 @@ const TRACKS = {
 
 const key = process.argv[2];
 const EMPTY = process.argv.includes("--empty");
+const glossaryOnly = process.argv.includes("--glossary-only");
 const cfg = TRACKS[key];
 if (!cfg) {
   console.error(`사용: node scripts/convert-app-track.mjs <${Object.keys(TRACKS).join("|")}> [--app=<앱 폴더>]`);
@@ -231,6 +232,30 @@ const FIG_DIR = path.join(HOME, "public", "exam", key);
 const FIG_URL = `/exam/${key}`;
 mkdirSync(OUT_DIR, { recursive: true });
 mkdirSync(FIG_DIR, { recursive: true });
+
+function writeSemusaGlossary() {
+  const directory = path.join(OUT_DIR, "glossary");
+  mkdirSync(directory, { recursive: true });
+  for (const [name, { id }] of Object.entries(cfg.subjects)) {
+    const source = path.join(cfg.app, "src", "data", "explTerms", `${name}.json`);
+    const byChoice = JSON.parse(readFileSync(source, "utf8"));
+    const fixesPath = path.join(cfg.app, "src", "data", "choiceFixes", `${name}.json`);
+    const fixes = existsSync(fixesPath) ? JSON.parse(readFileSync(fixesPath, "utf8")) : {};
+    const filtered = Object.fromEntries(
+      Object.entries(byChoice).map(([choice, terms]) => [
+        choice,
+        terms.filter(({ term, def }) => term?.trim() && def?.trim()).map(({ term, def }) => ({ term, def })),
+      ]),
+    );
+    writeFileSync(path.join(directory, `${id}.json`), JSON.stringify({ terms: filtered, fixes }) + "\n");
+  }
+}
+
+if (glossaryOnly) {
+  if (key !== "semusa" || EMPTY) throw new Error("--glossary-only requires semusa and app data");
+  writeSemusaGlossary();
+  process.exit(0);
+}
 
 /** PNG 머리(IHDR)에서 너비·높이를 읽는다 — 화면이 자리를 먼저 잡아 두게 */
 function pngSize(file) {
@@ -662,6 +687,8 @@ for (const file of EMPTY ? [] : readdirSync(dir).filter((f) => f.endsWith(".json
     });
   }
 }
+
+if (key === "semusa" && !EMPTY) writeSemusaGlossary();
 
 const manifest = [];
 for (const meta of Object.values(cfg.subjects)) {

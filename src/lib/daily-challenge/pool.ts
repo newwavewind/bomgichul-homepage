@@ -40,6 +40,7 @@ import {
 } from "@/lib/public-service-content";
 import { getSananSubject, SANAN_SUBJECT_IDS } from "@/lib/sanan-content";
 import { getSemusaSubject, SEMUSA_SUBJECT_IDS } from "@/lib/semusa-content";
+import { semusaChoiceFixes } from "@/lib/semusa-glossary";
 import {
   getSocialWorkerSubject,
   SOCIAL_WORKER_SUBJECT_IDS,
@@ -524,7 +525,8 @@ async function questionGlossary(location: PcQuestionLocation) {
   const items = (exam.items ?? []).map(item => ({ ...item, text: item.text ?? "" }));
   const entries = await examGlossaryTerms(scope, id, items, exam.vocab);
   const definition = (entry: ChoiceGlossary, term: string) =>
-    Promise.resolve((entry.terms[0] === term ? entry.firstDefinition : null)
+    Promise.resolve(entry.definitions?.[term]
+      || (entry.terms[0] === term ? entry.firstDefinition : null)
       || exam.vocab?.find(item => item.term === term)?.meaning
       || findExamGlossaryDefinition(scope, term));
   return { entries, definition };
@@ -561,7 +563,10 @@ export async function getDailyExplanation(slug: string, daily: DailyQuestion): P
     sources: [...(item.sources ?? []), ...(verified[item.key] ?? [])],
   }));
   const scope = scopeFromPathname(daily.href);
-  const glossaryByChoice = await examGlossaryTerms(scope, examId, items, exam.vocab);
+  const [glossaryByChoice, corrections] = await Promise.all([
+    examGlossaryTerms(scope, examId, items, exam.vocab),
+    scope === "semusa" ? semusaChoiceFixes(examId, items) : undefined,
+  ]);
   const question: SeoExplanationQuestion = {
     year: exam.year,
     questionNo,
@@ -574,7 +579,7 @@ export async function getDailyExplanation(slug: string, daily: DailyQuestion): P
     examDate: exam.examDate,
     lawVersions: exam.lawVersions,
     explanationSummary: exam.explanationSummary,
-    items,
+    items: corrections ? items.map((item) => ({ ...item, correction: corrections[item.key] })) : items,
     comboChoices: toExamOxCombos(exam.comboChoices, Number(exam.correctChoice)),
   };
   const glossaryOffers = pcQuestionOffers(daily.href);
