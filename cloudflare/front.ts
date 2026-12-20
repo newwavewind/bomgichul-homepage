@@ -9,11 +9,11 @@
 // - 캐시 열쇠의 버전은 본체 빌드 id(BUILD_ID, 배포 때 scripts/cloudflare/deploy-front.mjs 가 넣는다).
 // - 본체로 넘길 때 FRONT_HEADER 를 달아 본체가 같은 응답을 두 번 캐시하지 않게 한다.
 // - 되돌리기: 대시보드 Workers 경로 www.bomgichul.com/* 의 Worker 를 bomgichul-homepage-cf 로 바꾸면 끝(본체는 혼자서도 그대로 돈다).
-import { edgeCacheKey, freshSecondsFor, fromStored, FRONT_HEADER, httpsRedirect, requestUsesEdgeCache, sharedCacheSeconds, toStored, withMetadataCaching } from "./edge-cache";
+import { edgeCacheKey, freshSecondsFor, fromStored, FRONT_HEADER, httpsRedirect, requestUsesEdgeCache, requestUsesPageKv, sharedCacheSeconds, toStored, withMetadataCaching } from "./edge-cache";
 import { serveStatic, staticKey, type R2Bucket } from "./static-r2";
 
 type KvNamespace = {
-  getWithMetadata<M>(key: string, options: { type: "arrayBuffer"; cacheTtl?: number }): Promise<{ value: ArrayBuffer | null; metadata: M | null }>;
+  getWithMetadata(key: string, options: { type: "arrayBuffer"; cacheTtl?: number }): Promise<{ value: ArrayBuffer | null; metadata: PageMeta | null }>;
   put(key: string, value: ArrayBuffer, options: { expirationTtl?: number; metadata?: unknown }): Promise<void>;
 };
 type PageMeta = { t: number; h: [string, string][] };
@@ -63,9 +63,9 @@ function mark(response: Response, cacheState: string): Response {
 // 전 세계 공용 층(Workers KV)
 // Cache API 는 데이터센터(HKG·NRT·SIN…)마다 따로라, 다른 곳에서 채운 페이지도 처음엔 본체(41MB, 차가운 시작 1~2초)를 깨운다.
 // 한 번 그린 공유 가능 페이지를 KV 에도 두어, 어느 데이터센터든 본체 없이 내준다(배포 뒤 미리 채우기도 한 번이면 된다).
-// 열쇠는 엣지 캐시 열쇠(주소+RSC 머리+빌드 id)의 sha256 이라 배포하면 새 열쇠를 쓴다. 7일 뒤 저절로 지워진다.
+// 열쇠는 엣지 캐시 열쇠(주소+RSC 머리+빌드 id)의 sha256 이라 배포하면 새 열쇠를 쓴다. 전역 사본은 3일 뒤 만료된다.
 // ---------------------------------------------------------------------------
-const KV_TTL_SECONDS = 7 * 24 * 3600;
+const KV_TTL_SECONDS = 3 * 24 * 3600;
 const KV_MAX_BYTES = 20 * 1024 * 1024;
 /** KV 에 함께 두는 응답 머리(메타데이터 1KB 한도 안). */
 const KV_HEADERS = ["content-type", "cache-control", "vary", "x-nextjs-cache", "x-nextjs-prerender", "x-nextjs-stale-time", "x-opennext", "access-control-allow-origin", "content-language", "link"];
@@ -75,10 +75,14 @@ async function kvKeyOf(cacheKey: Request): Promise<string> {
   return "p:" + [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
+function pageKvKey(request: Request, env: Env, cacheKey: Request): Promise<string> | undefined {
+  if (env.PAGE_KV && requestUsesPageKv(request)) return kvKeyOf(cacheKey);
+}
+
 async function readKv(env: Env, kvKey: string): Promise<{ response: Response; storedAt: number } | null> {
   if (!env.PAGE_KV) return null;
   try {
-    const { value, metadata } = await env.PAGE_KV.getWithMetadata<PageMeta>(kvKey, { type: "arrayBuffer", cacheTtl: 60 });
+    const { value, metadata } = await env.PAGE_KV.getWithMetadata(kvKey, { type: "arrayBuffer", cacheTtl: 60 });
     if (!value || !metadata?.t || !Array.isArray(metadata.h)) return null;
     return { response: new Response(value, { status: 200, headers: metadata.h }), storedAt: metadata.t };
   } catch (error) {
@@ -87,14 +91,19 @@ async function readKv(env: Env, kvKey: string): Promise<{ response: Response; st
   }
 }
 
-/** 본체 응답이 공유 가능하면 이 데이터센터의 엣지 캐시와 KV 에 둔다. */
-async function storeShared(env: Env, cache: Cache, cacheKey: Request, kvKey: string, response: Response, now = Date.now()): Promise<boolean> {
+/** 지역 캐시에는 응답을 흘려보낸다. 전역 사본을 만드는 경우에만 본문을 메모리에 읽는다. */
+async function storeShared(env: Env, cache: Cache, cacheKey: Request, response: Response, kvKey?: string): Promise<boolean> {
   const seconds = sharedCacheSeconds(response);
   if (!seconds) return false;
-  const body = await response.clone().arrayBuffer();
+  const now = Date.now();
+  if (!kvKey || !env.PAGE_KV) {
+    await cache.put(cacheKey, toStored(response, seconds, now));
+    return true;
+  }
+  const body = await response.arrayBuffer();
   const copy = new Response(body, response);
   await cache.put(cacheKey, toStored(copy, seconds, now));
-  if (env.PAGE_KV && body.byteLength <= KV_MAX_BYTES) {
+  if (body.byteLength <= KV_MAX_BYTES) {
     const h = KV_HEADERS.flatMap(name => {
       const value = response.headers.get(name);
       return value === null ? [] : [[name, value] as [string, string]];
@@ -107,10 +116,22 @@ async function storeShared(env: Env, cache: Cache, cacheKey: Request, kvKey: str
   return true;
 }
 
-function refreshInBackground(request: Request, env: Env, ctx: Ctx, cache: Cache, cacheKey: Request, kvKey: string) {
+function refreshInBackground(request: Request, env: Env, ctx: Ctx, cache: Cache, cacheKey: Request, knownKvKey?: string) {
   ctx.waitUntil((async () => {
+    const kvKey = knownKvKey ?? await pageKvKey(request, env, cacheKey);
+    // 다른 지역이 이미 갱신했다면 그 사본으로 지역 캐시를 채운다.
+    if (!knownKvKey && kvKey) {
+      const global = await readKv(env, kvKey);
+      if (global && Date.now() - global.storedAt <= freshSecondsFor(request.url, global.response) * 1000) {
+        const seconds = sharedCacheSeconds(global.response);
+        if (seconds) {
+          await cache.put(cacheKey, toStored(global.response, seconds, global.storedAt));
+          return;
+        }
+      }
+    }
     const fresh = await handle(new Request(request.url, { headers: request.headers }), env);
-    if (!(await storeShared(env, cache, cacheKey, kvKey, fresh))) await cache.delete(cacheKey);
+    if (!(await storeShared(env, cache, cacheKey, fresh, kvKey))) await cache.delete(cacheKey);
   })().catch(error => console.warn("edge cache refresh failed", String(error))));
 }
 
@@ -122,33 +143,33 @@ const front = {
       return mark(await handle(request, env), "BYPASS");
     }
     const cache = (caches as unknown as { default: Cache }).default;
-    const freshSeconds = freshSecondsFor(request.url);
     const key = await edgeCacheKey(request, env.BUILD_ID ?? "dev");
-    const kvKey = await kvKeyOf(key);
     const stored = await cache.match(key);
     if (stored) {
       const { response, ageSeconds } = fromStored(stored);
-      if (ageSeconds > freshSeconds) {
-        // 오래됐으면 캐시 판을 주고 뒤에서 본체에 다시 물어 갈아 끼운다.
-        refreshInBackground(request, env, ctx, cache, key, kvKey);
+      if (ageSeconds > freshSecondsFor(request.url, response)) {
+        refreshInBackground(request, env, ctx, cache, key);
         return mark(response, "STALE");
       }
       return mark(response, "HIT");
     }
     // 이 데이터센터엔 없다 → 전 세계 공용 층
-    const global = await readKv(env, kvKey);
-    if (global) {
+    const kvKey = await pageKvKey(request, env, key);
+    const global = kvKey ? await readKv(env, kvKey) : null;
+    const seconds = global ? sharedCacheSeconds(global.response) : 0;
+    if (global && seconds) {
       const ageSeconds = (Date.now() - global.storedAt) / 1000;
-      const seconds = sharedCacheSeconds(global.response);
-      if (seconds) {
-        // 이 데이터센터 엣지 캐시에도 넣는다(KV 에 둔 시각을 그대로 써 신선도 판단이 같게).
+      const isStale = ageSeconds > freshSecondsFor(request.url, global.response);
+      if (isStale) {
+        refreshInBackground(request, env, ctx, cache, key, kvKey);
+      } else {
+        // 전역 사본의 시각을 그대로 써 지역마다 신선도를 같게 판정한다.
         ctx.waitUntil(cache.put(key, toStored(global.response.clone(), seconds, global.storedAt)).catch(() => {}));
       }
-      if (ageSeconds > freshSeconds) refreshInBackground(request, env, ctx, cache, key, kvKey);
-      return mark(global.response, ageSeconds > freshSeconds ? "KV-STALE" : "KV");
+      return mark(global.response, isStale ? "KV-STALE" : "KV");
     }
     const response = await handle(request, env);
-    ctx.waitUntil(storeShared(env, cache, key, kvKey, response).catch(error => console.warn("edge cache put failed", String(error))));
+    ctx.waitUntil(storeShared(env, cache, key, response.clone(), kvKey).catch(error => console.warn("edge cache put failed", String(error))));
     return mark(response, "MISS");
   },
 };

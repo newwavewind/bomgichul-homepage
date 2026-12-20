@@ -1,6 +1,6 @@
 // 엣지 캐시가 로그인·사용자별 응답을 절대 담지 않는지 못 박는 시험.
 import { describe, expect, it } from "vitest";
-import { edgeCacheKey, fromStored, requestUsesEdgeCache, sharedCacheSeconds, storeIfShared, toStored } from "./edge-cache";
+import { edgeCacheKey, fromStored, requestUsesEdgeCache, requestUsesPageKv, sharedCacheSeconds, storeIfShared, toStored } from "./edge-cache";
 
 const page = (headers: Record<string, string> = {}, init: RequestInit = {}) =>
   new Request("https://www.bomgichul.com/about", { headers, ...init });
@@ -29,7 +29,7 @@ describe("요청: 로그인·사용자별 요청은 엣지 캐시를 쓰지 않�
     expect(requestUsesEdgeCache(page({}, { method: "HEAD" }))).toBe(false);
   });
   it("/api/·/_next/·/auth/ 는 안 쓴다", () => {
-    for (const path of ["/api/me", "/api/daily/app", "/_next/image?url=x", "/auth/callback?code=1"]) {
+    for (const path of ["/api/me", "/api/daily/app", "/_next/image?url=x", "/auth/callback?code=1", "/login?next=/", "/signup", "/onboarding", "/admin"]) {
       expect(requestUsesEdgeCache(new Request(`https://www.bomgichul.com${path}`))).toBe(false);
     }
   });
@@ -45,6 +45,7 @@ describe("응답: 공유 캐시를 허락한 것만 담는다", () => {
     expect(sharedCacheSeconds(shared({ "cache-control": "private, s-maxage=60" }))).toBe(0);
     expect(sharedCacheSeconds(shared({ "cache-control": "public, max-age=0, must-revalidate" }))).toBe(0);
     expect(sharedCacheSeconds(shared({ "set-cookie": "sb-x-auth-token=1; Path=/" }))).toBe(0);
+    expect(sharedCacheSeconds(shared({ vary: "rsc, Cookie" }))).toBe(0);
     expect(sharedCacheSeconds(shared({}, 404))).toBe(0);
     expect(sharedCacheSeconds(shared({}, 307))).toBe(0);
     expect(sharedCacheSeconds(new Response("x"))).toBe(0);
@@ -62,6 +63,14 @@ describe("응답: 공유 캐시를 허락한 것만 담는다", () => {
 });
 
 describe("열쇠와 보관 꼴", () => {
+  it("고정 주소의 문서와 공유 카드만 전역 캐시를 사용한다", () => {
+    expect(requestUsesPageKv(page())).toBe(true);
+    expect(requestUsesPageKv(page({ rsc: "1" }))).toBe(false);
+    expect(requestUsesPageKv(page({ "next-router-segment-prefetch": "/_tree" }))).toBe(false);
+    expect(requestUsesPageKv(new Request("https://www.bomgichul.com/history?_rsc=variant"))).toBe(false);
+    expect(requestUsesPageKv(new Request("https://www.bomgichul.com/history.rsc"))).toBe(false);
+    expect(requestUsesPageKv(new Request("https://www.bomgichul.com/api/daily-share-card?exam=history"))).toBe(true);
+  });
   it("RSC 머리와 배포 버전마다 열쇠가 다르다", async () => {
     const plain = await edgeCacheKey(page(), "v1");
     const rsc = await edgeCacheKey(page({ rsc: "1" }), "v1");
@@ -112,5 +121,11 @@ describe("12-10 검수: http 넘김·공유 API·메타데이터 캐시", async 
     expect(sharedCacheSeconds(withMetadataCaching(new Request("https://www.bomgichul.com/faq"), zero()))).toBe(0);
     const withCookie = new Response("x", { headers: { "set-cookie": "a=1" } });
     expect(withMetadataCaching(new Request("https://www.bomgichul.com/robots.txt"), withCookie)).toBe(withCookie);
+  });
+  it("배포로 바뀌는 정적 문서만 10분 동안 재확인 없이 제공한다", () => {
+    expect(freshSecondsFor("https://www.bomgichul.com/history", shared())).toBe(600);
+    expect(freshSecondsFor("https://www.bomgichul.com/police/exam/subject/2026/a/1", shared())).toBe(FRESH_SECONDS);
+    expect(freshSecondsFor("https://www.bomgichul.com/concepts/subject/name", shared())).toBe(FRESH_SECONDS);
+    expect(freshSecondsFor("https://www.bomgichul.com/history", shared({ "cache-control": "s-maxage=86400" }))).toBe(FRESH_SECONDS);
   });
 });

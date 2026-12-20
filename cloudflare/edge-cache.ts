@@ -11,6 +11,10 @@
 // - 배포할 때마다 캐시 열쇠가 바뀐다(버전 id).
 
 export const FRESH_SECONDS = 60;
+const BUILD_PAGE_FRESH_SECONDS = 600;
+const STATIC_MAX_AGE = 31536000;
+const MUTABLE_CONTENT_PATH = /(?:^|\/)(?:concepts|exam)(?:\/|$)/;
+const AUTH_PATH = /^\/(?:auth|login|signup|onboarding|admin|profile)(?:\/|$)/;
 /** 앞단 Worker(front.ts)가 본체로 넘기는 요청에 다는 머리. 본체는 이 머리가 있으면 자기 엣지 캐시를 건너뛴다. */
 export const FRONT_HEADER = "x-bomgichul-front";
 const VARY_HEADERS = ["rsc", "next-router-prefetch", "next-router-segment-prefetch", "next-router-state-tree", "next-url"];
@@ -41,7 +45,7 @@ export function requestUsesEdgeCache(request: Request): boolean {
   if (SHARED_API_PATHS.has(pathname)) return true;
   const cookie = request.headers.get("cookie") ?? "";
   if (/(?:^|;\s*)sb-[^=;]*=/.test(cookie)) return false;
-  if (pathname.startsWith("/api/") || pathname.startsWith("/_next/") || pathname.startsWith("/auth/")) return false;
+  if (pathname.startsWith("/api/") || pathname.startsWith("/_next/") || AUTH_PATH.test(pathname)) return false;
   return true;
 }
 
@@ -51,6 +55,13 @@ export function requestUsesEdgeCache(request: Request): boolean {
  *   그릴 때마다 4~9초·CPU 를 써서(12-10 검수) 캐시한다.
  */
 export const SHARED_API_PATHS = new Set(["/api/daily-share-card"]);
+
+/** 주소가 고정된 문서와 공유 카드에 전역 사본을 둔다. RSC와 쿼리별 응답은 지역 캐시에서 처리한다. */
+export function requestUsesPageKv(request: Request): boolean {
+  if (VARY_HEADERS.some(name => request.headers.has(name))) return false;
+  const url = new URL(request.url);
+  return SHARED_API_PATHS.has(url.pathname) || (!url.search && !url.pathname.endsWith(".rsc"));
+}
 
 /**
  * 빌드 때 정해지는 메타데이터 응답인데 Next 가 max-age=0 으로 내는 것(OG 그림·robots.txt).
@@ -71,12 +82,15 @@ export function withMetadataCaching(request: Request, response: Response): Respo
 
 /**
  * 캐시 판을 얼마 동안 그대로 줄지(초). 지나면 캐시 판을 주고 뒤에서 갈아 끼운다.
- * 날짜가 박힌 공유 카드는 그날 내용이 바뀌지 않아 하루, 나머지는 FRESH_SECONDS.
+ * 빌드마다 바뀌는 정적 페이지는 길게 둔다. 기출·개념은 글·메모가 반영되는 주기를 유지한다.
  */
-export function freshSecondsFor(requestUrl: string): number {
+export function freshSecondsFor(requestUrl: string, response?: Response): number {
   const url = new URL(requestUrl);
   if (url.pathname === "/api/daily-share-card") return /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get("date") ?? "") ? 86400 : 600;
   if (METADATA_PATHS.has(url.pathname)) return 3600;
+  if (response && !MUTABLE_CONTENT_PATH.test(url.pathname) && sharedCacheSeconds(response) === STATIC_MAX_AGE) {
+    return BUILD_PAGE_FRESH_SECONDS;
+  }
   return FRESH_SECONDS;
 }
 
@@ -84,11 +98,12 @@ export function freshSecondsFor(requestUrl: string): number {
 export function sharedCacheSeconds(response: Response): number {
   if (response.status !== 200) return 0;
   if (response.headers.has("set-cookie")) return 0;
+  if (/(?:^|,)\s*(?:cookie|authorization|\*)\s*(?:,|$)/i.test(response.headers.get("vary") ?? "")) return 0;
   const cacheControl = (response.headers.get("cache-control") ?? "").toLowerCase();
   if (/\b(private|no-store|no-cache)\b/.test(cacheControl)) return 0;
   const match = /\bs-maxage=(\d+)/.exec(cacheControl);
   if (!match) return 0;
-  return Math.min(Number(match[1]), 31536000);
+  return Math.min(Number(match[1]), STATIC_MAX_AGE);
 }
 
 async function sha256(value: string): Promise<string> {
