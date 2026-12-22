@@ -106,6 +106,7 @@ export interface HistoryConceptNote {
 
 /** 문항에 딸린 자료 이미지 (한국사 사료·지도·사진) */
 export interface ExamTrackMaterial {
+  pdf?: string;
   image: string;
   width?: number;
   height?: number;

@@ -41,6 +41,15 @@ export function DailyQuestionBody({
       </>
     );
   }
+  if (presentation.material?.pdf) {
+    const [title, ...details] = stem.split("\n");
+    return <>
+      <ExamSubjectNotice notice={presentation.notice} className="mt-4" />
+      <DailyQuestionStem stem={title} heading={heading} subjectId={subjectId} />
+      <div className="mt-4"><ExamMaterialFigure material={presentation.material} questionNo={questionNo} expandable={expandableFigures} bare /></div>
+      <div className="sr-only">{details.join(" ")}<ExamStructuredMaterials table={presentation.table} /></div>
+    </>;
+  }
   const transcript = presentation.material?.passageTextIsTranscript ? presentation.passageText?.trim() : null;
   const passages = [presentation.passage, presentation.passageText]
     .map((value) => value?.trim() ?? "")

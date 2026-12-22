@@ -27,6 +27,7 @@ import { ExamSessionCard } from "@/components/exam/ExamSessionCard";
 import { ExamSessionGroup } from "@/components/exam/ExamSessionGroup";
 import { BookmarkButton } from "@/components/exam/BookmarkButton";
 import { QuestionMemoPanel } from "@/components/exam/QuestionMemoPanel";
+import { mullyuPaper } from "@/lib/mullyu-paper";
 import { QuestionStem } from "@/components/exam/QuestionStem";
 import { getTrackQuestionPresentation } from "@/components/exam-track/questionPresentation";
 import {
@@ -664,6 +665,7 @@ export async function TrackExamDetailPage({
    * (comboChoices 가 없는 문항)은 그대로 둔다.
    */
   const { passageLead, passageLabel } = getTrackQuestionPresentation(exam);
+  const paper = mullyuPaper(exam.id);
   return (
     <div className="bg-white px-4 py-8 md:py-12">
       <script
@@ -715,14 +717,14 @@ export async function TrackExamDetailPage({
           <div className="mt-5">
             <ExamSubjectNotice notice={exam.notice} className="mb-4" />
             <QuestionStem
-              stem={(isSubjective ? exam.prompt : exam.stem) ?? ""}
+              stem={paper ? (exam.stem ?? "").split("\n")[0] : (isSubjective ? exam.prompt : exam.stem) ?? ""}
               questionNo={exam.questionNo}
               renderBox={passageLead.length === 0}
               underlines={exam.underlines ?? null}
               keepLineBreaks={exam.keepStemLines}
               subject={subjectId}
             />
-            <ExamStructuredMaterials table={exam.table} stemTail={exam.stemTail} />
+            {paper ? <div className="sr-only"><span>{exam.stem?.split("\n").slice(1).join(" ")}</span><ExamStructuredMaterials table={exam.table} /></div> : <ExamStructuredMaterials table={exam.table} stemTail={exam.stemTail} />}
           </div>
         </header>
         <div className="mt-6 web-question-layout">
@@ -751,7 +753,7 @@ export async function TrackExamDetailPage({
               {/* 자료 그림 — 한국사는 「밑줄 그은 (가) 시대」처럼 이것을 봐야만
                   풀리는 문항이 대부분이다. 예전에는 한국사 전용 화면 안에서만
                   그렸는데, 그 화면을 걷어낼 때 그림까지 함께 사라졌다. */}
-              <ExamMaterialFigure material={exam.material} questionNo={exam.questionNo} transcript={exam.passageText} />
+              <ExamMaterialFigure material={paper ?? exam.material} questionNo={exam.questionNo} transcript={exam.passageText} />
               {/* 전 과목이 같은 방식으로 푼다 — 하나를 고르고 「정답 확인」.
                   한국사만 선지마다 O/X 를 매기게 해 두었는데, 앱을 열어 재어
                   보니 앱도 그렇게 하지 않았다. 한 번 고르면 될 것을 다섯 번

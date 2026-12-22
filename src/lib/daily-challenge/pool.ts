@@ -19,6 +19,7 @@ import {
   getGamjeongSubject,
   GAMJEONG_SUBJECT_IDS,
 } from "@/lib/gamjeong-content";
+import { mullyuPaper } from "@/lib/mullyu-paper";
 import { getMullyuSubject, MULLYU_SUBJECT_IDS } from "@/lib/mullyu-content";
 import { getYouthSubject, YOUTH_SUBJECT_IDS } from "@/lib/youth-content";
 import { getGugeoSubject, GUGEO_SUBJECT_IDS } from "@/lib/gugeo-content";
@@ -664,6 +665,7 @@ function fromTrackExam(
   const presentation = buildPresentation(exam, built.hasCombos);
   const material = originalPromptMaterial(paper);
   if (material) presentation.material = material;
+  if (slug === "mullyu") presentation.material = mullyuPaper(exam.id) ?? presentation.material;
   if (paper?.rows?.length) presentation.choiceHeaders = [];
   if (paper?.header) presentation.originalChoiceHeader = paper.header;
   const choices = paper?.rows?.length

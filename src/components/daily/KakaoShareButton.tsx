@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 type KakaoShare = {
   sendCustom: (options: {
     templateId: number;
+    serverCallbackArgs?: Record<string, string>;
     templateArgs: Record<string, string>;
   }) => void;
 };
@@ -70,6 +71,13 @@ function prepareImage(src: string) {
     image.onerror = finish;
     image.src = src;
   });
+}
+
+// No ticket is added to the message or the link opened by a recipient.
+function albumCallback(path: string) {
+  if (window.location.pathname !== "/share/kakao" || !/^(gugeo|english|firefighter|history|social-worker|sonhae|youth|mullyu|public-service|real-estate|police|gamjeong|gyeongbi|housing|nomusa|haengjeongsa|sanan|semusa)\/daily\?/.test(path)) return {};
+  const id = new URLSearchParams(window.location.hash.slice(1)).get("bom_sender");
+  return id && /^[a-f0-9]{64}$/.test(id) ? { serverCallbackArgs: { bom_sender: id } } : {};
 }
 
 export function KakaoShareButton({
@@ -141,6 +149,7 @@ export function KakaoShareButton({
         // SDK와 이미지는 위 useEffect에서 미리 준비한다.
         window.Kakao.Share.sendCustom({
           templateId: DAILY_SHARE_TEMPLATE_ID,
+          ...albumCallback(path),
           templateArgs: {
             title,
             description,

@@ -1,0 +1,31 @@
+.wall-page{max-width:1140px;margin:auto;padding:24px 14px 64px}
+.wall-room{color:#fff9f0;padding:clamp(16px,4vw,50px);background:radial-gradient(ellipse at 50% 0,#4d4168,transparent 58%),linear-gradient(155deg,#1d2139,#100e21);border:1px solid #e2c39d;border-radius:26px;box-shadow:0 14px 40px #140e251c;overflow-wrap:anywhere}
+.wall-room header{text-align:center;margin:20px auto 34px;text-wrap:balance}
+.wall-room h1{font-size:clamp(28px,4.8vw,50px);font-weight:850;letter-spacing:-.04em;margin:7px 0}
+.wall-room p{font-size:15px;line-height:1.7;color:#dedbec;word-break:keep-all}
+.wall-room small,.wall-grid button>span:last-child{font:650 12px/1.4 system-ui;color:#f9d696;letter-spacing:.08em}
+.wall-room h2{font-size:clamp(17px,2.4vw,24px);font-weight:800}
+.wall-room h3{margin:22px 0 10px;font-weight:bold;font-size:17px}
+.wall-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(214px,42%),1fr));gap:clamp(12px,2vw,24px);margin:22px 0}
+.wall-preview{grid-template-columns:repeat(3,1fr)}
+.wall-grid button{padding:6px 6px 13px;border-radius:17px;border:1px solid #bda78b44;background:#ffffff08;text-align:center;transition:transform .22s}
+.wall-grid button:hover{transform:translateY(-4px);border-color:#ffe2a6}
+.wall-grid p{margin:2px 0 7px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.wall-grid button{min-width:0}
+.wall-art{display:block;aspect-ratio:1;width:100%;border-radius:12px;background-size:300% 300%;background-repeat:no-repeat;box-shadow:0 0 0 1px #ffdf94cc,0 9px 25px #09061366;margin:0 auto 16px}
+.wall-grid .wall-art{max-height:390px;width:auto;max-width:100%}
+.wall-sort{display:flex;gap:8px;margin:22px 0}
+.wall-room button{cursor:pointer}
+.wall-room .wall-pill{border-radius:50px;font-weight:650;font-size:14px;padding:10px 14px;border:1px solid #eedcb788;color:#fff5e8;min-height:42px}
+.wall-room .wall-pill[aria-pressed=true],.wall-room form .wall-pill{color:#30221c;background:linear-gradient(#fff7ce,#dfac66)}
+.wall-room button:disabled{opacity:.52}
+.wall-view{display:grid;grid-template-columns:1.1fr 1fr;gap:28px;margin-top:24px;align-items:start}
+.wall-owner,.wall-room article{border-top:1px solid #dbcbff42;padding:14px 0;font-size:14px}
+.wall-room article p{white-space:pre-line;word-break:break-word}
+.wall-sub{margin-left:22px}
+.wall-tools{float:right;display:flex;gap:10px}
+.wall-tools button,.wall-room article button{color:#ddd4fe;font-size:13px}
+.wall-room textarea{width:100%;background:#ffffff0f;border-radius:10px;padding:12px;border:1px solid #ffffff38;font:inherit;color:white;margin:10px 0}
+@media(max-width:720px){.wall-view{grid-template-columns:1fr}.wall-preview{grid-template-columns:1fr 1fr}.wall-preview button:first-child{grid-column:span 2;max-width:290px;margin:auto}.wall-grid button{padding:5px}.wall-grid small{font-size:11px}.wall-room .wall-pill{font-size:13px;padding:8px 10px}}
+
+.wall-preview button:first-child{width:100%}

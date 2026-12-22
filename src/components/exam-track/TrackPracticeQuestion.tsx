@@ -4,6 +4,7 @@ import { ExamMaterialFigure } from "@/components/exam/ExamMaterialFigure";
 import { ExamOxQuestion, type ExamAnswerState } from "@/components/exam/ExamOxQuestion";
 import { ExamStructuredMaterials } from "@/components/exam/ExamStructuredMaterials";
 import { ExamSubjectNotice } from "@/components/exam/ExamSubjectNotice";
+import { mullyuPaper } from "@/lib/mullyu-paper";
 import { QuestionStem } from "@/components/exam/QuestionStem";
 import type { ExamTrackExam } from "@/lib/exam-track/types";
 import { getTrackQuestionPresentation } from "./questionPresentation";
@@ -28,19 +29,20 @@ export function TrackPracticeQuestion({
   onAnswerStateChange?: (answer: ExamAnswerState) => void;
 }) {
   const presentation = getTrackQuestionPresentation(exam);
+  const paper = mullyuPaper(exam.id);
   return (
     <>
       <ExamSubjectNotice notice={exam.notice} className="mb-4" />
       <QuestionStem
-        stem={exam.stem ?? ""}
+        stem={paper ? (exam.stem ?? "").split("\n")[0] : exam.stem ?? ""}
         questionNo={exam.questionNo}
         underlines={exam.underlines ?? null}
         renderBox={presentation.passageLead.length === 0}
         keepLineBreaks={exam.keepStemLines}
       />
-      <ExamStructuredMaterials table={exam.table} stemTail={exam.stemTail} />
+      {paper ? <div className="sr-only"><span>{exam.stem?.split("\n").slice(1).join(" ")}</span><ExamStructuredMaterials table={exam.table} /></div> : <ExamStructuredMaterials table={exam.table} stemTail={exam.stemTail} />}
       <div className="mt-5">
-        <ExamMaterialFigure material={exam.material} questionNo={exam.questionNo} transcript={exam.passageText} />
+        <ExamMaterialFigure material={paper ?? exam.material} questionNo={exam.questionNo} transcript={exam.passageText} />
         <ExamOxQuestion
           examId={exam.id}
           loginNext={loginNext}

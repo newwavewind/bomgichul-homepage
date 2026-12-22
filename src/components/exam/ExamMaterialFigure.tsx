@@ -197,9 +197,10 @@ export function ExamMaterialFigure({
           {figure}
           {/* 지문 그림은 마지막 줄 글자를 가리지 않게 「크게」를 그림 아래에 둔다 */}
           <span className={(original || passagePaper ? "ml-auto mt-1.5 flex w-fit " : "absolute bottom-2 right-2 inline-flex ") + "items-center gap-1 rounded-full border border-mist bg-white/95 px-2 py-1 font-display text-[11px] font-bold text-smoke shadow-sm transition group-hover:border-carbon group-hover:text-carbon"} aria-hidden>
-            <ZoomIcon className="h-3.5 w-3.5" /> 크게
+            {!material.pdf && <ZoomIcon className="h-3.5 w-3.5" />} 크게
           </span>
         </button> : figure}
+        {material.pdf ? <a className="block w-fit text-xs font-medium text-smoke underline" target="_blank" rel="noopener" href={material.pdf}>원본 PDF 열기</a> : null}
         {spoken ? <figcaption className="sr-only">{spoken}</figcaption> : null}
       </figure>
       {open ? <ZoomOverlay src={material.image} alt={alt} onClose={close} /> : null}
