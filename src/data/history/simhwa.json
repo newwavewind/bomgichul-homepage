@@ -13008,7 +13008,7 @@
           "label": "③",
           "text": "불씨잡변을 지어 불교를 비판하였다.",
           "answer": "X",
-          "explanation": "불씨잡변을 지어 불교를 비판한 것은 정도전이다..",
+          "explanation": "『불씨잡변』을 써서 불교를 비판한 사람은 정도전이다. 자료 속 『목은집』의 저자는 이색이므로 두 저작의 주인이 다르다.",
           "sources": [
             {
               "label": "한국민족문화대백과사전 · 불씨잡변",
@@ -13018,7 +13018,8 @@
               "label": "한국민족문화대백과사전 · 정도전",
               "url": "https://encykorea.aks.ac.kr/Article/E0050093"
             }
-          ]
+          ],
+          "explanationVersion": 2
         },
         {
           "key": "4",
@@ -108319,13 +108320,14 @@
           "label": "①",
           "text": "수도의 행정과 치안을 담당하였다.",
           "answer": "X",
-          "explanation": "수도의 행정과 치안을 맡은 곳은 한성부다.",
+          "explanation": "자료에서 기구를 가르는 단서는 ‘대사헌’과 ‘감찰’이다. 관리의 잘못을 살피는 사헌부의 관직이다. 수도의 행정과 치안을 맡은 한성부는 도성 자체를 관리했으므로 ①과 자료의 기구가 다르다.",
           "sources": [
             {
               "label": "한국민족문화대백과사전 · 한성부",
               "url": "https://encykorea.aks.ac.kr/Article/E0061730"
             }
-          ]
+          ],
+          "explanationVersion": 2
         },
         {
           "key": "2",

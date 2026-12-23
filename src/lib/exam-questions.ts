@@ -14,6 +14,8 @@ export interface ExamQuestionItem {
   text: string;
   answer: "O" | "X";
   explanation: string;
+  /** 해설 기록의 마지막 버전 — 고친 적이 있을 때만(scripts/sync-explanation-history.mjs) */
+  explanationVersion?: number;
 }
 
 export interface ExamReferenceEntry {
@@ -27,6 +29,7 @@ export interface ExamComboChoice {
   text: string;
   isCorrect: boolean;
   explanation?: string;
+  explanationVersion?: number;
   left?: string;
   right?: string;
   middle?: string;

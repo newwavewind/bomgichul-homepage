@@ -742,7 +742,9 @@ export async function TrackExamDetailPage({
                   subjectLabel={data.subject.label}
                   prompt={exam.prompt}
                   blanks={exam.blanks}
+                  examId={exam.id}
                   explanation={exam.explanation}
+                  explanationVersion={exam.explanationVersion}
                   legalSources={exam.legalSources}
                   scope={track.communityScope}
                 />

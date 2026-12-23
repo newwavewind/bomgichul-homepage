@@ -1,0 +1,113 @@
+{
+ "2급-이상심리": [
+  "youth-g2_isang"
+ ],
+ "accounting": [
+  "housing-accounting"
+ ],
+ "housing-admin": [
+  "housing-housing-admin"
+ ],
+ "human-behavior": [
+  "social-worker-human-behavior"
+ ],
+ "realestate": [
+  "real-estate-realestate"
+ ],
+ "경영학개론": [
+  "nomusa-gyeongyeong"
+ ],
+ "경제학원론": [
+  "gamjeong-gyeongje"
+ ],
+ "관세법": [
+  "public-service-gwansebeop"
+ ],
+ "교육학개론": [
+  "public-service-gyoyukhak"
+ ],
+ "교정학개론": [
+  "public-service-gyojeonghak"
+ ],
+ "국가직국어": [
+  "gugeo-gugeo"
+ ],
+ "국가직영어": [
+  "english-gong9"
+ ],
+ "국제법개론": [
+  "public-service-gukjebeop"
+ ],
+ "기계경비기획및설계": [
+  "gyeongbi-gigyeseolgye"
+ ],
+ "기업진단지도": [
+  "sanan-gieop"
+ ],
+ "노동법개론": [
+  "public-service-nodongbeop"
+ ],
+ "농학개론": [
+  "sonhae-nonghak"
+ ],
+ "사회복지학개론": [
+  "public-service-bokji"
+ ],
+ "세법개론": [
+  "public-service-sebeop"
+ ],
+ "소방관계법규": [
+  "firefighter-sobangbeop"
+ ],
+ "소방학개론": [
+  "firefighter-sobang"
+ ],
+ "재정학": [
+  "semusa-jaejeonghak"
+ ],
+ "지방세법": [
+  "public-service-jibangsebeop"
+ ],
+ "지방직국어": [
+  "gugeo-gugeo"
+ ],
+ "지방직영어": [
+  "english-gong9"
+ ],
+ "한국사심화": [
+  "history-simhwa"
+ ],
+ "행정법": [
+  "public-service-haengjeongbeop"
+ ],
+ "행정법총론": [
+  "firefighter-haengjeongbeop"
+ ],
+ "행정학": [
+  "public-service-hangjunghak"
+ ],
+ "행정학개론": [
+  "haengjeongsa-haengjeonghak"
+ ],
+ "형법": [
+  "public-service-hyeongbeop"
+ ],
+ "형사법": [
+  "police-criminal-law"
+ ],
+ "형사소송법": [
+  "public-service-hyeongso"
+ ],
+ "형사소송법개론": [
+  "public-service-hyeongsogaeron"
+ ],
+ "화물운송론": [
+  "mullyu-unsong"
+ ],
+ "회계원리": [
+  "public-service-hoegyewonri"
+ ],
+ "회계학": [
+  "public-service-hoegyehak"
+ ]
+}

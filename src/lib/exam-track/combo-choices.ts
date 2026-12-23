@@ -45,6 +45,7 @@ export function toExamOxCombos(raw: unknown, correctChoice?: number): ExamOxComb
       text,
       isCorrect: explicit ?? correctChoice === choiceNo,
       explanation: typeof source.explanation === "string" ? source.explanation : undefined,
+      ...(typeof source.explanationVersion === "number" ? { explanationVersion: source.explanationVersion } : {}),
     }];
   });
 }

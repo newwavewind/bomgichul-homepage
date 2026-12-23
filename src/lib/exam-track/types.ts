@@ -66,6 +66,8 @@ export interface ExamTrackExamItem {
   text: string;
   answer?: "O" | "X" | string;
   explanation?: string;
+  /** 해설 기록의 마지막 버전 — 고친 적이 있을 때만(scripts/sync-explanation-history.mjs) */
+  explanationVersion?: number;
   sources?: ExplanationSource[];
   taxonomy_unit_id?: string;
   /** 공무원 영어 — 그 선지 낱말의 뜻 */
@@ -167,6 +169,8 @@ export interface ExamTrackExam {
   passage?: string;
   blanks?: ExamTrackExamBlank[];
   explanation?: string;
+  /** 단답형 해설 기록의 마지막 버전 */
+  explanationVersion?: number;
   legalSources?: string[];
   /** 객관식 전용. 주관식 레코드에는 없다. */
   stem?: string;

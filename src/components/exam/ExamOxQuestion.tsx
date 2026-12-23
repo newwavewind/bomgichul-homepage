@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { DailyChoiceBadge } from "@/components/daily/DailyChoiceBadge";
 import { useMe, fetchMe } from "@/lib/client-session";
@@ -18,6 +18,7 @@ import { trackEvent } from "@/lib/analytics";
 import { plainCopyText, plainStudyText } from "@/lib/study-text";
 import { renderStudyText } from "@/lib/underlined-text";
 import { hasNativeEnterAction, questionShortcutTarget } from "@/lib/question-shortcuts";
+import { ExplanationHistory } from "@/components/exam/ExplanationHistory";
 import { ExamReferenceList } from "@/components/exam/ExamReferenceList";
 import { OriginalExamChoiceHeader, OriginalExamChoiceImage } from "@/components/exam/OriginalExamChoiceImage";
 import { ChoiceImageOrText } from "@/components/exam/ChoiceImageOrText";
@@ -35,6 +36,8 @@ export type ExamOxItem = {
   text: string;
   answer?: string;
   explanation?: string;
+  /** 해설 기록의 마지막 버전 — 고친 적이 있을 때만(scripts/sync-explanation-history.mjs) */
+  explanationVersion?: number;
   /** 그래프·도면처럼 글이 아닌 선지 — 산업안전지도사·공인노무사 몇 문항 */
   image?: string;
   /** 선지 그림을 채점 뒤에만 보인다 — 고르기 전에는 발문 아래 원본 식 묶음 그림이 선지를 보여 주므로 단추는 번호만 둔다(2026 부동산학개론 33번) */
@@ -56,6 +59,7 @@ export type ExamOxCombo = {
   text: string;
   isCorrect?: boolean;
   explanation?: string;
+  explanationVersion?: number;
 };
 
 /** 공무원형 기출 상세 UI (공인중개사·경찰·주택관리사 공통) */
@@ -164,6 +168,8 @@ export function ExamOxQuestion({
   };
   // 해설을 이 컴포넌트가 그릴 때(랜덤 문제 등) 채점 뒤 각 선지 아래에 그 선지 해설을 붙인다
   const inlineExplanation = renderExplanation && revealed;
+  // 랜덤 풀이는 같은 문항 id 뒤에 「-random」 을 붙여 쓴다
+  const historyId = examId.replace(/-random$/, "");
   const [previousExamId, setPreviousExamId] = useState(examId);
   if (previousExamId !== examId) {
     setPreviousExamId(examId);
@@ -308,6 +314,9 @@ export function ExamOxQuestion({
                   {inlineExplanation && item.explanation ? (
                     <InlineExplanation text={item.explanation} examDate={examDate} lawVersions={lawVersions} />
                   ) : null}
+                  {inlineExplanation && item.explanation ? (
+                    <InlineHistory examId={historyId} itemKey={item.key} label={`선지 ${item.label ?? item.key}`} version={item.explanationVersion} />
+                  ) : null}
                 </div>
               ))}
             </div>
@@ -376,6 +385,7 @@ export function ExamOxQuestion({
                             examDate={examDate}
                             lawVersions={lawVersions}
                           />
+                          <InlineHistory examId={historyId} itemKey={`@combo-${choice.no}`} label={`선지 ${choice.label}`} version={choice.explanationVersion} />
                         </div>
                       ) : null}
                     </div>
@@ -390,8 +400,8 @@ export function ExamOxQuestion({
               const selectedItem = selected === choice.no;
               const originalImage = originalChoices?.rows?.[choice.no - 1];
               return (
+                <Fragment key={`${examId}-combo-${choice.no}`}>
                 <button
-                  key={`${examId}-combo-${choice.no}`}
                   type="button"
                   aria-pressed={selectedItem}
                   aria-keyshortcuts={!revealed && shortcutNumbers.includes(choice.no) ? String(choice.no) : undefined}
@@ -422,6 +432,10 @@ export function ExamOxQuestion({
                     <InlineExplanation text={choice.explanation} examDate={examDate} lawVersions={lawVersions} />
                   ) : null}
                 </button>
+                {inlineExplanation && choice.explanation ? (
+                  <InlineHistory examId={historyId} itemKey={`@combo-${choice.no}`} label={`선지 ${choice.label}`} version={choice.explanationVersion} />
+                ) : null}
+                </Fragment>
               );
             })}
           </div>
@@ -448,8 +462,8 @@ export function ExamOxQuestion({
             const muted = revealed && !inlineExplanation && !selectedItem && !acceptedChoices.includes(choice);
             const isAnswer = revealed && acceptedChoices.includes(choice);
             return (
+              <Fragment key={`${examId}-${item.key}`}>
               <button
-                key={`${examId}-${item.key}`}
                 type="button"
                 aria-pressed={selectedItem}
                 aria-keyshortcuts={!revealed && shortcutNumbers.includes(choice) ? String(choice) : undefined}
@@ -509,6 +523,10 @@ export function ExamOxQuestion({
                   <InlineExplanation text={item.explanation} examDate={examDate} lawVersions={lawVersions} />
                 ) : null}
               </button>
+              {inlineExplanation && item.explanation ? (
+                <InlineHistory examId={historyId} itemKey={item.key} label={`선지 ${item.label ?? item.key}`} version={item.explanationVersion} />
+              ) : null}
+              </Fragment>
             );
           })}
         </div>
@@ -606,6 +624,12 @@ export function ExamOxQuestion({
       ) : null}
     </div>
   );
+}
+
+/** 선지 전체가 단추라 표식은 그 단추 바로 아래에 둔다 */
+function InlineHistory(props: { examId: string; itemKey: string; label: string; version?: number }) {
+  if (!props.version) return null;
+  return <div className="mt-2 flex w-full justify-end"><ExplanationHistory {...props} /></div>;
 }
 
 function InlineExplanation({

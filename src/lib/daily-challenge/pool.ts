@@ -577,6 +577,7 @@ export async function getDailyExplanation(slug: string, daily: DailyQuestion): P
   ]);
   const correctionById = new Map(traps.map(trap => [trap.id, trap]));
   const question: SeoExplanationQuestion = {
+    id: exam.id ?? `${daily.subjectId}-${daily.year}-${questionNo}`,
     year: exam.year,
     questionNo,
     stem: exam.stem,

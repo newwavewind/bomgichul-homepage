@@ -45,6 +45,8 @@ export interface PublicServiceExamItem {
   text: string;
   answer?: "O" | "X" | string;
   explanation?: string;
+  /** 해설 기록의 마지막 버전 — 고친 적이 있을 때만(scripts/sync-explanation-history.mjs) */
+  explanationVersion?: number;
   taxonomy_unit_id?: string;
 }
 

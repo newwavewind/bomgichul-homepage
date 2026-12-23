@@ -1,4 +1,5 @@
 import { CitedText } from "@/components/exam/CitedText";
+import { ExplanationHistory } from "@/components/exam/ExplanationHistory";
 import { ExplanationAppFeatures, ExplanationAppTools } from "@/components/exam/ExplanationAppFeatures";
 import { appStoreLinksForScope } from "@/lib/constants";
 import { plainStudyText } from "@/lib/study-text";
@@ -31,7 +32,9 @@ export function SubjectiveAnswer({
   subjectLabel,
   prompt,
   blanks = [],
+  examId,
   explanation,
+  explanationVersion,
   legalSources = [],
   scope,
 }: {
@@ -40,7 +43,9 @@ export function SubjectiveAnswer({
   subjectLabel: string;
   prompt?: string;
   blanks?: ExamTrackExamBlank[];
+  examId?: string;
   explanation?: string;
+  explanationVersion?: number;
   legalSources?: string[];
   scope: CommunityScope;
 }) {
@@ -71,7 +76,10 @@ export function SubjectiveAnswer({
 
       {explanation?.trim() ? (
         <div className="exam-explanation-card">
-          <p className="exam-explanation-eyebrow text-smoke">해설</p>
+          <div className="exam-explanation-eyebrow text-smoke">
+            <span>해설</span>
+            <ExplanationHistory examId={examId} itemKey="@short" label="단답형" version={explanationVersion} />
+          </div>
           <p className="exam-explanation-copy"><CitedText text={explanation} /></p>
         </div>
       ) : null}

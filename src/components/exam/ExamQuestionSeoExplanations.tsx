@@ -2,6 +2,7 @@ import type { PcQuestionAccess } from "@/lib/pc-access/study-features";
 import { CitedText } from "@/components/exam/CitedText";
 import { ExplanationAiAction, ExplanationAppFeatures, ExplanationAppTools } from "@/components/exam/ExplanationAppFeatures";
 import { ExamExplanationGlossary } from "@/components/exam/ExamExplanationGlossary";
+import { ExplanationHistory } from "@/components/exam/ExplanationHistory";
 import { appStoreLinksForScope } from "@/lib/constants";
 import { buildExamItemAiPrompt } from "@/lib/ai-links";
 import { communityScopeLabel } from "@/lib/exam-track/community";
@@ -15,6 +16,9 @@ import { plainCopyText, plainStudyText } from "@/lib/study-text";
 import { renderStudyText, type UnderlineRange } from "@/lib/underlined-text";
 
 export type SeoExplanationQuestion = {
+  /** 해설 기록을 찾는 문항 id. 공인중개사 문항에는 없어 subject·year·questionNo 로 만든다 */
+  id?: string;
+  subject?: string;
   year: number;
   questionNo: number;
   stem?: string;
@@ -34,6 +38,7 @@ export type SeoExplanationQuestion = {
     text: string;
     answer?: string;
     explanation?: string;
+    explanationVersion?: number;
     sources?: AttachedExplanationSource[];
     correction?: ChoiceCorrection;
     /** 선지 글 안 밑줄 자리 — 「밑줄 친 부분이 …」 문항(국어·영어) */
@@ -45,6 +50,7 @@ export type SeoExplanationQuestion = {
     text: string;
     isCorrect?: boolean;
     explanation?: string;
+    explanationVersion?: number;
   }[];
 };
 
@@ -109,6 +115,9 @@ function ExplanationCard({
   lawVersions,
   aiPrompt,
   hasApp,
+  examId,
+  historyKey = choiceKey,
+  explanationVersion,
 }: {
   label: string;
   choiceNumber?: number;
@@ -125,6 +134,10 @@ function ExplanationCard({
   lawVersions?: Record<string, string>;
   aiPrompt: string;
   hasApp: boolean;
+  examId?: string;
+  /** 해설 기록에서 이 선지를 찾는 열쇠. 조합 선지만 choiceKey 와 다르다 */
+  historyKey?: string;
+  explanationVersion?: number;
 }) {
   const { body, links, hasEvidence } = prepareExplanationSources(explanation, sources, lawVersions);
 
@@ -163,6 +176,7 @@ function ExplanationCard({
             ) : (
               <span className="text-smoke">해설</span>
             )}
+            <ExplanationHistory examId={examId} itemKey={historyKey} label={`선지 ${label}`} version={explanationVersion} />
           </div>
           {body ? (
             <p className="exam-explanation-copy">
@@ -203,6 +217,7 @@ export function ExamQuestionSeoExplanations({
 }) {
   const links = appStoreLinksForScope(scope);
   const hasApp = Boolean(links.ios || links.android);
+  const examId = question.id ?? (question.subject ? `${question.subject}-${question.year}-${question.questionNo}` : undefined);
   const summary = question.explanationSummary?.trim() ?? "";
   const comboChoices = question.comboChoices ?? [];
   /*
@@ -345,6 +360,8 @@ export function ExamQuestionSeoExplanations({
                 correction={item.correction}
                 glossary={glossaryByChoice[item.key]}
                 choiceKey={item.key}
+                examId={examId}
+                explanationVersion={item.explanationVersion}
                 glossaryPro={glossaryPro}
                 aiPrompt={buildExamItemAiPrompt({
                   ...promptContext,
@@ -370,6 +387,9 @@ export function ExamQuestionSeoExplanations({
                 explanation={choice.explanation}
                 glossary={glossaryByChoice[String(choice.no)]}
                 choiceKey={String(choice.no)}
+                examId={examId}
+                historyKey={`@combo-${choice.no}`}
+                explanationVersion={choice.explanationVersion}
                 glossaryPro={glossaryPro}
                 aiPrompt={buildExamItemAiPrompt({
                   ...promptContext,
