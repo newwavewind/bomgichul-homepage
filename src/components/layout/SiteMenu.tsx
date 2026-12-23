@@ -2,6 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { OceanRankBadge } from "@/components/ranks/OceanRankBadge";
+import type { OceanRank } from "@/lib/ocean-ranks";
 import { useEffect, useId, useRef, useState } from "react";
 import {
   archiveBaseHref, communityBaseHref, communityScopeLabel, communityScopes,
@@ -38,7 +40,7 @@ const shortcuts: MenuLink[] = [
 
 type Props = {
   pathname: string;
-  user?: { usernameSet: boolean; isAdmin?: boolean } | null;
+  user?: { nickname: string; usernameSet: boolean; isAdmin?: boolean; oceanRank?: OceanRank | null } | null;
   unread: number;
   open: boolean;
   setOpen: (value: boolean) => void;
@@ -100,8 +102,8 @@ export function SiteMenu({ pathname, user, unread, open, setOpen }: Props) {
     ["학습 홈", trackHubHref(scope), "book"],
     ["이용 안내", faqBaseHref(scope), "help"],
   ];
+  const profileHref = user?.usernameSet ? "/profile" : "/onboarding";
   const account: MenuLink[] = user ? [
-    [user.usernameSet ? "내 프로필" : "아이디 설정", user.usernameSet ? "/profile" : "/onboarding", "user"],
     [unread ? `알림 (${unread})` : "알림", "/notifications", "bell"],
   ] : [["로그인", "/login", "user"]];
   if (user?.isAdmin) account.push(["관리", "/admin", "grid"]);
@@ -145,6 +147,37 @@ export function SiteMenu({ pathname, user, unread, open, setOpen }: Props) {
       {open && (
         <nav id={id} aria-label="전체 메뉴"
           className="absolute inset-x-3 top-full z-50 max-h-[calc(100dvh-144px-env(safe-area-inset-bottom))] sm:max-h-[calc(100dvh-88px-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain rounded-2xl border border-mist bg-paper p-2 text-ink shadow-[0_12px_44px_rgba(15,35,65,.18)] sm:inset-x-auto sm:left-0 sm:mt-2 sm:w-[336px]">
+          {user && !choosing && (
+            <Link
+              href={profileHref}
+              prefetch={false}
+              aria-current={pathname === profileHref ? "page" : undefined}
+              onClick={() => setOpen(false)}
+              className="mb-1 flex min-h-[72px] items-center gap-3 rounded-xl border border-blue-400/25 bg-gradient-to-br from-blue-500/15 via-indigo-400/10 to-sky-400/10 px-3 py-2.5 transition-colors hover:border-blue-400/60 focus-visible:outline-2 focus-visible:outline-carbon"
+            >
+              <span className="grid size-11 shrink-0 place-items-center rounded-full bg-paper text-carbon shadow-sm ring-1 ring-blue-400/20">
+                {user.usernameSet && user.oceanRank ? (
+                  <OceanRankBadge rank={user.oceanRank} size="md" variant="icon" />
+                ) : (
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>
+                    <path d={icons.user} />
+                  </svg>
+                )}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2 text-[12px] font-semibold text-carbon">
+                  {user.usernameSet ? "내 프로필" : "아이디 설정"}
+                  {user.usernameSet && user.oceanRank && (
+                    <span className="truncate rounded-full bg-paper px-2 py-0.5 text-[11px] text-ink">Lv.{user.oceanRank.level} {user.oceanRank.name}</span>
+                  )}
+                </span>
+                <span className="mt-0.5 block truncate text-[17px] font-bold leading-snug tracking-tight">{user.usernameSet ? user.nickname : "아이디 만들기"}</span>
+              </span>
+              <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-carbon" aria-hidden>
+                <path d="m8 5 5 5-5 5" />
+              </svg>
+            </Link>
+          )}
           <div className="sticky -top-2 z-10 mb-1 bg-paper pb-1 pt-0.5">
             <button
               type="button"

@@ -75,21 +75,18 @@ export default function Cards(){
  async function change(action:string,target:string,extra:Record<string,unknown>={}){
   if(busy)return;
   if(action==="delete"&&!confirm("이 항목과 달린 답글을 삭제할까요?"))return;
-  if(action==="block"&&!confirm("이 회원의 전시와 댓글을 숨길까요?"))return;
   wait(true);say("");
   try{
    await request({action,id:target,...extra});
    if(action==="comment"){write("");reply(null)}
-   if(action==="report")say("신고를 접수했어요.");
-   if((action==="delete"||action==="block")&&extra.kind==="post")go();
+   if(action==="delete"&&extra.kind==="post")go();
    else await load();
   }catch(e){say(e instanceof Error?e.message:"잠시 후 다시 시도해 주세요.")}
   finally{wait(false)}
  }
  function actions(item:Entry,kind:string){
-  return <span className="wall-tools">{item.mine?<button onClick={()=>change("delete",item.id,{kind})}>삭제</button>:<>
-  <button onClick={()=>change("report",item.id,{kind})}>신고</button>
-  <button onClick={()=>change("block",item.id,{kind})}>차단</button></>}</span>
+  if(!item.mine)return null;
+  return <span className="wall-tools"><button onClick={()=>change("delete",item.id,{kind})}>삭제</button></span>
  }
  function note(c:Note){
   return <article key={c.id} className={c.parent?"wall-sub":""}>

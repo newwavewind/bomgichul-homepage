@@ -82,17 +82,11 @@ export async function POST(req:Request){
  }
  if(!uid||!uuid(id))return fail("전시 번호를 확인해 주세요.");
  const target=b.kind==="comment"?comments():posts();
- if(["delete","block","report"].includes(action)){
+ if(action==="delete"){
    const targetUser=must(await target.select("user_id").eq("id",id).maybeSingle())?.user_id;
    if(!targetUser)return fail("삭제된 항목이에요.",404);
-   if(action==="delete"){
-    if(targetUser!==uid)return fail("내 글만 삭제할 수 있어요.",403);
-    must(await target.delete().match({user_id:uid,id}));
-   }else{
-    if(targetUser===uid)return fail("본인의 게시물이에요.");
-    if(action==="report")must(await db.from("card_reports").upsert({user_id:uid,target:id,kind:b.kind}));
-    else must(await db.from("card_blocks").upsert({user_id:uid,blocked_id:targetUser}));
-   }
+   if(targetUser!==uid)return fail("내 글만 삭제할 수 있어요.",403);
+   must(await target.delete().match({user_id:uid,id}));
    return reply(req,{ok:true});
  }
  const post=must(await posts().select("user_id").eq("id",id).eq("hidden",false).maybeSingle());
