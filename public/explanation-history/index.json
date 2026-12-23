@@ -5,14 +5,35 @@
  "accounting": [
   "housing-accounting"
  ],
+ "administration": [
+  "social-worker-administration"
+ ],
+ "community": [
+  "social-worker-community"
+ ],
  "housing-admin": [
   "housing-housing-admin"
  ],
  "human-behavior": [
   "social-worker-human-behavior"
  ],
+ "law": [
+  "social-worker-law"
+ ],
+ "policy": [
+  "social-worker-policy"
+ ],
+ "practice": [
+  "social-worker-practice"
+ ],
+ "practice-skills": [
+  "social-worker-practice-skills"
+ ],
  "realestate": [
   "real-estate-realestate"
+ ],
+ "research": [
+  "social-worker-research"
  ],
  "경영학개론": [
   "nomusa-gyeongyeong"
