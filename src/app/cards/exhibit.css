@@ -1,7 +1,9 @@
 /* 봄이와 친구들 시즌 01 · 앱 CardArt의 앞면, 뒷면, 포일, 암기 카드 */
 .gc-frame{position:relative;display:block;aspect-ratio:2/3;isolation:isolate;box-sizing:border-box;border-radius:5cqw;background:linear-gradient(135deg,var(--metal),#fffae8 25%,#b98544 52%,var(--metal) 66%,#fff6c6);box-shadow:0 5px 13px #00222130,inset 0 0 0 1px #ffffffaa;color:white;font-family:inherit;font-size:10cqw;text-align:left;font-weight:700;line-height:1.3;overflow:hidden;transform:var(--tilt);transition:transform .13s}
 .gc-r4{background:conic-gradient(from 31deg,#fff7c2,#70d9f7,#ffe8f9,#ffb098,#ffffbc,#7adfe9,#daa3ff,#fff9cc)}
-.gc-inside{display:block;position:relative;overflow:hidden;isolation:isolate;height:100%;border-radius:3.1cqw;clip-path:inset(0 round 3.1cqw);background:radial-gradient(circle at 50% 39%,var(--glow),var(--mid) 39%,var(--deep) 69%);box-shadow:inset 0 0 0 .65cqw var(--deep)}
+/* 양면 모두 바깥 틀의 1.9% 안에 고정한다. WebKit에서 종횡비로 정한 높이에
+   100% 높이와 패딩을 겹치면 아래 금테와 다음 그림이 함께 노출될 수 있다. */
+.gc-inside{display:block;position:absolute;inset:1.9%;overflow:hidden;isolation:isolate;border-radius:3.1cqw;clip-path:inset(0 round 3.1cqw);background:radial-gradient(circle at 50% 39%,var(--glow),var(--mid) 39%,var(--deep) 69%);box-shadow:inset 0 0 0 .65cqw var(--deep)}
 .gc-brow,.gc-footer,.gc-lore strong{display:flex;align-items:center;gap:3cqw}
 .gc-brow{margin:4cqw;font-size:9cqw;text-shadow:0 .8cqw 1cqw var(--deep)}
 .gc-brow svg{width:15cqw}
@@ -25,7 +27,7 @@
 .gc-lore strong{font-size:4.5cqw;color:var(--deep);padding-bottom:1cqw}
 .gc-lore small{font-size:3.35cqw}
 .gc-record{position:absolute;inset:14% 5% 10%;display:flex;flex-direction:column;justify-content:space-evenly;text-align:center;color:var(--deep);background:#fffbeeeb;font-size:4.2cqw;border-radius:4cqw}
-.gc-frame{--foil:linear-gradient(123deg,#523323,var(--metal),#fff8df 28%,#805331 46%,var(--metal) 55%,#fff,#96662f 79%,var(--metal));padding:2.85cqw 1.9cqw;background:var(--foil);box-shadow:inset 0 0 0 .25cqw #fff8dcaa,0 1.5cqw 4cqw #06183245;transition:transform .18s ease-out;will-change:auto}
+.gc-frame{--foil:linear-gradient(123deg,#523323,var(--metal),#fff8df 28%,#805331 46%,var(--metal) 55%,#fff,#96662f 79%,var(--metal));width:100%;padding:0;background:var(--foil);box-shadow:inset 0 0 0 .25cqw #fff8dcaa,0 1.5cqw 4cqw #06183245;transition:transform .18s ease-out;will-change:auto}
 .gc-frame:is(.gc-r4,.gc-r3,.gc-r2){background:repeating-linear-gradient(120deg,#372c54 0%,var(--metal) 6%,#fffbcb 9%,#a6934e 12%,#a1e8ff 15%,#eaaaed 18%,#fff6b4 22%,#614040 26%,var(--metal) 29%,#fff 33%,#44264e 39%);background-size:210% 160%;background-position:var(--gx,50%) var(--gy,50%)}
 .gc-frame.gc-r3{background-image:repeating-linear-gradient(130deg,#7b390e,#f8b532 6%,#fffedf 9%,#ffe29a 14%,#87512a 18%,#ffeb71 21%,#fff 24%,#8e411a 34%)}
 .gc-detail{box-shadow:inset 0 0 0 .25cqw #fffc, inset 0 .5cqw 1cqw #fff6,0 4cqw 9cqw #080c244d}
@@ -55,7 +57,7 @@
 .gc-dust i{position:absolute;aspect-ratio:1;background:white;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);animation:gc-flare 3.8s ease-in-out infinite}
 @keyframes gc-flare{0%,55%,100%{opacity:.12;transform:scale(.3)}78%{opacity:1;transform:scale(1.45) rotate(60deg)}}
 .gc-inside::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 .25cqw #120f2859}
-.gc-frame .gc-inside .gc-portrait{inset:0;width:100%;height:100%;aspect-ratio:auto;border:0;z-index:-2}
+.gc-frame .gc-inside .gc-portrait{inset:0;width:auto;height:auto;aspect-ratio:auto;border:0;z-index:-2}
 /* The sheet cells and standalone illustrations share the same 2:3 canvas. */
 .gc-portrait>img{display:block;width:100%;height:100%;object-fit:contain}
 .gc-portrait .gc-subject{inset:0;background-repeat:no-repeat}
