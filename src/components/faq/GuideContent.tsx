@@ -28,7 +28,6 @@ import {
   ExamVisual,
   CommunityVisual,
   ArchiveVisual,
-  NewsVisual,
   PremiumVisual,
 } from "@/components/faq/DocsVisuals";
 
@@ -42,10 +41,9 @@ function tocForScope(scope: CommunityScope) {
   if (scope === "real_estate") {
     return [
       ...base,
-      { href: "#news", label: "5. 뉴스" },
-      { href: "#account", label: "6. 로그인·프로필" },
-      { href: "#premium", label: "7. 이용 범위" },
-      { href: "#apps", label: "8. 앱·웹 Pro" },
+      { href: "#account", label: "5. 로그인·프로필" },
+      { href: "#premium", label: "6. 이용 범위" },
+      { href: "#apps", label: "7. 앱·웹 Pro" },
     ];
   }
   return [
@@ -350,27 +348,9 @@ export function GuideContent({
         </OutlineButton>
       </DocsSection>
 
-      {isRE && (
-        <DocsSection
-          id="news"
-          step="05"
-          eyebrow="소식"
-          title="뉴스로 날짜별 이슈를 훑어요"
-          visual={<NewsVisual />}
-        >
-          <p>
-            공인중개사와 관련한 소식을 날짜 줄로 넘겨 가며 읽을 수 있어요. 따로
-            로그인할 필요는 없습니다. 뉴스는 공인중개사 전용입니다.
-          </p>
-          <OutlineButton href="/news" className="!px-4 !py-2">
-            뉴스 보기
-          </OutlineButton>
-        </DocsSection>
-      )}
-
       <DocsSection
         id="account"
-        step={isRE ? "06" : "05"}
+        step="05"
         eyebrow="계정"
         title={`${loginProviderList()}로 로그인하고 내 공부를 봐요`}
         visual={
@@ -415,7 +395,7 @@ export function GuideContent({
       {isRE && (
         <DocsSection
           id="premium"
-          step="07"
+          step="06"
           eyebrow="이용 범위"
           title="홈페이지는 전부 무료"
           visual={<PremiumVisual />}
@@ -429,7 +409,7 @@ export function GuideContent({
                 <li>· 기출 올인원 개념</li>
                 <li>· 랜덤 · 오답 · 복습 · 시험 모드</li>
                 <li>· 북마크 · 복습 PDF</li>
-                <li>· 커뮤니티 · 자료실 · 뉴스</li>
+                <li>· 커뮤니티 · 자료실</li>
               </ul>
             </ElevatedCard>
             <ElevatedCard className="!border-carbon !bg-carbon !p-4 text-paper">
@@ -452,7 +432,7 @@ export function GuideContent({
 
       <section id="apps" className="scroll-mt-28 border-t border-mist pt-14">
         <p className="mb-2 font-display text-[12px] font-semibold tracking-[0.08em] text-electric-blue">
-          {isRE ? "08" : "06"} · 앱
+          {isRE ? "07" : "06"} · 앱
         </p>
         <SectionHeading as="h2" className="mb-4">
           {isRE ? "모바일 앱과 웹 Pro" : "모바일 앱"}

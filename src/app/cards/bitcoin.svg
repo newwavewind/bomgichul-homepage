@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <linearGradient id="rim" x1=".2" y1="0" x2=".8" y2="1">
+      <stop stop-color="#fffbd2"/><stop offset=".27" stop-color="#ffcc45"/>
+      <stop offset=".48" stop-color="#fff5aa"/><stop offset=".76" stop-color="#ed8708"/>
+      <stop offset="1" stop-color="#ffd346"/>
+    </linearGradient>
+    <radialGradient id="face" cx=".32" cy=".2" r=".86">
+      <stop stop-color="#ffe680"/><stop offset=".52" stop-color="#ffb123"/><stop offset="1" stop-color="#da6301"/>
+    </radialGradient>
+    <path id="b" fill-rule="evenodd" d="M42 33h8V22h6v11h7V22h6v12c17 2 21 19 9 25 16 5 14 26-9 28v11h-6V87h-7v11h-6V87H37l2-9h6V42h-7v-9zm15 9v13h7c13 0 13-13 0-13zm0 22v14h8c16 0 16-14 0-14z"/>
+  </defs>
+  <circle cx="60" cy="62" r="57" fill="#9d4909"/>
+  <circle cx="60" cy="58" r="56" fill="url(#rim)" stroke="#fff4b4" stroke-width="2"/>
+  <g transform="translate(0 -2)">
+    <circle cx="60" cy="60" r="50" stroke="#9a4c08" stroke-width="5" stroke-dasharray="1.6 4" fill="none"/>
+    <circle cx="60" cy="60" r="45" fill="url(#face)" stroke="#ab5106" stroke-width="2.5"/>
+    <circle cx="60" cy="60" r="42.6" fill="none" stroke="#ffee87" stroke-width="1.4"/>
+    <g transform="rotate(13 60 60) scale(.9) translate(6 6)">
+      <use href="#b" y="3" fill="#963702" stroke="#963702" stroke-width="2"/>
+      <use href="#b" fill="url(#rim)" stroke="#fffad1" stroke-width="1.5"/>
+    </g>
+    <path d="m24 23 2-14 3 14 13 3-13 3-3 13-2-13-14-3z" fill="#fff"/>
+  </g>
+</svg>

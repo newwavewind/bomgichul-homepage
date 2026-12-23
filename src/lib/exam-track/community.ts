@@ -401,29 +401,29 @@ export function faqTitle(scope: CommunityScope): string {
   return `${communityScopeLabel(scope)} 이용 안내`;
 }
 
+export const communityScopes: readonly CommunityScope[] = [
+  "real_estate",
+  "public_service",
+  "police",
+  "firefighter",
+  "housing",
+  "social_worker",
+  "history",
+  "english",
+  "gugeo",
+  "haengjeongsa",
+  "semusa",
+  "sanan",
+  "sonhae",
+  "nomusa",
+  "gyeongbi",
+  "gamjeong",
+  "mullyu",
+  "youth",
+];
+
 export function isValidCommunityScope(value: string | null | undefined): value is CommunityScope {
-  return (
-    value === "real_estate" ||
-    value === "public_service" ||
-    value === "police" ||
-    value === "firefighter" ||
-    value === "housing" ||
-    value === "social_worker" ||
-    value === "history" ||
-    // 영어 게시판을 여기 빠뜨리면 DB 는 받는데 API 가 400 으로 막는다.
-    // 앱은 「전송 실패」만 보여 주고 어디가 막혔는지 알 길이 없다.
-    value === "english" ||
-    value === "gugeo" ||
-    value === "haengjeongsa" ||
-    value === "semusa" ||
-    value === "sanan" ||
-    value === "sonhae" ||
-    value === "nomusa" ||
-    value === "gyeongbi" ||
-    value === "gamjeong" ||
-    value === "mullyu" ||
-    value === "youth"
-  );
+  return communityScopes.some((scope) => scope === value);
 }
 
 export function scopeFromPathname(pathname: string | null | undefined): CommunityScope {

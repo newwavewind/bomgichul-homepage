@@ -3,15 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { SiteMenu } from "./SiteMenu";
 import { LogoMark } from "@/components/illustrations/LogoMark";
 import { AppearanceControls } from "@/components/layout/AppearanceControls";
 import { OceanRankBadge } from "@/components/ranks/OceanRankBadge";
-import {
-  isCommunitySectionPath,
-  resolveNavContext,
-  type TrackNavContext,
-} from "@/lib/exam-track/nav";
-import { communityBaseHref } from "@/lib/exam-track/community";
 import type { OceanRank } from "@/lib/ocean-ranks";
 
 /** 아래로 스크롤하면 숨기고, 위로 올리면 다시 보이게 */
@@ -194,161 +189,43 @@ function AccountCluster({
   );
 }
 
-function HomeHeader({
+function SiteHeader({
   user,
   unread,
-  authPending = false,
-}: {
-  user: HeaderNavProps["user"];
-  unread: number;
-  authPending?: boolean;
-}) {
-  const [moreOpen, setMoreOpen] = useState(false);
-  const hidden = useHideHeaderOnScroll();
-
-  return (
-    <header
-      className={`sticky top-0 z-50 border-b border-slate-200/80 bg-white/95 backdrop-blur-xl transition-transform duration-300 ease-out will-change-transform ${
-        hidden ? "-translate-y-full" : "translate-y-0"
-      }`}
-    >
-      <div className="mx-auto flex max-w-[var(--page-max-width)] items-center justify-between gap-3 px-4 py-3">
-        <div className="flex min-w-0 items-center gap-1 sm:gap-4">
-          <LogoMark />
-          <Link href="/pc-pro" className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 font-display text-[13px] font-medium text-slate-600 hover:bg-white/70 hover:text-ink sm:px-3">
-            PC Pro
-          </Link>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <div className="hidden items-center gap-2 md:flex">
-            <Link href="/search" className="inline-flex min-h-11 items-center rounded-full px-3 font-display text-[13px] font-medium text-slate-600 hover:bg-white/70">기출 검색</Link>
-            <AccountCluster user={user} unread={unread} authPending={authPending} />
-          </div>
-          <AppearanceControls />
-          <button
-            type="button"
-            className="flex size-10 items-center justify-center rounded-full bg-white text-ink shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] md:hidden"
-            aria-label="계정 메뉴"
-            aria-expanded={moreOpen}
-            onClick={() => setMoreOpen((v) => !v)}
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 20 20"
-              fill="none"
-              aria-hidden
-            >
-              <path
-                d="M3 5H17M3 10H17M3 15H17"
-                stroke="#007AFF"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      {moreOpen ? (
-        <div className="border-t border-slate-200/80 bg-white px-4 py-3 md:hidden">
-          <AccountCluster user={user} unread={unread} authPending={authPending} />
-          {user ? (
-            <form action="/auth/signout" method="post" className="mt-2">
-              <button
-                type="submit"
-                className="w-full rounded-xl px-3 py-2 text-left font-display text-[13px] text-slate-500"
-              >
-                로그아웃
-              </button>
-            </form>
-          ) : null}
-        </div>
-      ) : null}
-    </header>
-  );
-}
-
-function TrackHeader({
-  ctx,
-  user,
-  unread,
-  authPending = false,
-}: {
-  ctx: TrackNavContext;
-  user: HeaderNavProps["user"];
-  unread: number;
-  authPending?: boolean;
-}) {
+  authPending,
+}: HeaderNavProps & { unread: number }) {
   const pathname = usePathname();
   const hidden = useHideHeaderOnScroll();
+  const [open, setOpen] = useState(false);
 
   return (
     <header
-      className={`sticky top-0 z-50 transition-transform duration-300 ease-out will-change-transform ${
-        hidden ? "-translate-y-full" : "translate-y-0"
+      className={`sticky top-0 z-50 border-b border-mist bg-paper/95 backdrop-blur-xl transition-transform duration-300 ease-out motion-reduce:transition-none ${
+        hidden && !open ? "-translate-y-full" : "translate-y-0"
       }`}
     >
-      <div className="border-b border-slate-200/80 bg-white/95 backdrop-blur-xl">
-        <div className="mx-auto max-w-[var(--page-max-width)] px-3 pt-3 sm:px-4">
-          <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-0.5 pb-2.5 sm:flex">
-            <LogoMark />
-
-            <nav
-              className="order-last col-span-2 flex min-w-0 flex-1 items-center justify-start gap-0.5 overflow-x-auto px-1 sm:order-none [-ms-overflow-style:none] [scrollbar-width:none] sm:gap-1 sm:px-3 [&::-webkit-scrollbar]:hidden"
-              aria-label="바로가기"
-            >
-              {ctx.tools.map((tool) => {
-                const communityHref = communityBaseHref(ctx.scope);
-                const active =
-                  tool.external
-                    ? false
-                    : tool.href === communityHref
-                      ? isCommunitySectionPath(pathname, ctx.scope)
-                      : pathname === tool.href ||
-                        (tool.href !== ctx.hubHref &&
-                          pathname.startsWith(tool.href));
-                const className = `inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 font-display text-[13px] font-medium transition-colors sm:px-2.5 ${
-                  active
-                    ? "bg-[#007AFF]/12 text-[color:light-dark(#0066D6,var(--color-carbon))] dark:text-carbon"
-                    : "text-slate-600 hover:bg-white/70 hover:text-ink"
-                }`;
-                // PC앱은 다른 사이트라 Link 로 넘기면 클라이언트 라우팅이 걸린다.
-                if (tool.external) {
-                  return (
-                    <a
-                      key={tool.href}
-                      href={tool.href}
-                      target="_blank"
-                      rel="noreferrer"
-                      className={className}
-                    >
-                      {tool.label}
-                    </a>
-                  );
-                }
-                return (
-                  <Link key={tool.href} href={tool.href} className={className} aria-current={active ? "page" : undefined}>
-                    {tool.label}
-                  </Link>
-                );
-              })}
-            </nav>
-
-            <div className="flex shrink-0 items-center justify-self-end gap-2">
-              <AccountCluster user={user} unread={unread} authPending={authPending} compact />
-              <AppearanceControls />
-            </div>
+      <div className="relative mx-auto flex max-w-[var(--page-max-width)] items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 sm:py-3">
+        <LogoMark />
+        <SiteMenu user={user} unread={unread} open={open} setOpen={setOpen} pathname={pathname} />
+        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+          <div className="hidden md:block">
+            <AccountCluster user={user} unread={unread} authPending={authPending} />
           </div>
+          {!user && !authPending && (
+            <Link href="/login" className="hidden min-h-11 items-center px-1 text-[13px] font-medium text-ink min-[360px]:inline-flex md:hidden">
+              로그인
+            </Link>
+          )}
+          <AppearanceControls />
         </div>
       </div>
     </header>
   );
 }
+
 
 export function HeaderNav({ user, unreadCount = 0, authPending = false }: HeaderNavProps) {
   const pathname = usePathname();
-  const ctx = resolveNavContext(pathname);
   const [unread, setUnread] = useState(unreadCount);
 
   useEffect(() => {
@@ -385,9 +262,5 @@ export function HeaderNav({ user, unreadCount = 0, authPending = false }: Header
     };
   }, [user]);
 
-  if (ctx.mode === "home") {
-    return <HomeHeader user={user} unread={unread} authPending={authPending} />;
-  }
-
-  return <TrackHeader ctx={ctx} user={user} unread={unread} authPending={authPending} />;
+  return <SiteHeader key={pathname} user={user} unread={unread} authPending={authPending} />;
 }

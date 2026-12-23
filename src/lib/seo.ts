@@ -1,7 +1,6 @@
 import { stripMath } from "@/lib/math-text";
 import type { Metadata } from "next";
 import {
-  PUBLISHER_CONTACT_EMAIL,
   SITE_DESCRIPTION,
   SITE_NAME,
   SITE_URL,
@@ -267,12 +266,10 @@ export function buildOrganizationJsonLd() {
     url: SITE_URL,
     logo: absoluteUrl("/brand/bomgichul-search-icon.png"),
     description: SITE_DESCRIPTION,
-    email: PUBLISHER_CONTACT_EMAIL,
     contactPoint: [
       {
         "@type": "ContactPoint",
         contactType: "customer support",
-        email: PUBLISHER_CONTACT_EMAIL,
         availableLanguage: ["ko"],
         url: absoluteUrl("/contact"),
       },

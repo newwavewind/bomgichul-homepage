@@ -1,3 +1,4 @@
+import study from "@/data/cardStudy.json";
 import apps from "@/data/cardApps.json";
 import cards from "@/data/cards.json";
 import {createAdminClient} from "@/lib/supabase/admin";
@@ -26,7 +27,7 @@ export async function POST(req:Request){
  const b=await req.json().catch(()=>null);
  if(!b || typeof b.action!=="string")return fail("요청을 확인해 주세요.");
  const {id,action}=b;
- if(!uid&&action!=="read")return fail("로그인 후 이용해 주세요.",401);
+ if(!uid&&action!=="read"&&action!=="view")return fail("로그인 후 이용해 주세요.",401);
  const posts=()=>db.from("card_exhibits");
  const comments=()=>db.from("card_comments");
  const hearts=()=>db.from("card_hearts");
@@ -45,6 +46,13 @@ export async function POST(req:Request){
  const blocked=uid?must(await db.from("card_blocks").select("blocked_id").eq("user_id",uid))||[]:[];
  const excluded=new Set(blocked.map(v=>v.blocked_id));
  if(id&&!uuid(id))return fail("전시 번호를 확인해 주세요.");
+ if(action==="view"){
+  if(!uuid(id))return fail("전시 번호를 확인해 주세요.");
+  const post=must(await posts().select("user_id").eq("id",id).eq("hidden",false).maybeSingle());
+  if(!post||excluded.has(post.user_id))return fail("전시를 찾을 수 없어요.",404);
+  const views=must(await db.rpc("record_card_view",{p_id:id}));
+  return views==null?fail("전시를 찾을 수 없어요.",404):reply(req,{views});
+ }
  if(action==="read"){
   const offset=Number.isSafeInteger(b.offset)&&b.offset>0?b.offset:0;
   let q=db.from("card_wall").select("*");
@@ -54,13 +62,19 @@ export async function POST(req:Request){
   if(b.sort==="popular")q=q.order("likes",{ascending:false});
   const list=must(await q.order("created_at",{ascending:false}).order("id").range(offset,offset+18))||[];
   const entries=list.slice(0,18);
+  // The exhibit stores the originating app, not the collector’s selected subject.
+  // Send only this card’s public study note from the app’s default subject.
+  const exhibit=id?entries[0]:null;
+  const card=exhibit && cards.find(c=>c.key===exhibit.card_key);
+  const memory=card && Object.hasOwn(study,exhibit.app)
+    ? study[exhibit.app as keyof typeof study][Number(card.no)-1] : undefined;
   const liked=uid&&entries.length?must(await hearts().select("post_id").eq("user_id",uid).in("post_id",entries.map(e=>e.id)))||[]:[];
   const thread=id&&entries.length?must(await comments().select("user_id,id,parent_id,body,created_at").eq("post_id",id).eq("hidden",false).order("created_at"))||[]:[];
   const users=[...new Set([...entries,...thread].map(e=>e.user_id))];
   const people=users.length?must(await db.from("profiles").select("id,nickname").in("id",users))||[]:[];
   const author=(v:string)=>({name:people.find(p=>p.id===v)?.nickname||"봄기출 회원",mine:uid===v});
   return reply(req,{more:list.length>18,posts:entries.map(p=>({
-    id:p.id,key:p.card_key,app:p.app,likes:p.likes,replies:p.replies,liked:liked.some(l=>l.post_id===p.id),
+    id:p.id,key:p.card_key,app:p.app,memory,views:p.view_count??null,likes:p.likes,replies:p.replies,liked:liked.some(l=>l.post_id===p.id),
     time:p.created_at,...author(p.user_id)
   })),comments:thread.filter(c=>!excluded.has(c.user_id)).map(c=>({
     id:c.id,parent:c.parent_id,body:c.body,time:c.created_at,...author(c.user_id)

@@ -3,7 +3,6 @@ import Link from "next/link";
 import { EyebrowLabel, SectionHeading } from "@/components/ui/Typography";
 import {
   PUBLISHER_BUSINESS_NUMBER,
-  PUBLISHER_CONTACT_EMAIL,
   PUBLISHER_LEGAL_NAME,
   SITE_NAME,
   SITE_PLATFORM,
@@ -188,18 +187,9 @@ export default function AboutPage() {
             <ul className="list-disc space-y-1.5 pl-5 font-display text-body-sm leading-relaxed text-smoke">
               <li>상호: {PUBLISHER_LEGAL_NAME}</li>
               <li>사업자등록번호: {PUBLISHER_BUSINESS_NUMBER}</li>
-              <li>
-                문의 이메일:{" "}
-                <a
-                  href={`mailto:${PUBLISHER_CONTACT_EMAIL}`}
-                  className="underline underline-offset-2 hover:text-ink"
-                >
-                  {PUBLISHER_CONTACT_EMAIL}
-                </a>
-              </li>
             </ul>
             <p className="mt-3 font-display text-body-sm leading-relaxed text-smoke">
-              문항 오류·서비스 문의는 이메일로 받습니다. 이용 조건은{" "}
+              이용 조건은{" "}
               <Link href="/terms" className="underline underline-offset-2 hover:text-ink">
                 이용약관
               </Link>
@@ -207,11 +197,11 @@ export default function AboutPage() {
               <Link href="/privacy" className="underline underline-offset-2 hover:text-ink">
                 개인정보처리방침
               </Link>
-              을 확인해 주세요. 별도 문의 페이지만 필요하면{" "}
+              을 확인해 주세요. 문항 오류와 서비스 이용 문의는{" "}
               <Link href="/contact" className="underline underline-offset-2 hover:text-ink">
                 문의하기
               </Link>
-              로 이동할 수 있습니다.
+              에서 남겨 주세요.
             </p>
           </section>
         </div>

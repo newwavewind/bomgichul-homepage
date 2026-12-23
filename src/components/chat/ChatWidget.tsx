@@ -1511,6 +1511,18 @@ export function ChatWidget({
     [conversations, openThread, refreshConversations, user],
   );
 
+  useEffect(() => {
+    function contact(event: Event) {
+      const { detail } = event as CustomEvent<ProfileRow>;
+      if (!detail?.id || detail.id === user.id) return;
+      event.preventDefault();
+      setOpen(true);
+      void startDirectChat(detail).catch(() => setError("대화를 열지 못했습니다. 잠시 후 다시 시도해 주세요."));
+    }
+    window.addEventListener("bomgichul:contact-support", contact);
+    return () => window.removeEventListener("bomgichul:contact-support", contact);
+  }, [startDirectChat, user.id]);
+
   const openSelfChat = async () => {
     setError(null);
     const { data, error: rpcError } = await createClient().rpc("get_or_create_self_conversation");

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import {
   PUBLISHER_BUSINESS_NUMBER,
-  PUBLISHER_CONTACT_EMAIL,
   SITE_IDENTITY,
   SITE_NAME,
 } from "@/lib/constants";
@@ -62,16 +61,6 @@ export function Footer() {
             </p>
             <p className="mt-1 font-display text-[12px] leading-relaxed text-fog">
               사업자등록번호 {PUBLISHER_BUSINESS_NUMBER}
-              <span className="mx-1.5" aria-hidden>
-                ·
-              </span>
-              문의{" "}
-              <a
-                href={`mailto:${PUBLISHER_CONTACT_EMAIL}`}
-                className="underline underline-offset-2 hover:text-ink"
-              >
-                {PUBLISHER_CONTACT_EMAIL}
-              </a>
             </p>
             <p className="mt-0.5 font-display text-[12px] text-fog">
               © {new Date().getFullYear()} {SITE_NAME}
