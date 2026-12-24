@@ -1,3 +1,4 @@
+import { ChristmasCharm } from "@/components/holiday/Christmas";
 import type { PcQuestionAccess } from "@/lib/pc-access/study-features";
 import { CitedText } from "@/components/exam/CitedText";
 import { ExplanationAiAction, ExplanationAppFeatures, ExplanationAppTools } from "@/components/exam/ExplanationAppFeatures";
@@ -298,7 +299,7 @@ export function ExamQuestionSeoExplanations({
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <h2 className="font-display text-subheading font-semibold text-ink">
-            {question.year}년 {subjectLabel} {question.questionNo}번 해설
+            <ChristmasCharm index={question.questionNo + 15} />{question.year}년 {subjectLabel} {question.questionNo}번 해설
           </h2>
           {showRevisionBadge ? <RevisionBadge /> : null}
         </div>

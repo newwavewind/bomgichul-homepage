@@ -1,5 +1,6 @@
 "use client";
 
+import { ChristmasCharm } from "@/components/holiday/Christmas";
 import { englishStudyLinks } from "@/components/english/EnglishStudyLinks";
 import { historyLibraryLinks } from "@/components/history/library/HistoryLibraryLinks";
 import { HubFavoriteToggle } from "@/components/study/HubFavoriteToggle";
@@ -88,7 +89,7 @@ export function HomeExamSelection({ exams }: { exams: readonly HomeExamCard[] })
         <HubFavoritesEmpty hint="별을 눌러 자주 보는 시험을 모아 두세요. 공무원처럼 과목이 많은 시험은 학습홈에서 과목·직렬을 더 고를 수 있어요." />
       ) : (
         <div className="grid gap-5 md:grid-cols-2">
-          {visible.map((exam) => {
+          {visible.map((exam, index) => {
             const lectureHref = exam.lectureHref;
             const examId = exam.learnHref.slice(1);
             const canPrint = hasExamPrintEditions(examId);
@@ -108,7 +109,7 @@ export function HomeExamSelection({ exams }: { exams: readonly HomeExamCard[] })
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-display text-[13px] font-semibold tracking-[0.04em] text-fog">
-                      {exam.eyebrow}
+                      <ChristmasCharm index={index} />{exam.eyebrow}
                     </p>
                     <h2 className="mt-2 font-display text-[34px] font-semibold tracking-tight text-ink md:text-[40px]">
                       {exam.title}

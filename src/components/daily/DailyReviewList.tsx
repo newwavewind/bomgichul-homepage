@@ -1,5 +1,6 @@
 "use client";
 
+import { ChristmasCharm } from "@/components/holiday/Christmas";
 import { PcQuestionStudyProvider } from "@/components/pc-pro/PcStudyAction";
 
 import Link from "next/link";
@@ -245,7 +246,7 @@ function ReviewCard({
     >
       <div className="flex items-center justify-between gap-3">
         <p className="min-w-0 text-xs text-fog">
-          {index + 1} / {total} · {item.sourceLabel}
+          <ChristmasCharm index={index + 1} />{index + 1} / {total} · {item.sourceLabel}
         </p>
         <Link
           href={item.href}

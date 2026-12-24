@@ -1,3 +1,4 @@
+import { ChristmasScene } from "@/components/holiday/Christmas";
 import { PastExamPdfSearch } from "@/components/platform/PastExamPdfSearch";
 import { PersonalHomeGate } from "@/components/platform/PersonalHomeGate";
 import {
@@ -180,18 +181,20 @@ const visibleExams = exams.filter((exam) => isPublicExamPathVisible(exam.learnHr
 
 export function PlatformHome() {
   return (
-    <div className="relative overflow-hidden bg-white px-4 py-10 md:py-16">
+    <div className="noel-home relative overflow-hidden bg-white px-4 py-10 md:py-16">
       <div className="relative mx-auto max-w-[var(--page-max-width)]">
-        <section className="relative isolate mx-auto mb-10 max-w-5xl overflow-hidden rounded-2xl bg-white px-5 py-8 dark:bg-cream shadow-[0_24px_70px_rgba(0,0,0,0.1)] sm:px-8 sm:py-10 md:px-12 md:py-12" aria-labelledby="platform-home-heading">
+        <section className="noel-hero relative isolate mx-auto mb-10 max-w-5xl overflow-hidden rounded-2xl bg-white px-5 py-8 dark:bg-cream shadow-[0_24px_70px_rgba(0,0,0,0.1)] sm:px-8 sm:py-10 md:px-12 md:py-12" aria-labelledby="platform-home-heading">
           <div className="pointer-events-none absolute -right-14 -top-20 size-56 rounded-full bg-[#b5d9ff]/40 blur-2xl" aria-hidden />
           <div className="pointer-events-none absolute bottom-0 right-0 h-1.5 w-28 bg-ios-blue" aria-hidden />
-          <div className="relative max-w-4xl">
+          <ChristmasScene />
+          <div className="noel-copy relative max-w-4xl">
             <h1 id="platform-home-heading" className="mt-5 max-w-3xl text-[length:calc(clamp(38px,6vw,56px)*var(--reading-font-scale))] font-light leading-[1.08] tracking-[-0.02em] text-black">
               기출문제와 해설,
               <br className="sm:hidden" /> 봄기출
             </h1>
             <p className="mt-6 max-w-4xl text-[length:calc(1rem*var(--reading-font-scale))] font-normal leading-[1.6] tracking-[-0.007em] text-[#595959] dark:text-smoke sm:text-[length:calc(1.125rem*var(--reading-font-scale))] sm:leading-[1.5]">
-              기출문제는 과거의 시험지가 아니다. 출제자가 무엇을 중요하게 생각하는지 오랜 시간에 걸쳐 기록해 놓은 지도이다.
+              <span className="noel-message">여기까지 오느라 참 애썼어요.<br />오늘은 잠시 쉬어 가도 괜찮아요.</span>
+              <span className="noel-original">기출문제는 과거의 시험지가 아니다. 출제자가 무엇을 중요하게 생각하는지 오랜 시간에 걸쳐 기록해 놓은 지도이다.</span>
             </p>
           </div>
         </section>

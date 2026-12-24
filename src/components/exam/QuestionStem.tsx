@@ -1,3 +1,4 @@
+import { ChristmasCharm } from "@/components/holiday/Christmas";
 import { ExamMaterialFigure } from "@/components/exam/ExamMaterialFigure";
 import type { RealestateOriginalMaterial } from "@/lib/realestate-original-exam-materials";
 import { BOX_LABEL_AT_START, parseQuestionStem } from "@/lib/exam-stem";
@@ -25,12 +26,12 @@ function StemHeading({
 }) {
   const body = renderUnderlinedText(text, underlines, baseOffset);
   if (questionNo == null) {
-    return <h1 className={className}>{body}</h1>;
+    return <h1 className={className}><ChristmasCharm index={0} />{body}</h1>;
   }
 
   return (
     <h1 className={`flex gap-x-2 ${className}`}>
-      <span className="shrink-0 select-none tabular-nums">{questionNo}.</span>
+      <span className="shrink-0 select-none tabular-nums"><ChristmasCharm index={questionNo} />{questionNo}.</span>
       <span className="min-w-0 flex-1 whitespace-pre-line">{body}</span>
     </h1>
   );
@@ -93,7 +94,12 @@ export function QuestionStem({
     !keepLineBreaks &&
     realestateStemHasBoxes(prepareRealestateStem(cleanStem))
   ) {
-    return <RealestateStemView stem={cleanStem} questionNo={questionNo} tone="exam" />;
+    return (
+      <>
+        <ChristmasCharm index={questionNo ?? 0} />
+        <RealestateStemView stem={cleanStem} questionNo={questionNo} tone="exam" />
+      </>
+    );
   }
   const stemLines = keepLineBreaks ? cleanStem.split("\n") : null;
   const parsed = stemLines

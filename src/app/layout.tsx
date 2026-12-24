@@ -4,6 +4,8 @@ import "@/styles/exam-explanation.css";
 import type { Metadata, Viewport } from "next";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { Outfit, Caveat } from "next/font/google";
+import { ChristmasSeason, ChristmasTrim, ChristmasFooter } from "@/components/holiday/Christmas";
+import "@/styles/christmas.css";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { ChatShell } from "@/components/chat/ChatShell";
@@ -189,6 +191,10 @@ export default function RootLayout({
           광고 스크립트는 활성화된 콘텐츠 슬롯에서만 불러온다. */}
       <head>
         <script id="bomgichul-appearance" dangerouslySetInnerHTML={{ __html: appearanceInitScript }} />
+        {/* Reserve space before hydration on the same two Korean calendar days as ChristmasSeason. */}
+        <script id="bom-winter-layout" dangerouslySetInnerHTML={{ __html:
+          'if (/^12-2[45]$/.test(new Date(Date.now()+32400000).toISOString().slice(5,10))) document.documentElement.setAttribute("data-winter","")',
+        }} />
       </head>
       <body className="flex min-h-full flex-col bg-paper text-ink">
         <script
@@ -197,9 +203,13 @@ export default function RootLayout({
             __html: JSON.stringify(buildOrganizationJsonLd()),
           }}
         />
-        <Header />
-        <main className="flex-1">{children}</main>
-        <Footer />
+        <ChristmasSeason>
+          <Header />
+          <ChristmasTrim />
+          <main className="flex-1">{children}</main>
+          <ChristmasFooter />
+          <Footer />
+        </ChristmasSeason>
         <ChatShell />
         <VisitTracker /><WebStudyTracker />
       </body>
