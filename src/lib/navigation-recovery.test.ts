@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { reserveNavigationReload } from "./navigation-recovery";
+import { reserveNavigationReload, stylesheetRecoveryScript } from "./navigation-recovery";
 import { visitSessionId } from "./visit-session";
 
 function session() {
@@ -57,5 +57,36 @@ describe("page navigation", () => {
     session();
     vi.stubGlobal("navigator", { onLine: false });
     expect(reserveNavigationReload(chunkError)).toBe(false);
+  });
+
+  function runRecovery(links: object[] = []) {
+    const sessionStorage = session();
+    const reload = vi.fn();
+    const on: Record<string, (event: object) => void> = {};
+    new Function("addEventListener", "document", "location", "sessionStorage", "navigator", stylesheetRecoveryScript)(
+      (type: string, listener: (event: object) => void) => { on[type] = listener; },
+      { querySelectorAll: () => links }, { reload }, sessionStorage, { onLine: true },
+    );
+    return { on, reload };
+  }
+  const sheet = { tagName: "LINK", rel: "stylesheet", href: "https://www.bomgichul.com/_next/static/css/old.css", sheet: null };
+
+  it("reloads once when a stylesheet of a previous release is gone", () => {
+    const { on, reload } = runRecovery([sheet]);
+    on.error({ target: sheet });
+    on.error({ target: sheet });
+    on.load({});
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("finds a stylesheet that failed before the listener and ignores other failures", () => {
+    const missed = runRecovery([sheet]);
+    missed.on.load({});
+    expect(missed.reload).toHaveBeenCalledTimes(1);
+    const fine = runRecovery([{ ...sheet, sheet: {} }]);
+    fine.on.error({ target: { tagName: "IMG" } });
+    fine.on.error({ target: { ...sheet, href: "https://example.com/x.css" } });
+    fine.on.load({});
+    expect(fine.reload).not.toHaveBeenCalled();
   });
 });

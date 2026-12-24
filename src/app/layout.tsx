@@ -20,6 +20,7 @@ import {
 import { buildOrganizationJsonLd } from "@/lib/seo";
 import { isPublicExamVisible } from "@/lib/public-exam-visibility";
 import { appearanceInitScript } from "@/lib/appearance";
+import { stylesheetRecoveryScript } from "@/lib/navigation-recovery";
 import "./globals.css";
 
 const outfit = Outfit({
@@ -190,6 +191,7 @@ export default function RootLayout({
       {/* 소유 확인은 metadata의 google-adsense-account와 ads.txt로 유지한다.
           광고 스크립트는 활성화된 콘텐츠 슬롯에서만 불러온다. */}
       <head>
+        <script id="bom-style-recovery" dangerouslySetInnerHTML={{ __html: stylesheetRecoveryScript }} />
         <script id="bomgichul-appearance" dangerouslySetInnerHTML={{ __html: appearanceInitScript }} />
         {/* Reserve space before hydration on the same two Korean calendar days as ChristmasSeason. */}
         <script id="bom-winter-layout" dangerouslySetInnerHTML={{ __html:

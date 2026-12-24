@@ -18,6 +18,14 @@ export type R2Bucket = {
 const prefixes = new Set<string>(STATIC_PREFIXES);
 // /exam/... 은 페이지 주소(app/exam)와 겹친다. 확장자가 있는 파일 주소만 R2 로 보낸다.
 const fileLike = /\.[a-z0-9]{2,5}$/i;
+/**
+ * 지난 배포의 CSS·JS·글꼴. 지금 배포에 있는 파일은 Worker 보다 먼저 정적 자산으로 나가므로, 여기 오는 것은 옛 파일이다.
+ * iPhone Safari 는 내려 둔 탭을 되살릴 때 저장해 둔 옛 HTML 을 쓰고 그때의 CSS 를 다시 찾는다. 없으면 글자만 나온다(12-24).
+ * 배포할 때마다 sync-r2.mjs next-static 이 쌓아 둔다.
+ */
+const NEXT_STATIC = "_next/static/";
+/** 이름에 내용 해시가 든 파일이라 바뀌지 않는다. prune-assets.mjs 의 _headers 와 같은 값. */
+const IMMUTABLE = "public, max-age=31536000, immutable";
 
 export function staticKey(pathname: string): string | null {
   let decoded = pathname;
@@ -27,6 +35,7 @@ export function staticKey(pathname: string): string | null {
     return null;
   }
   const key = decoded.replace(/^\/+/, "");
+  if (key.startsWith(NEXT_STATIC)) return fileLike.test(key) && !key.includes("..") && !key.includes("\\") ? key : null;
   const first = key.split("/", 1)[0];
   if (!prefixes.has(first) || key === first) return null;
   if (key.includes("..") || key.includes("\\")) return null;
@@ -53,13 +62,13 @@ export async function serveStatic(request: Request, key: string, bucket: R2Bucke
   if (!bucket) return null;
 
   const object = await bucket.get(key, { range: request.headers, onlyIf: request.headers });
-  if (!object) return key.startsWith("exam/") ? null : notFound();
+  if (!object) return key.startsWith("exam/") || key.startsWith(NEXT_STATIC) ? null : notFound();
 
   const headers = new Headers();
   headers.set("ETag", object.httpEtag);
   headers.set("Accept-Ranges", "bytes");
   // Vercel 이 public/ 파일에 주던 것과 같게(같은 이름 파일이 바뀌어도 옛 판이 남지 않게).
-  headers.set("Cache-Control", "public, max-age=0, must-revalidate");
+  headers.set("Cache-Control", key.startsWith(NEXT_STATIC) ? IMMUTABLE : "public, max-age=0, must-revalidate");
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Access-Control-Allow-Origin", "*");
 

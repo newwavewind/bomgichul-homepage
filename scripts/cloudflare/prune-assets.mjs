@@ -12,7 +12,13 @@ for (const prefix of STATIC_PREFIXES) {
   rmSync(path.join(assets, prefix), { recursive: true, force: true });
 }
 // Vercel CDN 처럼 정적 파일에도 Access-Control-Allow-Origin: * 를 붙인다(Workers 정적 자산의 _headers).
-writeFileSync(path.join(assets, "_headers"), "/*\n  Access-Control-Allow-Origin: *\n  X-Bomgichul-Origin: cloudflare\n");
+// 이름에 내용 해시가 든 /_next/static 은 브라우저가 오래 보관하게 한다(되살린 탭이 CSS 를 다시 찾지 않게).
+writeFileSync(path.join(assets, "_headers"), `/*
+  Access-Control-Allow-Origin: *
+  X-Bomgichul-Origin: cloudflare
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+`);
 // Vercel 과 CORS 머리를 맞추는 데 쓰는 경로 정보. cloudflare/worker.ts 가 읽는다.
 // - static: 빌드 때 그리고 다시 그리지 않는 페이지(Vercel 이 정적 파일로 내보내 Access-Control-Allow-Origin: * 를 붙인다)
 // - routes: 모든 경로 패턴(어느 것에도 안 맞는 주소의 404 는 Vercel 이 정적 404 로 내보낸다)

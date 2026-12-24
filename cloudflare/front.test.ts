@@ -71,3 +71,35 @@ describe("앞단 지역 캐시와 전역 페이지 사본", () => {
     expect(env.PAGE_KV.put).not.toHaveBeenCalled();
   });
 });
+
+describe("지난 배포의 정적 파일", () => {
+  const asset = (path: string) => new Request(`https://www.bomgichul.com${path}`);
+  const bucket = (files: Record<string, string>) => ({
+    get: vi.fn(async (key: string) => key in files ? {
+      body: new Response(files[key]).body!, size: files[key].length, httpEtag: '"e"', uploaded: new Date(),
+      writeHttpMetadata: (headers: Headers) => headers.set("content-type", "text/css"),
+    } : null),
+  });
+
+  it("지금 배포에 없는 옛 CSS 를 R2 에서 찾아 오래 보관하게 내준다", async () => {
+    const { env, ctx } = setup();
+    const response = await front.fetch(asset("/_next/static/css/old.css?dpl=bom-1"), { ...env, STATIC_BUCKET: bucket({ "_next/static/css/old.css": "body{}" }) }, ctx);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("body{}");
+    expect(response.headers.get("content-type")).toBe("text/css");
+    expect(response.headers.get("cache-control")).toContain("immutable");
+    expect(env.BACKEND.fetch).not.toHaveBeenCalled();
+  });
+
+  it("주소에 부호화된 괄호가 있어도 같은 파일을 찾는다", async () => {
+    const { env, ctx } = setup();
+    const store = bucket({ "_next/static/chunks/app/[exam]/page-1.js": "1" });
+    expect((await front.fetch(asset("/_next/static/chunks/app/%5Bexam%5D/page-1.js"), { ...env, STATIC_BUCKET: store }, ctx)).status).toBe(200);
+  });
+
+  it("R2 에도 없으면 본체에 묻는다(배포가 퍼지는 동안의 새 파일)", async () => {
+    const { env, ctx } = setup();
+    await front.fetch(asset("/_next/static/css/new.css"), { ...env, STATIC_BUCKET: bucket({}) }, ctx);
+    expect(env.BACKEND.fetch).toHaveBeenCalledTimes(1);
+  });
+});

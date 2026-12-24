@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // public/ 의 무거운 묶음과 data/ 를 R2 에 올린다. 바뀐 파일만 올린다(md5 기록: scripts/cloudflare/r2-manifest.json).
-// 쓰는 법: node scripts/cloudflare/sync-r2.mjs [static|data|src-data|code-data|shards|all] [--dry]
+// 쓰는 법: node scripts/cloudflare/sync-r2.mjs [static|data|src-data|code-data|shards|all|next-static] [--dry]
+// next-static 은 이번 빌드의 CSS·JS·글꼴을 static 버킷 _next/static/ 에 쌓는다(지우지 않음). 배포 뒤에도 옛 화면이 제 파일을 찾는다.
 // shards 는 build-data-shards.mjs 가 만든 .r2-shards/ 를 data 버킷 shards/ 로 올린다.
 import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
@@ -9,8 +10,9 @@ import path from "node:path";
 import { STATIC_PREFIXES, STATIC_BUCKET, DATA_BUCKET } from "./r2-layout.mjs";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
-const manifestFile = path.join(root, "scripts/cloudflare/r2-manifest.json");
 const which = process.argv[2] ?? "all";
+// next-static 기록은 빌드마다 바뀌므로 git 에 넣지 않는다.
+const manifestFile = path.join(root, which === "next-static" ? ".r2-next-static.json" : "scripts/cloudflare/r2-manifest.json");
 const dry = process.argv.includes("--dry");
 const concurrency = Number(process.env.R2_SYNC_CONCURRENCY ?? 16);
 
@@ -19,6 +21,7 @@ const types = {
   ".gif": "image/gif", ".svg": "image/svg+xml", ".avif": "image/avif", ".json": "application/json", ".gz": "application/gzip",
   ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".mp4": "video/mp4", ".txt": "text/plain; charset=utf-8", ".html": "text/html; charset=utf-8",
   ".csv": "text/csv; charset=utf-8", ".woff2": "font/woff2", ".ttf": "font/ttf",
+  ".woff": "font/woff", ".css": "text/css", ".js": "text/javascript",
 };
 
 function walk(dir, out = []) {
@@ -69,6 +72,14 @@ if (which === "shards" || which === "all") {
     }
   } else if (which === "shards") {
     throw new Error(".r2-shards/ 가 없다. node scripts/cloudflare/build-data-shards.mjs 먼저");
+  }
+}
+
+if (which === "next-static") {
+  const dir = path.resolve(root, process.env.R2_NEXT_STATIC_DIR ?? ".open-next/assets/_next/static");
+  if (!existsSync(dir)) throw new Error(`${dir} 가 없다. 먼저 npm run cf:build`);
+  for (const file of walk(dir)) {
+    jobs.push({ bucket: STATIC_BUCKET, key: "_next/static/" + path.relative(dir, file).split(path.sep).join("/"), file });
   }
 }
 

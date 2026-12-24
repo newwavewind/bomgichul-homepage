@@ -77,5 +77,6 @@ supabase/.temp/
 /.wrangler/
 /.r2-shards/
 /.r2-code-data/
+/.r2-next-static.json
 /cloudflare/data-groups.json
 /cloudflare/route-info.json

@@ -20,3 +20,15 @@ export function reserveNavigationReload(error: Error): boolean {
     return false;
   }
 }
+
+/**
+ * CSS 를 못 받으면 글자만 있는 화면이 남고 React 오류도 나지 않는다. head 에서 먼저 돌려 한 번만 새로 고친다.
+ * 새로고침 한도(LAST_RELOAD)는 reserveNavigationReload 와 함께 쓴다.
+ */
+export const stylesheetRecoveryScript = `(function(){
+function ours(n){return n&&n.tagName==="LINK"&&n.rel==="stylesheet"&&n.href.indexOf("/_next/static/")>0}
+function recover(){if(!navigator.onLine)return;try{var s=sessionStorage,k="${LAST_RELOAD}",t=Date.now(),l=Number(s.getItem(k));
+if(l&&t-l<${RETRY_WINDOW_MS})return;s.setItem(k,String(t));if(s.getItem(k)===String(t))location.reload()}catch(e){}}
+addEventListener("error",function(e){if(ours(e.target))recover()},true);
+addEventListener("load",function(){var a=document.querySelectorAll("link");for(var i=0;i<a.length;i++)if(ours(a[i])&&!a[i].sheet)return recover()});
+})()`;
