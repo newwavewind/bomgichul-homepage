@@ -1,8 +1,11 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import { CarolPlayer } from "./CarolPlayer";
 import { usePathname } from "next/navigation";
+
+const WinterSymbols = dynamic(() => import("./WinterSymbols"));
 
 const ornaments = [
   "santa", "deer", "fir", "snowman", "bunny", "penguin", "cookie", "cocoa", "bear", "gift",
@@ -35,13 +38,18 @@ export function ChristmasSeason({ children }: { children: ReactNode }) {
       document.documentElement.removeAttribute("data-winter");
     };
   }, []);
-  return <Winter.Provider value={active}>{children}</Winter.Provider>;
+  return (
+    <Winter.Provider value={active}>
+      {active && <WinterSymbols />}
+      {children}
+    </Winter.Provider>
+  );
 }
 
 function Art({ name, className = "" }: { name: Motif; className?: string }) {
   return (
     <svg className={`noel-art ${className}`} aria-hidden="true" focusable="false" viewBox={name === "spray" ? "0 0 420 110" : "0 0 100 100"}>
-      <use href={`/holiday/bom-winter.svg#${name}`} />
+      <use href={`#noel-${name}`} />
     </svg>
   );
 }
