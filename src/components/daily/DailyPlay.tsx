@@ -1,5 +1,6 @@
 "use client";
 
+import { ChristmasCharm } from "@/components/holiday/Christmas";
 import { randomId } from "@/lib/random-id";
 import Link from "next/link";
 import { DailyChoiceBadge } from "@/components/daily/DailyChoiceBadge";
@@ -887,7 +888,7 @@ export function DailyPlay({
                       {questionIndex + 1}
                     </span>
                     <p className="text-xs text-fog">
-                      {question.sourceLabel}
+                      <ChristmasCharm index={questionIndex + 1} />{question.sourceLabel}
                     </p>
                     {question.nextDateKey ? (
                       <button
