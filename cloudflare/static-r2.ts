@@ -1,6 +1,6 @@
 // public/ 의 무거운 묶음(exam-print 등)을 원래 주소 그대로 R2(STATIC_BUCKET)에서 내보낸다.
 // 본체 Worker(worker.ts)와 앞단 Worker(front.ts)가 함께 쓴다.
-import { STATIC_PREFIXES } from "../scripts/cloudflare/r2-layout.mjs";
+import { nextStaticKey, STATIC_PREFIXES } from "../scripts/cloudflare/r2-layout.mjs";
 import { isPublicExamVisible } from "../src/lib/public-exam-visibility";
 
 type R2Range = { offset?: number; length?: number; suffix?: number };
@@ -35,7 +35,10 @@ export function staticKey(pathname: string): string | null {
     return null;
   }
   const key = decoded.replace(/^\/+/, "");
-  if (key.startsWith(NEXT_STATIC)) return fileLike.test(key) && !key.includes("..") && !key.includes("\\") ? key : null;
+  if (key.startsWith(NEXT_STATIC)) {
+    const stored = nextStaticKey(key);
+    return fileLike.test(stored) && !stored.includes("..") && !stored.includes("\\") ? stored : null;
+  }
   const first = key.split("/", 1)[0];
   if (!prefixes.has(first) || key === first) return null;
   if (key.includes("..") || key.includes("\\")) return null;

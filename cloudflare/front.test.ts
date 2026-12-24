@@ -93,8 +93,9 @@ describe("지난 배포의 정적 파일", () => {
 
   it("주소에 부호화된 괄호가 있어도 같은 파일을 찾는다", async () => {
     const { env, ctx } = setup();
-    const store = bucket({ "_next/static/chunks/app/[exam]/page-1.js": "1" });
+    const store = bucket({ "_next/static/chunks/app/[exam]/page-1.js": "1", "_next/static/chunks/app/[[___section]]/page-2.js": "2" });
     expect((await front.fetch(asset("/_next/static/chunks/app/%5Bexam%5D/page-1.js"), { ...env, STATIC_BUCKET: store }, ctx)).status).toBe(200);
+    expect((await front.fetch(asset("/_next/static/chunks/app/%5B%5B...section%5D%5D/page-2.js"), { ...env, STATIC_BUCKET: store }, ctx)).status).toBe(200);
   });
 
   it("R2 에도 없으면 본체에 묻는다(배포가 퍼지는 동안의 새 파일)", async () => {

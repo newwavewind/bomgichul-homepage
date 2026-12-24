@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { STATIC_PREFIXES, STATIC_BUCKET, DATA_BUCKET } from "./r2-layout.mjs";
+import { STATIC_PREFIXES, STATIC_BUCKET, DATA_BUCKET, nextStaticKey } from "./r2-layout.mjs";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
 const which = process.argv[2] ?? "all";
@@ -79,7 +79,7 @@ if (which === "next-static") {
   const dir = path.resolve(root, process.env.R2_NEXT_STATIC_DIR ?? ".open-next/assets/_next/static");
   if (!existsSync(dir)) throw new Error(`${dir} 가 없다. 먼저 npm run cf:build`);
   for (const file of walk(dir)) {
-    jobs.push({ bucket: STATIC_BUCKET, key: "_next/static/" + path.relative(dir, file).split(path.sep).join("/"), file });
+    jobs.push({ bucket: STATIC_BUCKET, key: nextStaticKey("_next/static/" + path.relative(dir, file).split(path.sep).join("/")), file });
   }
 }
 
