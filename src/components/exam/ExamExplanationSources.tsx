@@ -1,3 +1,4 @@
+import { CURRENT_NOTE } from "@/lib/current-note";
 import { lawUrl, precedentUrl, splitLawCites } from "@/lib/law-link";
 import { plainStudyText } from "@/lib/study-text";
 
@@ -17,7 +18,6 @@ export type AttachedExplanationSource =
       via?: string;
     };
 
-const CURRENT_NOTE = /\[(?:개정|판례변경)\]/;
 const SEPARATORS = /^(?:[\s,，·]|및)*$/;
 // 조문 링크가 호·목까지 잡지 못한 경우에는 괄호 안의 전체 인용을 표시한다.
 const LOCATORS = /^(?:[\s,，·~]|및|같은\s*법|시행령|시행규칙|별[표지]\s*\d+(?:의\d+)?|제\d+(?:조|항|호)(?:의\d+)?|서식|[가-하]목|단서|본문|전단|후단)+$/;

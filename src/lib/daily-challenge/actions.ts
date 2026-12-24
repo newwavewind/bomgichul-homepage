@@ -4,6 +4,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { getUser } from "@/lib/auth";
+import { CURRENT_NOTE } from "@/lib/current-note";
 import { currentDailyActor } from "@/lib/daily-challenge/daily-actor";
 import {
   ANONYMOUS_NICKNAME,
@@ -341,7 +342,7 @@ function memoryRuleFor(question: DailyQuestion) {
   );
   const source = (matched ?? paragraphs[0] ?? question.stem)
     .replace(/^[①②③④⑤⑥⑦⑧⑨⑩]\s*/, "")
-    .split(/\[(?:개정|판례변경)\]/)[0]!
+    .split(CURRENT_NOTE)[0]!
     .trim();
   const firstSentence = source.match(/^.*?[.!?](?:\s|$)/)?.[0]?.trim() ?? source;
   return firstSentence.length > 180

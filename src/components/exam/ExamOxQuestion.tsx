@@ -77,6 +77,7 @@ export function ExamOxQuestion({
   passageLead = [],
   passageLabel,
   choiceHeaders = [],
+  strikeOld = false,
   originalChoices,
   originalPromptRendered = false,
   initialAttemptResult = null,
@@ -107,6 +108,8 @@ export function ExamOxQuestion({
   passageLead?: string[];
   passageLabel?: string;
   choiceHeaders?: string[];
+  /** 개정 전 글에 줄을 긋는다 — 공인중개사 화면만(CitedText) */
+  strikeOld?: boolean;
   originalChoices?: OriginalExamChoices;
   originalPromptRendered?: boolean;
   initialAttemptResult?: "correct" | "wrong" | null;
@@ -312,7 +315,7 @@ export function ExamOxQuestion({
                     </span>
                   ) : null}
                   {inlineExplanation && item.explanation ? (
-                    <InlineExplanation text={item.explanation} examDate={examDate} lawVersions={lawVersions} />
+                    <InlineExplanation text={item.explanation} examDate={examDate} lawVersions={lawVersions} strikeOld={strikeOld} />
                   ) : null}
                   {inlineExplanation && item.explanation ? (
                     <InlineHistory examId={historyId} itemKey={item.key} label={`선지 ${item.label ?? item.key}`} version={item.explanationVersion} />
@@ -384,6 +387,7 @@ export function ExamOxQuestion({
                             text={choice.explanation}
                             examDate={examDate}
                             lawVersions={lawVersions}
+                            strikeOld={strikeOld}
                           />
                           <InlineHistory examId={historyId} itemKey={`@combo-${choice.no}`} label={`선지 ${choice.label}`} version={choice.explanationVersion} />
                         </div>
@@ -429,7 +433,7 @@ export function ExamOxQuestion({
                     )}
                   </div>
                   {inlineExplanation && choice.explanation ? (
-                    <InlineExplanation text={choice.explanation} examDate={examDate} lawVersions={lawVersions} />
+                    <InlineExplanation text={choice.explanation} examDate={examDate} lawVersions={lawVersions} strikeOld={strikeOld} />
                   ) : null}
                 </button>
                 {inlineExplanation && choice.explanation ? (
@@ -520,7 +524,7 @@ export function ExamOxQuestion({
                   ) : null}
                 </div>
                 {inlineExplanation && item.explanation ? (
-                  <InlineExplanation text={item.explanation} examDate={examDate} lawVersions={lawVersions} />
+                  <InlineExplanation text={item.explanation} examDate={examDate} lawVersions={lawVersions} strikeOld={strikeOld} />
                 ) : null}
               </button>
               {inlineExplanation && item.explanation ? (
@@ -615,8 +619,8 @@ export function ExamOxQuestion({
           {renderExplanation && explanationSummary ? (
             <section className="rounded-2xl border border-mist bg-paper px-5 py-4" aria-label="공통 해설">
               <h2 className="font-display text-body-sm font-semibold text-ink">공통 해설</h2>
-              <p className="mt-2 font-system text-[length:var(--text-reading-detail)] leading-[1.72] text-smoke">
-                <CitedText text={explanationSummary} examDate={examDate} lawVersions={lawVersions} />
+              <p className="mt-2 whitespace-pre-line font-system text-[length:var(--text-reading-detail)] leading-[1.72] text-smoke">
+                <CitedText text={explanationSummary} examDate={examDate} lawVersions={lawVersions} strikeOld={strikeOld} />
               </p>
             </section>
           ) : null}
@@ -636,18 +640,20 @@ function InlineExplanation({
   text,
   examDate,
   lawVersions,
+  strikeOld,
 }: {
   text: string;
   examDate?: string;
   lawVersions?: Record<string, string>;
+  strikeOld: boolean;
 }) {
   return (
     <span className="mt-3 flex w-full items-start gap-2.5 rounded-xl bg-white/70 px-3 py-2.5 text-left font-system text-[length:var(--text-reading-detail)] leading-[1.72] text-smoke">
       <span className="mt-0.5 shrink-0 rounded-full bg-[color:light-dark(#EAF3FE,color-mix(in_srgb,var(--color-snow)_90%,#EAF3FE))] px-2 py-0.5 font-display text-[11px] font-bold leading-5 text-[color:light-dark(#47739E,var(--color-carbon))] dark:bg-snow dark:text-carbon">
         해설
       </span>
-      <span className="min-w-0 flex-1">
-        <CitedText text={text} examDate={examDate} lawVersions={lawVersions} />
+      <span className="min-w-0 flex-1 whitespace-pre-line">
+        <CitedText text={text} examDate={examDate} lawVersions={lawVersions} strikeOld={strikeOld} />
       </span>
     </span>
   );

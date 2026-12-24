@@ -163,7 +163,7 @@ export default function AudioStudyPanel({ items, originals, onClose }: {
               <strong>{item.answer ? 'O' : 'X'}</strong><span>{item.answer ? '옳은' : '틀린'} 선지</span>
             </div>}
             <details className="audio-explanation-panel" open={phase === 'answer' ? true : undefined}>
-              <summary>정답과 해설</summary><p>{item.answer ? 'O' : 'X'} · <CitedText text={item.explanation}/></p>
+              <summary>정답과 해설</summary><p className="whitespace-pre-line">{item.answer ? 'O' : 'X'} · <CitedText text={item.explanation}/></p>
             </details>
             {original && <PocketQuestionOriginal question={original} audio/>}
           </article>

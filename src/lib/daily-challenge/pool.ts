@@ -2,6 +2,7 @@ import { pcQuestionLocation, pcQuestionOffers, type PcQuestionLocation } from "@
 import "server-only";
 
 import { EXAM_SUBJECTS } from "@/lib/constants";
+import { CURRENT_NOTE } from "@/lib/current-note";
 import { toExamOxCombos } from "@/lib/exam-track/combo-choices";
 import { formatExamRefLabel } from "@/lib/exam-track/sourceLabel";
 import {
@@ -760,7 +761,7 @@ function extractLawChangeNote(explanation: string): string | null {
   const notes = explanation
     .split(/\n\n+/)
     .flatMap((paragraph) => {
-      const mark = paragraph.search(/\[(?:개정|판례변경)\]/);
+      const mark = paragraph.search(CURRENT_NOTE);
       return mark >= 0 ? [paragraph.slice(mark).trim()] : [];
     });
   return notes.length ? [...new Set(notes)].join("\n") : null;

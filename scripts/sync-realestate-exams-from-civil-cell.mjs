@@ -61,7 +61,7 @@ for (const [k, url] of Object.entries(readJson(path.join(APP, "src/data/lawVersi
 const squash = (t) => String(t ?? "").replace(/\s+/g, "");
 const beforeCurrentNote = (t) => {
   const s = String(t ?? "");
-  const i = s.search(/\[(?:개정|판례변경)\]/);
+  const i = s.search(/\[(?:개정|판례\s*변경)\]/);
   return i < 0 ? s : s.slice(0, i);
 };
 function lawVersionsFor(q) {

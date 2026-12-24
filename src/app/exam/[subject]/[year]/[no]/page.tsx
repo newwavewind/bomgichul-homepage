@@ -223,6 +223,7 @@ export default async function ExamQuestionPage({ params }: ExamQuestionPageProps
             referenceEntries={question.referenceEntries}
             passageLabel={question.leadEntries?.length ? "<보기>" : undefined}
             renderExplanation={false}
+            strikeOld
             keyboardShortcuts
             loginNext={detailPath}
           />

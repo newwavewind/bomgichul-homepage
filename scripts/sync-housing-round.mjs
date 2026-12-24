@@ -38,7 +38,7 @@ for (const [k, url] of Object.entries(readJson(path.join(APP, "src", "data", "la
 const squash = (t) => String(t ?? "").replace(/\s+/g, "");
 const beforeCurrentNote = (t) => {
   const text = String(t ?? "");
-  const i = text.search(/\[(?:개정|판례변경)\]/);
+  const i = text.search(/\[(?:개정|판례\s*변경)\]/);
   return i < 0 ? text : text.slice(0, i);
 };
 /** sync-app-explanations.mjs `attachLawVersions`(housing)와 같은 규칙 */

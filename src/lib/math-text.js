@@ -11,11 +11,13 @@
  * 화면이 아닌 곳(읽어 주기·복사·검색·AI 문맥)은 `stripMath`(평문)·`speakMath`(소리 내어 읽을 글)를 쓴다.
  */
 
-const MATH_SPAN = /\$([^$\n]+)\$/g
+// 앱과 한 곳만 다르다: 달러 금액(「$10,000에 취득 … $12,000」「1,000원/$」)은 수식이 아니다.
+// 닫는 $ 바로 앞이 빈칸·/·( 이거나 바로 뒤가 숫자면 금액으로 보고 글 그대로 둔다.
+const MATH_SPAN = /\$(?!\s)([^$\n]*[^$\s/(])\$(?!\d)/g
 
 /** 글에 `$…$` 수식 구간이 있는가 */
 export function hasMath(text) {
-  return typeof text === 'string' && text.includes('$') && /\$[^$\n]+\$/.test(text)
+  return typeof text === 'string' && text.includes('$') && text.search(MATH_SPAN) >= 0
 }
 
 /**

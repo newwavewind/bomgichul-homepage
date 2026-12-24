@@ -178,7 +178,7 @@ export default function GlossaryDetails({ entry, sources, related, question, cho
       <div className="pc-glossary-related">
         <p className="font-semibold">{example.stem}</p>
         <p>{example.choiceLabel} {example.choice} {example.answer && <strong>· {example.answer}</strong>}</p>
-        {example.explanation && <p><CitedText text={example.explanation}/></p>}
+        {example.explanation && <p className="whitespace-pre-line"><CitedText text={example.explanation}/></p>}
         <Link href={example.href} className="sx-terms__article-out" target="_blank" rel="noreferrer">기출 문제 페이지 열기 ↗</Link>
       </div>
     </GlossaryDialog>}

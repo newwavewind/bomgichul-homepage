@@ -99,7 +99,7 @@ const DAY_KEY = {
 const squash = (t) => String(t ?? "").replace(/\s+/g, "");
 const beforeCurrentNote = (t) => {
   const text = String(t ?? "");
-  const i = text.search(/\[(?:개정|판례변경)\]/);
+  const i = text.search(/\[(?:개정|판례\s*변경)\]/);
   return i < 0 ? text : text.slice(0, i);
 };
 function attachLawVersions(web, q, app) {

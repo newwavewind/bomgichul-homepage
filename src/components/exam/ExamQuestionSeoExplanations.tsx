@@ -119,6 +119,7 @@ function ExplanationCard({
   examId,
   historyKey = choiceKey,
   explanationVersion,
+  strikeOld,
 }: {
   label: string;
   choiceNumber?: number;
@@ -139,6 +140,7 @@ function ExplanationCard({
   /** 해설 기록에서 이 선지를 찾는 열쇠. 조합 선지만 choiceKey 와 다르다 */
   historyKey?: string;
   explanationVersion?: number;
+  strikeOld: boolean;
 }) {
   const { body, links, hasEvidence } = prepareExplanationSources(explanation, sources, lawVersions);
 
@@ -181,7 +183,7 @@ function ExplanationCard({
           </div>
           {body ? (
             <p className="exam-explanation-copy">
-              <CitedText text={body} examDate={examDate} lawVersions={lawVersions} glossaryTerms={glossary?.terms} />
+              <CitedText text={body} examDate={examDate} lawVersions={lawVersions} glossaryTerms={glossary?.terms} strikeOld={strikeOld} />
             </p>
           ) : null}
         </>
@@ -217,6 +219,8 @@ export function ExamQuestionSeoExplanations({
   pickedChoice?: string;
 }) {
   const links = appStoreLinksForScope(scope);
+  // 개정 전 글에 줄을 긋는 것은 공인중개사 앱뿐이다(CitedText)
+  const strikeOld = scope === "real_estate";
   const hasApp = Boolean(links.ios || links.android);
   const examId = question.id ?? (question.subject ? `${question.subject}-${question.year}-${question.questionNo}` : undefined);
   const summary = question.explanationSummary?.trim() ?? "";
@@ -341,7 +345,7 @@ export function ExamQuestionSeoExplanations({
           <div className="exam-explanation-notebook mb-5 px-4 py-3">
             <p className="font-display text-body-sm font-semibold text-ink">해설 요약</p>
             <p className="exam-explanation-copy mt-2">
-              <CitedText text={summary} examDate={question.examDate} lawVersions={question.lawVersions} />
+              <CitedText text={summary} examDate={question.examDate} lawVersions={question.lawVersions} strikeOld={strikeOld} />
             </p>
           </div>
         ) : null}
@@ -350,6 +354,7 @@ export function ExamQuestionSeoExplanations({
           <ol className="space-y-4">
             {itemsWithAnswerOrExpl.map((item) => (
               <ExplanationCard
+                strikeOld={strikeOld}
                 key={item.key}
                 label={item.label ?? item.key}
                 choiceNumber={comboChoices.length ? undefined : Number(item.key)}
@@ -380,6 +385,7 @@ export function ExamQuestionSeoExplanations({
           <ol className={`space-y-4 ${itemsWithAnswerOrExpl.length > 0 ? "mt-4" : ""}`}>
             {comboWithExplanation.map((choice) => (
               <ExplanationCard
+                strikeOld={strikeOld}
                 key={choice.no}
                 label={choice.label}
                 choiceNumber={choice.no}

@@ -33,7 +33,7 @@ function AnswerCard({ item }: { item: StudyChoice }) {
     </div>
     {answer !== null && <div className="pc-study-feedback">
       <strong role="status">{answer === item.answer ? '정답' : '오답'} · {item.answer ? positive : negative}</strong>
-      {item.explanation && <p><CitedText text={item.explanation}/></p>}
+      {item.explanation && <p className="whitespace-pre-line"><CitedText text={item.explanation}/></p>}
     </div>}
   </article>;
 }
@@ -85,7 +85,7 @@ export default function PcStudyPanel({ feature, results, scope }: { feature: PcS
     content = results.traps.map(item => <article className="pc-study-card pc-trap-pair" key={item.id}>
       <p><span className="pc-trap-label pc-trap-label--wrong">틀린 곳</span>{item.before}<del className="pc-trap-change pc-trap-change--wrong">{item.wrong}</del>{item.after}</p>
       <p><span className="pc-trap-label pc-trap-label--right">바르게</span>{item.before}<ins className="pc-trap-change pc-trap-change--right">{item.right}</ins>{item.after}</p>
-      {item.explanation && <CitedText text={item.explanation}/>}
+      {item.explanation && <CitedText className="whitespace-pre-line" text={item.explanation}/>}
     </article>);
   } else if (feature === 'audio' && results.ox?.length) {
     return <AudioStudyPanel items={results.ox} originals={results.originals} onClose={close}/>;

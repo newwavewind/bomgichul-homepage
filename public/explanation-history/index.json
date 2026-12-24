@@ -1,6 +1,69 @@
 {
+ "1급-비행상담": [
+  "youth-g1_bihaeng"
+ ],
+ "1급-상담사교육및사례지도": [
+  "youth-g1_sagye"
+ ],
+ "1급-상담연구방법론의실제": [
+  "youth-g1_yeongu"
+ ],
+ "1급-성상담": [
+  "youth-g1_seong"
+ ],
+ "1급-약물상담": [
+  "youth-g1_yakmul"
+ ],
+ "1급-위기상담": [
+  "youth-g1_wigi"
+ ],
+ "1급-청소년관련법과행정": [
+  "youth-g1_beop"
+ ],
+ "2급-가족상담": [
+  "youth-g2_gajok"
+ ],
+ "2급-상담연구방법론의기초": [
+  "youth-g2_yeongu"
+ ],
+ "2급-심리측정평가의활용": [
+  "youth-g2_cheukjeong"
+ ],
  "2급-이상심리": [
   "youth-g2_isang"
+ ],
+ "2급-진로상담": [
+  "youth-g2_jinro"
+ ],
+ "2급-집단상담": [
+  "youth-g2_jipdan"
+ ],
+ "2급-청소년상담의이론과실제": [
+  "youth-g2_iron"
+ ],
+ "2급-학업상담": [
+  "youth-g2_hakeop"
+ ],
+ "3급-발달심리": [
+  "youth-g3_baldal"
+ ],
+ "3급-상담이론": [
+  "youth-g3_sangdam"
+ ],
+ "3급-심리측정및평가": [
+  "youth-g3_cheukjeong"
+ ],
+ "3급-집단상담의기초": [
+  "youth-g3_jipdan"
+ ],
+ "3급-청소년수련활동론": [
+  "youth-g3_suryeon"
+ ],
+ "3급-청소년이해론": [
+  "youth-g3_ihae"
+ ],
+ "3급-학습이론": [
+  "youth-g3_hakseup"
  ],
  "accounting": [
   "housing-accounting"
@@ -8,11 +71,26 @@
  "administration": [
   "social-worker-administration"
  ],
+ "broker-law": [
+  "real-estate-broker-law"
+ ],
+ "civil-law": [
+  "housing-civil-law"
+ ],
+ "civillaw": [
+  "real-estate-civillaw"
+ ],
  "community": [
   "social-worker-community"
  ],
+ "facilities": [
+  "housing-facilities"
+ ],
  "housing-admin": [
   "housing-housing-admin"
+ ],
+ "housing-law": [
+  "housing-housing-law"
  ],
  "human-behavior": [
   "social-worker-human-behavior"
@@ -32,14 +110,36 @@
  "realestate": [
   "real-estate-realestate"
  ],
+ "realestate-public-law": [
+  "real-estate-realestate-public-law"
+ ],
+ "realestate-tax": [
+  "real-estate-realestate-tax"
+ ],
+ "registry-law": [
+  "real-estate-registry-law"
+ ],
  "research": [
   "social-worker-research"
+ ],
+ "감정평가관계법규": [
+  "gamjeong-beopgyu"
+ ],
+ "경비업법": [
+  "gyeongbi-gyeongbibeop"
  ],
  "경영학개론": [
   "nomusa-gyeongyeong"
  ],
  "경제학원론": [
-  "gamjeong-gyeongje"
+  "gamjeong-gyeongje",
+  "nomusa-gyeongje"
+ ],
+ "경찰학": [
+  "police-police-science"
+ ],
+ "경호학": [
+  "gyeongbi-gyeongho"
  ],
  "관세법": [
   "public-service-gwansebeop"
@@ -56,8 +156,14 @@
  "국가직영어": [
   "english-gong9"
  ],
+ "국제물류론": [
+  "mullyu-gukje"
+ ],
  "국제법개론": [
   "public-service-gukjebeop"
+ ],
+ "기계경비개론": [
+  "gyeongbi-gigye"
  ],
  "기계경비기획및설계": [
   "gyeongbi-gigyeseolgye"
@@ -65,20 +171,75 @@
  "기업진단지도": [
   "sanan-gieop"
  ],
+ "노동법1": [
+  "nomusa-nodong1"
+ ],
+ "노동법2": [
+  "nomusa-nodong2"
+ ],
  "노동법개론": [
   "public-service-nodongbeop"
+ ],
+ "농어업재해보험법령": [
+  "sonhae-nongeoeop"
  ],
  "농학개론": [
   "sonhae-nonghak"
  ],
+ "물류관련법규": [
+  "mullyu-beopgyu"
+ ],
+ "물류관리론": [
+  "mullyu-gwalli"
+ ],
+ "민간경비론": [
+  "gyeongbi-mingan"
+ ],
+ "민법": [
+  "gamjeong-minbeop",
+  "haengjeongsa-minbeop",
+  "nomusa-minbeop",
+  "semusa-minbeop"
+ ],
+ "범죄학": [
+  "gyeongbi-beomjoe"
+ ],
+ "법학개론": [
+  "gyeongbi-beophak"
+ ],
+ "보관하역론": [
+  "mullyu-bogwan"
+ ],
+ "부동산학원론": [
+  "gamjeong-budongsan"
+ ],
+ "사회보험법": [
+  "nomusa-sahoeboheom"
+ ],
  "사회복지학개론": [
   "public-service-bokji"
+ ],
+ "산업안전보건법령": [
+  "sanan-sanbeop"
+ ],
+ "산업안전일반": [
+  "sanan-sanil"
+ ],
+ "상법": [
+  "semusa-sangbeop",
+  "sonhae-sangbeop"
  ],
  "세법개론": [
   "public-service-sebeop"
  ],
+ "세법학개론": [
+  "semusa-sebeopgaeron"
+ ],
  "소방관계법규": [
   "firefighter-sobangbeop"
+ ],
+ "소방학": [
+  "gyeongbi-sobang"
  ],
  "소방학개론": [
   "firefighter-sobang"
@@ -99,16 +260,23 @@
   "history-simhwa"
  ],
  "행정법": [
+  "haengjeongsa-haengjeongbeop",
   "public-service-haengjeongbeop"
  ],
  "행정법총론": [
   "firefighter-haengjeongbeop"
+ ],
+ "행정소송법": [
+  "semusa-haengjeongsosong"
  ],
  "행정학": [
   "public-service-hangjunghak"
  ],
  "행정학개론": [
   "haengjeongsa-haengjeonghak"
+ ],
+ "헌법": [
+  "police-constitution"
  ],
  "형법": [
   "public-service-hyeongbeop"
@@ -129,6 +297,10 @@
   "public-service-hoegyewonri"
  ],
  "회계학": [
+  "gamjeong-hoegye",
   "public-service-hoegyehak"
+ ],
+ "회계학개론": [
+  "semusa-hoegyegaeron"
  ]
 }

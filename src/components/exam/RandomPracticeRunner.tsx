@@ -114,6 +114,7 @@ export function RandomPracticeRunner({
         comboChoices={question.comboChoices}
         referenceEntries={question.referenceEntries}
         passageLabel={question.leadEntries?.length ? "<보기>" : undefined}
+        strikeOld
         keyboardShortcuts
         answerState={answers[index]}
         onAnswerStateChange={(answer) => setAnswers((previous) => ({ ...previous, [index]: answer }))}

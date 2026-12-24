@@ -100,7 +100,7 @@ function loadLawVersions(root) {
 }
 
 // ── 근거 링크: sync-app-explanations.mjs·convert-app-track.mjs 와 같은 규칙 ──────
-const beforeCurrentNote = (t) => String(t ?? "").split(/\[(?:개정|판례변경)\]/)[0];
+const beforeCurrentNote = (t) => String(t ?? "").split(/\[(?:개정|판례\s*변경)\]/)[0];
 function isCited(texts, law, jo) {
   const [n, sub] = jo.split("의");
   const art = jo.startsWith("별표") ? jo : sub ? `제${n}조의${sub}` : `제${n}조`;
@@ -157,15 +157,24 @@ function serializeLike(source, original, changed, data) {
   }
   const oldById = new Map(examsOf(original).map((e) => [e.id, e]));
   const spans = objectSpans(source);
+  // 경찰학 일부 문항은 조합 선지만 한 줄에 하나씩 적혀 있다: { "no": 1, "label": "①", … }
+  const oneLineCombos = (text) => text.replace(/\{\s*"no": [^{}]*\}/g, (combo) => combo.replace(/\s*\n\s*/g, " "));
   const edits = changed.map((web) => {
     const old = oldById.get(web.id);
     for (const [start, end] of spans) {
       const pad = source.slice(source.lastIndexOf("\n", start) + 1, start);
       if (!/^\s*$/.test(pad)) continue;
-      const print = (value) => JSON.stringify(value, null, 2).replaceAll("\n", `\n${pad}`);
-      if (source.slice(start, end) === print(old)) return [start, end, print(web)];
+      const pretty = (value) => JSON.stringify(value, null, 2).replaceAll("\n", `\n${pad}`);
+      const print = [pretty, (value) => oneLineCombos(pretty(value))].find((p) => source.slice(start, end) === p(old));
+      if (print) return [start, end, print(web)];
     }
-    throw new Error(`파일의 원래 꼴을 지켜 쓸 수 없다: ${web.id}`);
+    // 처음 보는 꼴이면 멈추지 않고 그 문항만 보통 꼴로 다시 적는다. 자료는 같고 줄 모양만 달라진다.
+    const same = JSON.stringify(old);
+    const span = spans.find(([start, end]) => source.slice(start, end).includes(JSON.stringify(web.id)) &&
+      JSON.stringify(JSON.parse(source.slice(start, end))) === same);
+    if (!span) throw new Error(`파일에서 문항을 찾지 못했다: ${web.id}`);
+    reshaped.push(web.id);
+    return [...span, JSON.stringify(web, null, 2)];
   });
   let out = source;
   for (const [start, end, text] of edits.sort((a, b) => b[0] - a[0])) out = out.slice(0, start) + text + out.slice(end);
@@ -192,7 +201,8 @@ function findSlot(web, q, key) {
   const app = (q.items ?? []).find((it) => String(it.key) === key);
   if (!slot || !app) return { problem: "선지가 없음" };
   if (!sameText(slot.text, app.text)) return { problem: "선지 글이 앱과 다름" };
-  return { slot, app, problem: slot.answer === app.answer ? null : "O/X 가 앱과 다름" };
+  // 전항정답 문항은 두 쪽 모두 O/X 를 비운다(앱은 칸이 없거나 null)
+  return { slot, app, problem: (slot.answer ?? null) === (app.answer ?? null) ? null : "O/X 가 앱과 다름" };
 }
 
 // ── 맞추기 ────────────────────────────────────────────────────────────────
@@ -202,6 +212,8 @@ const histories = new Map();
 const rows = [];
 const skipped = [];
 const unlike = [];
+/** 원래 줄 모양을 지키지 못하고 보통 꼴로 다시 적은 문항 */
+const reshaped = [];
 
 for (const [app, [name, dir, track, dayKey]] of Object.entries(APPS)) {
   const ledgerFile = path.join(roots[app], "src", "data", "explanationHistory.json");
@@ -321,5 +333,6 @@ for (const [file, text] of writes) {
 console.table(rows);
 console.log(`어느 버전과도 달랐던 선지 ${unlike.length}개(선지 글·O/X 가 같아 마지막 글로 바꿈), 건너뛴 선지 ${skipped.length}개`);
 for (const line of LIST ? skipped : skipped.slice(0, 20)) console.log(`  건너뜀 ${line}`);
+if (reshaped.length) console.log(`줄 모양을 새로 적은 문항 ${reshaped.length}개: ${reshaped.join(", ")}`);
 if (LIST) for (const u of unlike) console.log(`  달랐음 ${JSON.stringify(u)}`);
 console.log(DRY ? `(--dry) 쓰지 않았다. 달라질 파일 ${written}개` : `쓴 파일 ${written}개`);

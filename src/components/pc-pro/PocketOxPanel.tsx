@@ -75,7 +75,7 @@ export default function PocketOxPanel({ items, originals }: {
             <h3>{item.text}</h3>
             {judged && item.explanation && <details className="pocket-ox-explanation" open={!correct || undefined}>
               <summary>해설 보기</summary>
-              <p><CitedText text={item.explanation}/></p>
+              <p className="whitespace-pre-line"><CitedText text={item.explanation}/></p>
             </details>}
           </div>
           {original && <PocketQuestionOriginal question={original}/>}
