@@ -3,17 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { shouldTrackVisitPath } from "@/lib/site-visits";
-import { randomId } from "@/lib/random-id";
-
-const SESSION_KEY = "bomgichul_visit_session";
-
-function getSessionId(): string {
-  const existing = window.sessionStorage.getItem(SESSION_KEY);
-  if (existing) return existing;
-  const created = randomId();
-  window.sessionStorage.setItem(SESSION_KEY, created);
-  return created;
-}
+import { visitSessionId } from "@/lib/visit-session";
 
 export function VisitTracker() {
   const pathname = usePathname();
@@ -26,7 +16,8 @@ export function VisitTracker() {
     lastTracked.current = pathname;
 
     const startedAt = performance.now();
-    const sessionId = getSessionId();
+    const sessionId = visitSessionId();
+    if (!sessionId) return;
     const referrer = isFirstTrackedPage ? document.referrer || null : null;
     let visitId: string | null = null;
     let interactionCount = 0;
@@ -43,7 +34,7 @@ export function VisitTracker() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ visitId, engagementMs, interactionCount }),
         keepalive: true,
-      });
+      }).catch(() => undefined);
     };
 
     const markInteraction = () => {
@@ -88,7 +79,7 @@ export function VisitTracker() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ visitId, engagementMs, interactionCount }),
           keepalive: true,
-        });
+        }).catch(() => undefined);
       }
       disposed = true;
       window.removeEventListener("pointerdown", markInteraction);

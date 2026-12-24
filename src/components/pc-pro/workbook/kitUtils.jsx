@@ -14,7 +14,6 @@ export function splitRevised(text) {
 }
 
 export function loadJsonObject(key) {
-  if (typeof localStorage === 'undefined') return {}
   try {
     const saved = localStorage.getItem(key)
     const parsed = saved ? JSON.parse(saved) : null
@@ -25,7 +24,6 @@ export function loadJsonObject(key) {
 }
 
 export function saveJson(key, value) {
-  if (typeof localStorage === 'undefined') return false
   try {
     localStorage.setItem(key, JSON.stringify(value))
     return true

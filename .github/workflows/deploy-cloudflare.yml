@@ -18,6 +18,8 @@ jobs:
     runs-on: [self-hosted, bomgichul-mac]
     timeout-minutes: 60
     env:
+      # Identify the same rollout in Next, OpenNext and the front cache, even on rebuild.
+      NEXT_DEPLOYMENT_ID: "bom-${{ github.run_id }}-${{ github.run_attempt }}"
       # 브라우저에 그대로 나가는 공개 값(Vercel·Cloudflare 빌드 변수와 같음)
       NEXT_PUBLIC_SUPABASE_URL: https://dedanykawvrxpnmzanuk.supabase.co
       NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRlZGFueWthd3ZyeHBubXphbnVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMwMDQ5NTQsImV4cCI6MjA5ODU4MDk1NH0.yCYbYp68aEYIBFs4XT2buNtvgyNQW9v9yRqdMCvSHzQ
@@ -44,6 +46,8 @@ jobs:
       - name: 의존성
         run: npm ci --no-audit --no-fund
       - name: 빌드
+        env:
+          NODE_OPTIONS: "--max-old-space-size=8192"
         run: |
           find . -name .DS_Store -not -path './.git/*' -not -path './node_modules/*' -delete 2>/dev/null || true
           # 이전 빌드가 남긴 standalone 을 지우지 못하면 Next 가 ENOTEMPTY 로 죽는다(캐시용 clean:false).
