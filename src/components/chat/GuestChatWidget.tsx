@@ -27,7 +27,7 @@ export function GuestChatWidget({
   }
 
   useEffect(() => {
-    if (!isSupabaseConfigured()) return;
+    if (!open || !isSupabaseConfigured()) return;
     const supabase = createClient();
     const channel = supabase.channel("homepage-presence");
     channel.on("presence", { event: "sync" }, () => {
@@ -42,7 +42,7 @@ export function GuestChatWidget({
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, []);
+  }, [open]);
 
   const loginHref = `/login?next=${encodeURIComponent("/?chat=1")}`;
 
@@ -51,9 +51,11 @@ export function GuestChatWidget({
       <BrandChatFab
         onClick={() => setOpen((value) => !value)}
         badge={
-          <span className="chat-launcher-badge absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 font-display text-[10px] font-bold">
-            {onlineUsers.length}
-          </span>
+          open && onlineUsers.length > 0 ? (
+            <span className="chat-launcher-badge absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 font-display text-[10px] font-bold">
+              {onlineUsers.length}
+            </span>
+          ) : null
         }
       />
 

@@ -130,7 +130,8 @@ function commonKeys(): string[] {
 function familyKeysFor(prefix: string): Set<string> {
   const family = prefix.split("/").slice(0, 2).join("/");
   const union = new Set<string>();
-  if (!family) return union;
+  // /api/te/{scope}--{subject} 는 과목마다 독립된 단일 JSON 만 읽으므로 갈래 합치기를 건너뛴다.
+  if (!family || family === "api/te") return union;
   for (const [other, keys] of learned) {
     if (other === family || other.startsWith(`${family}/`)) for (const key of keys) union.add(key);
   }

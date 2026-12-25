@@ -113,6 +113,14 @@ describe("12-10 검수: http 넘김·공유 API·메타데이터 캐시", async 
     expect(freshSecondsFor("https://www.bomgichul.com/api/daily-share-card?exam=history")).toBe(600);
     expect(freshSecondsFor("https://www.bomgichul.com/faq")).toBe(FRESH_SECONDS);
   });
+  it("과목별 지연 문항 API(/api/te/{scope}--{subject})는 쿠키 무관 엣지 캐시·KV 24시간을 사용한다", () => {
+    const teUrl = "https://www.bomgichul.com/api/te/history--simhwa";
+    expect(requestUsesEdgeCache(new Request(teUrl))).toBe(true);
+    expect(requestUsesEdgeCache(new Request(teUrl, { headers: { cookie: "sb-x-auth-token=1" } }))).toBe(true);
+    expect(requestUsesEdgeCache(new Request(teUrl, { headers: { authorization: "Bearer x" } }))).toBe(false);
+    expect(requestUsesPageKv(new Request(teUrl))).toBe(true);
+    expect(freshSecondsFor(teUrl)).toBe(86400);
+  });
   it("OG 그림·robots 는 공유 캐시 머리로 바꾸고, 다른 주소·쿠키 응답은 그대로", () => {
     const zero = () => new Response("x", { headers: { "cache-control": "public, max-age=0, must-revalidate" } });
     const og = withMetadataCaching(new Request("https://www.bomgichul.com/opengraph-image"), zero());
@@ -122,8 +130,8 @@ describe("12-10 검수: http 넘김·공유 API·메타데이터 캐시", async 
     const withCookie = new Response("x", { headers: { "set-cookie": "a=1" } });
     expect(withMetadataCaching(new Request("https://www.bomgichul.com/robots.txt"), withCookie)).toBe(withCookie);
   });
-  it("배포로 바뀌는 정적 문서만 10분 동안 재확인 없이 제공한다", () => {
-    expect(freshSecondsFor("https://www.bomgichul.com/history", shared())).toBe(600);
+  it("배포로 바뀌는 정적 문서만 24시간 동안 재확인 없이 제공한다", () => {
+    expect(freshSecondsFor("https://www.bomgichul.com/history", shared())).toBe(86400);
     expect(freshSecondsFor("https://www.bomgichul.com/police/exam/subject/2026/a/1", shared())).toBe(FRESH_SECONDS);
     expect(freshSecondsFor("https://www.bomgichul.com/concepts/subject/name", shared())).toBe(FRESH_SECONDS);
     expect(freshSecondsFor("https://www.bomgichul.com/history", shared({ "cache-control": "s-maxage=86400" }))).toBe(FRESH_SECONDS);

@@ -18,9 +18,14 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
  * 지난 방문의 로그인 흔적이 있으면 응답이 올 때까지 계정 자리 스켈레톤을 둔다.
  */
 export function Header() {
-  const [state, setState] = useState<{ pending: boolean; user: MeUser | null }>(() => ({
+  const [state, setState] = useState<{
+    pending: boolean;
+    user: MeUser | null;
+    unreadNotifications: number;
+  }>(() => ({
     pending: true,
     user: null,
+    unreadNotifications: 0,
   }));
   const hint = useSignedInHint();
 
@@ -28,7 +33,13 @@ export function Header() {
     let alive = true;
     const load = () =>
       void fetchMe().then((me) => {
-        if (alive) setState({ pending: false, user: me.user });
+        if (alive) {
+          setState({
+            pending: false,
+            user: me.user,
+            unreadNotifications: me.unreadNotifications ?? 0,
+          });
+        }
       });
     load();
 
@@ -52,7 +63,11 @@ export function Header() {
   return (
     <>
       {state.user ? <DailyStudyTracker userId={state.user.id} /> : null}
-      <HeaderNav user={state.user} authPending={state.pending && hint} />
+      <HeaderNav
+        user={state.user}
+        unreadCount={state.unreadNotifications}
+        authPending={state.pending && hint}
+      />
     </>
   );
 }

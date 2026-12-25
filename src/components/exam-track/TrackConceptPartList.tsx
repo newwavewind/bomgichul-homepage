@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { ExamTrackConcept } from "@/lib/exam-track/types";
+import "@/app/concepts/concepts-ui.css";
 
 export interface TrackConceptSectionGroup {
   section: string;

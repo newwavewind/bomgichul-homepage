@@ -70,8 +70,13 @@ export async function serveStatic(request: Request, key: string, bucket: R2Bucke
   const headers = new Headers();
   headers.set("ETag", object.httpEtag);
   headers.set("Accept-Ranges", "bytes");
-  // Vercel 이 public/ 파일에 주던 것과 같게(같은 이름 파일이 바뀌어도 옛 판이 남지 않게).
-  headers.set("Cache-Control", key.startsWith(NEXT_STATIC) ? IMMUTABLE : "public, max-age=0, must-revalidate");
+  // _next/static 은 내용 해시가 있어 영구 캐시, 그 외 미디어·PDF 는 엣지 1일·브라우저 1시간 캐시해 R2 읽기를 크게 줄인다.
+  headers.set(
+    "Cache-Control",
+    key.startsWith(NEXT_STATIC)
+      ? IMMUTABLE
+      : "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
+  );
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Access-Control-Allow-Origin", "*");
 

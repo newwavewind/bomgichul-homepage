@@ -31,6 +31,7 @@ export type MeUser = {
 export type MePayload = {
   user: MeUser | null;
   conversations: unknown[];
+  unreadNotifications?: number;
 };
 
 const HINT_KEY = "bomgichul:signed-in";
@@ -53,7 +54,7 @@ export function fetchMe(): Promise<MePayload> {
     .catch(() => {
       // 조회 실패는 「비로그인」으로 그리되, 다음 시도가 다시 묻게 판을 비운다.
       mePromise = null;
-      return { user: null, conversations: [] } as MePayload;
+      return { user: null, conversations: [], unreadNotifications: 0 } as MePayload;
     });
   return mePromise;
 }

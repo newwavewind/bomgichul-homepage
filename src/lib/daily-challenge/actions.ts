@@ -1264,6 +1264,10 @@ export async function submitDailyAttempt(input: {
       };
     }
 
+    if (input.mode === "ranked") {
+      invalidateDailyBoardCache(input.exam, subject.id, dateKey);
+    }
+
     const stats =
       input.mode === "ranked"
         ? await rankStats(
@@ -1349,6 +1353,27 @@ async function mineIdentity() {
   return jar.get("bom_daily_identity")?.value || "";
 }
 
+type CachedBoardEntry = {
+  at: number;
+  rows: Array<Omit<BoardRow, "mine"> & { identityKey: string }>;
+};
+
+const todayBoardCache = new Map<string, CachedBoardEntry>();
+const cumulativeBoardCache = new Map<string, CachedBoardEntry>();
+const TODAY_BOARD_TTL_MS = 45_000;
+const CUMULATIVE_BOARD_TTL_MS = 5 * 60_000;
+
+function trimBoardCache(cache: Map<string, CachedBoardEntry>, maxEntries = 80) {
+  if (cache.size <= maxEntries) return;
+  const firstKey = cache.keys().next().value;
+  if (firstKey) cache.delete(firstKey);
+}
+
+function invalidateDailyBoardCache(exam: string, subject: string, dateKey: string) {
+  todayBoardCache.delete(`${exam}:${subject}:${dateKey}`);
+  cumulativeBoardCache.delete(`${exam}:${subject}`);
+}
+
 export async function getTodayBoard(
   exam: string,
   subject: string,
@@ -1357,13 +1382,49 @@ export async function getTodayBoard(
   if (!getDailyExam(exam)) return [];
   try {
     const mine = await mineIdentity();
+    const cacheKey = `${exam}:${subject}:${dateKey}`;
+    const cached = todayBoardCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < TODAY_BOARD_TTL_MS) {
+      return cached.rows.map(({ identityKey, ...row }) => ({
+        ...row,
+        mine: identityKey === mine,
+      }));
+    }
+
     const admin = createAdminClient();
-    const rows: Pick<
-      AttemptRow,
-      "nickname" | "identity_key" | "correct" | "total" | "elapsed_ms" | "answers"
-    >[] = [];
-    const pageSize = 1000;
-    for (let from = 0; ; from += pageSize) {
+    const { data: lightData, error: lightError } = await admin
+      .from("daily_challenge_attempts")
+      .select("nickname, identity_key, correct, total, elapsed_ms, first_client:answers->0->>client")
+      .eq("exam_slug", exam)
+      .eq("subject_id", subject)
+      .eq("quiz_date", dateKey)
+      .eq("mode", "ranked")
+      .order("correct", { ascending: false })
+      .order("elapsed_ms", { ascending: true })
+      .limit(200);
+
+    let normalized: Array<Omit<BoardRow, "mine"> & { identityKey: string }>;
+    if (!lightError && lightData) {
+      normalized = (
+        lightData as Array<{
+          nickname: string;
+          identity_key: string;
+          correct: number;
+          total: number;
+          elapsed_ms: number;
+          first_client?: string | null;
+        }>
+      ).map((row, index) => ({
+        rank: index + 1,
+        nickname: row.nickname,
+        correct: row.correct,
+        total: row.total,
+        elapsedMs: row.elapsed_ms,
+        days: null,
+        fromApp: row.identity_key.startsWith("nick:") || row.first_client === "app",
+        identityKey: row.identity_key,
+      }));
+    } else {
       const { data, error } = await admin
         .from("daily_challenge_attempts")
         .select("nickname, identity_key, correct, total, elapsed_ms, answers")
@@ -1373,21 +1434,30 @@ export async function getTodayBoard(
         .eq("mode", "ranked")
         .order("correct", { ascending: false })
         .order("elapsed_ms", { ascending: true })
-        .range(from, from + pageSize - 1);
-      if (error) break;
-      const page = (data ?? []) as typeof rows;
-      rows.push(...page);
-      if (page.length < pageSize) break;
+        .limit(200);
+      if (error) return [];
+      normalized = (
+        (data ?? []) as Pick<
+          AttemptRow,
+          "nickname" | "identity_key" | "correct" | "total" | "elapsed_ms" | "answers"
+        >[]
+      ).map((row, index) => ({
+        rank: index + 1,
+        nickname: row.nickname,
+        correct: row.correct,
+        total: row.total,
+        elapsedMs: row.elapsed_ms,
+        days: null,
+        fromApp: solvedInApp(row.identity_key, row.answers),
+        identityKey: row.identity_key,
+      }));
     }
-    return rows.map((row, index) => ({
-      rank: index + 1,
-      nickname: row.nickname,
-      correct: row.correct,
-      total: row.total,
-      elapsedMs: row.elapsed_ms,
-      days: null,
-      mine: row.identity_key === mine,
-      fromApp: solvedInApp(row.identity_key, row.answers),
+
+    todayBoardCache.set(cacheKey, { at: Date.now(), rows: normalized });
+    trimBoardCache(todayBoardCache);
+    return normalized.map(({ identityKey, ...row }) => ({
+      ...row,
+      mine: identityKey === mine,
     }));
   } catch {
     return [];
@@ -1401,56 +1471,95 @@ export async function getCumulativeBoard(
   if (!getDailyExam(exam)) return [];
   try {
     const mine = await mineIdentity();
+    const cacheKey = `${exam}:${subject}`;
+    const cached = cumulativeBoardCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < CUMULATIVE_BOARD_TTL_MS) {
+      return cached.rows.map(({ identityKey, ...row }) => ({
+        ...row,
+        mine: identityKey === mine,
+      }));
+    }
+
     const admin = createAdminClient();
-    const rows: Pick<
-      AttemptRow,
-      | "nickname"
-      | "identity_key"
-      | "correct"
-      | "total"
-      | "quiz_date"
-      | "elapsed_ms"
-      | "answers"
-    >[] = [];
+    const grouped = new Map<
+      string,
+      { nickname: string; points: number; days: number; total: number; fromApp: boolean }
+    >();
     const pageSize = 1000;
-    for (let from = 0; ; from += pageSize) {
-      const { data, error } = await admin
+    const maxPages = 5;
+    for (let pageIndex = 0; pageIndex < maxPages; pageIndex += 1) {
+      const from = pageIndex * pageSize;
+      const { data: lightPage, error: lightError } = await admin
         .from("daily_challenge_attempts")
-        .select("nickname, identity_key, correct, total, quiz_date, elapsed_ms, answers")
+        .select("nickname, identity_key, correct, total, first_client:answers->0->>client")
         .eq("exam_slug", exam)
         .eq("subject_id", subject)
         .eq("mode", "ranked")
         .order("quiz_date", { ascending: false })
         .range(from, from + pageSize - 1);
-      if (error) break;
-      const page = (data ?? []) as typeof rows;
-      rows.push(...page);
-      if (page.length < pageSize) break;
-    }
 
-    const grouped = new Map<
-      string,
-      { nickname: string; points: number; days: number; total: number; fromApp: boolean }
-    >();
-    for (const row of rows) {
-      const fromApp = solvedInApp(row.identity_key, row.answers);
-      const current = grouped.get(row.identity_key);
-      if (!current) {
-        grouped.set(row.identity_key, {
-          nickname: row.nickname,
-          points: row.correct,
-          days: 1,
-          total: row.total,
-          fromApp,
-        });
+      if (!lightError && lightPage) {
+        const rows = lightPage as Array<{
+          nickname: string;
+          identity_key: string;
+          correct: number;
+          total: number;
+          first_client?: string | null;
+        }>;
+        for (const row of rows) {
+          const fromApp = row.identity_key.startsWith("nick:") || row.first_client === "app";
+          const current = grouped.get(row.identity_key);
+          if (!current) {
+            grouped.set(row.identity_key, {
+              nickname: row.nickname,
+              points: row.correct,
+              days: 1,
+              total: row.total,
+              fromApp,
+            });
+          } else {
+            current.points += row.correct;
+            current.days += 1;
+            current.fromApp = current.fromApp || fromApp;
+          }
+        }
+        if (rows.length < pageSize) break;
       } else {
-        current.points += row.correct;
-        current.days += 1;
-        current.fromApp = current.fromApp || fromApp;
+        const { data, error } = await admin
+          .from("daily_challenge_attempts")
+          .select("nickname, identity_key, correct, total, answers")
+          .eq("exam_slug", exam)
+          .eq("subject_id", subject)
+          .eq("mode", "ranked")
+          .order("quiz_date", { ascending: false })
+          .range(from, from + pageSize - 1);
+        if (error) break;
+        const rows = (data ?? []) as Pick<
+          AttemptRow,
+          "nickname" | "identity_key" | "correct" | "total" | "answers"
+        >[];
+        for (const row of rows) {
+          const fromApp = solvedInApp(row.identity_key, row.answers);
+          const current = grouped.get(row.identity_key);
+          if (!current) {
+            grouped.set(row.identity_key, {
+              nickname: row.nickname,
+              points: row.correct,
+              days: 1,
+              total: row.total,
+              fromApp,
+            });
+          } else {
+            current.points += row.correct;
+            current.days += 1;
+            current.fromApp = current.fromApp || fromApp;
+          }
+        }
+        if (rows.length < pageSize) break;
       }
     }
 
-    return [...grouped.entries()]
+    const normalized = [...grouped.entries()]
       .filter((entry) => entry[1].nickname !== ANONYMOUS_NICKNAME)
       .sort(
         (a, b) =>
@@ -1458,16 +1567,24 @@ export async function getCumulativeBoard(
           b[1].days - a[1].days ||
           a[1].nickname.localeCompare(b[1].nickname, "ko"),
       )
-      .map(([identity, row], index) => ({
+      .slice(0, 100)
+      .map(([identityKey, row], index) => ({
         rank: index + 1,
         nickname: row.nickname,
         correct: row.points,
         total: row.total,
         elapsedMs: null,
         days: row.days,
-        mine: identity === mine,
         fromApp: row.fromApp,
+        identityKey,
       }));
+
+    cumulativeBoardCache.set(cacheKey, { at: Date.now(), rows: normalized });
+    trimBoardCache(cumulativeBoardCache);
+    return normalized.map(({ identityKey, ...row }) => ({
+      ...row,
+      mine: identityKey === mine,
+    }));
   } catch {
     return [];
   }

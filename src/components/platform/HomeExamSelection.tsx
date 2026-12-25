@@ -54,24 +54,52 @@ function ExamCardAction({
   );
 }
 
-type ViewMode = "all" | "mine";
+type ViewMode = "all" | "mine" | "공무원" | "전문자격" | "어학·한국사";
+
+const EXAM_GROUP_BY_ID: Record<string, Exclude<ViewMode, "all" | "mine">> = {
+  "public-service": "공무원",
+  police: "공무원",
+  firefighter: "공무원",
+  gugeo: "공무원",
+  english: "어학·한국사",
+  history: "어학·한국사",
+  "real-estate": "전문자격",
+  housing: "전문자격",
+  "social-worker": "전문자격",
+  haengjeongsa: "전문자격",
+  semusa: "전문자격",
+  sanan: "전문자격",
+  sonhae: "전문자격",
+  nomusa: "전문자격",
+  gyeongbi: "전문자격",
+  gamjeong: "전문자격",
+  mullyu: "전문자격",
+  youth: "전문자격",
+};
 
 export function HomeExamSelection({ exams }: { exams: readonly HomeExamCard[] }) {
   const fav = useHomeExamFavorites();
   const [mode, setMode] = useState<ViewMode>("all");
+  const [filterQuery, setFilterQuery] = useState("");
   const loginHref = `/login?next=${encodeURIComponent("/#exam-selection")}`;
 
   const visible = useMemo(() => {
-    if (mode !== "mine") return exams;
+    const q = filterQuery.trim().toLowerCase();
     return exams.filter((exam) => {
       const examId = exam.learnHref.slice(1);
-      return fav.isFavorite(examId);
+      if (mode === "mine" && !fav.isFavorite(examId)) return false;
+      if (mode !== "all" && mode !== "mine" && EXAM_GROUP_BY_ID[examId] !== mode) return false;
+      if (q) {
+        const hay = `${exam.title} ${exam.eyebrow}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
     });
-  }, [exams, fav, mode]);
+  }, [exams, fav, filterQuery, mode]);
 
   return (
     <section id="exam-selection" className="mx-auto mb-10 max-w-5xl" aria-label="시험 선택">
-      <div className="mb-5">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <HubViewTabs
           ariaLabel="시험 보기 방식"
           value={mode}
@@ -80,13 +108,42 @@ export function HomeExamSelection({ exams }: { exams: readonly HomeExamCard[] })
             [
               { value: "all", label: "전체" },
               { value: "mine", label: "내 시험" },
+              { value: "공무원", label: "공무원" },
+              { value: "전문자격", label: "전문자격" },
+              { value: "어학·한국사", label: "어학·한국사" },
             ] as const
           }
         />
+        <div className="relative w-full sm:w-56">
+          <input
+            type="search"
+            value={filterQuery}
+            onChange={(event) => setFilterQuery(event.target.value)}
+            placeholder="시험 이름 빠르게 찾기"
+            aria-label="시험 이름 빠르게 찾기"
+            className="w-full rounded-xl border border-mist bg-paper px-3.5 py-2 font-display text-[13px] text-ink outline-none transition-colors placeholder:text-fog focus:border-[#007AFF] focus:ring-2 focus:ring-[#007AFF]/15"
+          />
+        </div>
       </div>
 
-      {mode === "mine" && visible.length === 0 ? (
+      {mode === "mine" && visible.length === 0 && !filterQuery.trim() ? (
         <HubFavoritesEmpty hint="별을 눌러 자주 보는 시험을 모아 두세요. 공무원처럼 과목이 많은 시험은 학습홈에서 과목·직렬을 더 고를 수 있어요." />
+      ) : visible.length === 0 ? (
+        <div className="rounded-2xl border border-mist bg-paper px-5 py-8 text-center">
+          <p className="font-display text-body-sm text-smoke">
+            「{filterQuery.trim()}」에 맞는 시험이 없어요.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setFilterQuery("");
+              setMode("all");
+            }}
+            className="mt-3 rounded-full border border-mist bg-white px-4 py-1.5 font-display text-[12px] font-semibold text-ink hover:border-carbon"
+          >
+            전체 시험 보기
+          </button>
+        </div>
       ) : (
         <div className="grid gap-5 md:grid-cols-2">
           {visible.map((exam, index) => {
@@ -138,18 +195,21 @@ export function HomeExamSelection({ exams }: { exams: readonly HomeExamCard[] })
                       href={lectureHref}
                       label="강의 보기"
                       examTitle={exam.title}
+                      prefetch={false}
                     />
                   ) : null}
                   <ExamCardAction
                     href={`${exam.learnHref}/daily`}
                     label="매일 10문제"
                     examTitle={exam.title}
+                    prefetch={false}
                   />
                   {canPrint ? (
                     <ExamCardAction
                       href={`/print-exams?exam=${examId}`}
                       label="출력하기"
                       examTitle={exam.title}
+                      prefetch={false}
                     />
                   ) : null}
                   {examId === "english"

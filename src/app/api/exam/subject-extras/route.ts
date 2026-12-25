@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { EXAM_SUBJECTS } from "@/lib/constants";
-import { getBookmarksForUser } from "@/lib/bookmarks";
-import { getNotesForSubject } from "@/lib/notes";
-import { getUser } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 import type { ExamSubject } from "@/lib/exam-questions";
 
 /**
@@ -28,8 +27,23 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "잘못된 요청이에요." }, { status: 400 });
   }
 
-  const user = await getUser();
-  if (!user) {
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json({ bookmarkCount: 0, noteCount: 0 }, { headers: PRIVATE_HEADERS });
+  }
+
+  const supabase = await createClient();
+  let userId: string | null = null;
+  const { data: claimsData } = await supabase.auth.getClaims();
+  if (typeof claimsData?.claims?.sub === "string") {
+    userId = claimsData.claims.sub;
+  } else {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    userId = user?.id ?? null;
+  }
+
+  if (!userId) {
     // 비로그인은 0 — 과목 페이지가 지금과 같은 겉모습(숫자 없음)을 그린다.
     return NextResponse.json(
       { bookmarkCount: 0, noteCount: 0 },
@@ -37,15 +51,23 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const [bookmarks, notes] = await Promise.all([
-    getBookmarksForUser(user.id),
-    getNotesForSubject(user.id, subject),
+  const [bookmarkRes, noteRes] = await Promise.all([
+    supabase
+      .from("question_bookmarks")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("subject", subject),
+    supabase
+      .from("question_notes")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("subject", subject),
   ]);
 
   return NextResponse.json(
     {
-      bookmarkCount: bookmarks.filter((b) => b.subject === subject).length,
-      noteCount: notes.length,
+      bookmarkCount: bookmarkRes.count ?? 0,
+      noteCount: noteRes.count ?? 0,
     },
     { headers: PRIVATE_HEADERS },
   );

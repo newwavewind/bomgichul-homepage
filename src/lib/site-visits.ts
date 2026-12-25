@@ -400,9 +400,21 @@ export async function recordSiteVisit(input: {
   classificationReasons: string[];
   verifiedBotName: string | null;
   verifiedBotCategory: string | null;
+  engagementMs?: number;
+  interactionCount?: number;
 }): Promise<string | null> {
   const admin = adminOrNull();
   if (!admin) return null;
+
+  const engagementMs =
+    typeof input.engagementMs === "number" && Number.isFinite(input.engagementMs)
+      ? Math.min(Math.max(Math.round(input.engagementMs), 0), 86_400_000)
+      : 0;
+  const interactionCount =
+    typeof input.interactionCount === "number" && Number.isFinite(input.interactionCount)
+      ? Math.min(Math.max(Math.round(input.interactionCount), 0), 10_000)
+      : 0;
+  const engaged = interactionCount > 0 || engagementMs >= 10_000;
 
   const { data, error } = await admin.from("site_visits").insert({
     visitor_id: input.visitorId,
@@ -427,6 +439,9 @@ export async function recordSiteVisit(input: {
     classification_reasons: input.classificationReasons,
     verified_bot_name: input.verifiedBotName?.slice(0, 120) ?? null,
     verified_bot_category: input.verifiedBotCategory?.slice(0, 120) ?? null,
+    engaged,
+    engagement_ms: engagementMs,
+    interaction_count: interactionCount,
   }).select("id").single();
 
   if (error) {

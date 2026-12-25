@@ -19,20 +19,32 @@ export function VisitTracker() {
     const sessionId = visitSessionId();
     if (!sessionId) return;
     const referrer = isFirstTrackedPage ? document.referrer || null : null;
-    let visitId: string | null = null;
     let interactionCount = 0;
-    let sentEngagement = false;
-    let disposed = false;
+    let sent = false;
 
-    const sendEngagement = () => {
-      if (!visitId || sentEngagement || disposed) return;
+    // 기존 POST + PATCH 2회 DB 쓰기를 단일 POST(체류·상호작용 포함) 1회로 통합해 Disk IO를 절반으로 줄인다.
+    const flushVisit = () => {
+      if (sent) return;
+      sent = true;
       const engagementMs = Math.max(0, Math.round(performance.now() - startedAt));
-      if (interactionCount === 0 && engagementMs < 10_000) return;
-      sentEngagement = true;
+      const payload = JSON.stringify({
+        path: pathname,
+        referrer,
+        sessionId,
+        engagementMs,
+        interactionCount,
+      });
+      if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+        const queued = navigator.sendBeacon(
+          "/api/analytics/visit",
+          new Blob([payload], { type: "application/json" }),
+        );
+        if (queued) return;
+      }
       void fetch("/api/analytics/visit", {
-        method: "PATCH",
+        method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ visitId, engagementMs, interactionCount }),
+        body: payload,
         keepalive: true,
       }).catch(() => undefined);
     };
@@ -47,41 +59,20 @@ export function VisitTracker() {
 
     const onVisibilityChange = () => {
       if (document.visibilityState === "hidden") {
-        sendEngagement();
+        flushVisit();
       }
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
-    window.addEventListener("pagehide", sendEngagement);
+    window.addEventListener("pagehide", flushVisit);
 
-    const timer = window.setTimeout(sendEngagement, 10_000);
-
-    void fetch("/api/analytics/visit", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ path: pathname, referrer, sessionId }),
-      keepalive: true,
-    })
-      .then(async (response) => {
-        if (!response.ok || response.status === 204) return;
-        const result = (await response.json()) as { visitId?: string };
-        visitId = result.visitId ?? null;
-      })
-      .catch(() => undefined);
+    // 페이지에 12초 이상 머무르면 참여 확인 상태로 1회 기록(이후 이탈 시 중복 전송 안 함).
+    const timer = window.setTimeout(flushVisit, 12_000);
 
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibilityChange);
-      window.removeEventListener("pagehide", sendEngagement);
-      if (!sentEngagement && visitId && (interactionCount > 0 || performance.now() - startedAt >= 10_000)) {
-        const engagementMs = Math.max(0, Math.round(performance.now() - startedAt));
-        void fetch("/api/analytics/visit", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ visitId, engagementMs, interactionCount }),
-          keepalive: true,
-        }).catch(() => undefined);
-      }
-      disposed = true;
+      window.removeEventListener("pagehide", flushVisit);
+      flushVisit();
       window.removeEventListener("pointerdown", markInteraction);
       window.removeEventListener("keydown", markInteraction);
       window.removeEventListener("scroll", markInteraction);

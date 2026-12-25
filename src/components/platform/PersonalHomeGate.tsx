@@ -20,11 +20,13 @@ function PersonalHomeSkeleton() {
         </div>
         <div className="h-11 w-28 shrink-0 animate-pulse rounded-full bg-snow" />
       </div>
-      <div className="mt-5 grid grid-cols-2 gap-y-4 border-t border-mist pt-4 md:grid-cols-4">
-        {Array.from({ length: 4 }, (_, i) => (
+      <div className="mt-5 grid grid-cols-2 gap-y-4 border-t border-mist pt-4 md:grid-cols-5">
+        {Array.from({ length: 5 }, (_, i) => (
           <div
             key={i}
-            className={`space-y-2 px-3 first:pl-0 md:px-5 ${i % 2 ? "border-l border-mist" : ""} ${i > 0 ? "md:border-l md:border-mist" : "md:border-l-0"}`}
+            className={`space-y-2 px-3 first:pl-0 md:px-4 ${
+              i === 4 ? "col-span-2 md:col-span-1" : i % 2 ? "border-l border-mist" : ""
+            } ${i > 0 ? "md:border-l md:border-mist" : "md:border-l-0"}`}
           >
             <div className="h-3 w-12 animate-pulse rounded bg-snow" />
             <div className="h-6 w-16 animate-pulse rounded bg-snow" />
@@ -52,30 +54,40 @@ export function PersonalHomeGate({ guest }: { guest: ReactNode }) {
   useEffect(() => {
     let alive = true;
 
-    // 헤더 등과 세션 공유 — 학습 홈 표시는 막지 않음
-    void fetchMe();
+    const loadPersonal = () =>
+      fetch("/api/personal-home", { cache: "no-store" })
+        .then(async (res) => {
+          const body = (await res.json()) as {
+            nickname: string | null;
+            data: PersonalHomeData | null;
+          };
+          if (!alive) return;
+          if (body.nickname && body.data) {
+            setState({ status: "personal", nickname: body.nickname, data: body.data });
+          } else {
+            setState({ status: "guest" });
+          }
+        })
+        .catch(() => {
+          if (alive) setState({ status: "guest" });
+        });
 
-    void fetch("/api/personal-home", { cache: "no-store" })
-      .then(async (res) => {
-        const body = (await res.json()) as {
-          nickname: string | null;
-          data: PersonalHomeData | null;
-        };
+    // 로그인 힌트가 있는 사용자는 바로 병렬 조회, 비로그인 게스트는 /api/me 확인 후 불필요한 호출을 생략한다.
+    if (hint) {
+      void fetchMe();
+      void loadPersonal();
+    } else {
+      void fetchMe().then((me) => {
         if (!alive) return;
-        if (body.nickname && body.data) {
-          setState({ status: "personal", nickname: body.nickname, data: body.data });
-        } else {
-          setState({ status: "guest" });
-        }
-      })
-      .catch(() => {
-        if (alive) setState({ status: "guest" });
+        if (me.user) void loadPersonal();
+        else setState({ status: "guest" });
       });
+    }
 
     return () => {
       alive = false;
     };
-  }, []);
+  }, [hint]);
 
   if (state.status === "personal") {
     return <PersonalStudyHome nickname={state.nickname} data={state.data} />;

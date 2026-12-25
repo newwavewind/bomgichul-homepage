@@ -66,7 +66,8 @@ export async function getDmConversations(
       .or(
         `scheduled_for.is.null,published_at.not.is.null,and(sender_id.eq.${userId},published_at.is.null,scheduled_for.not.is.null)`,
       )
-      .order("created_at", { ascending: false }),
+      .order("created_at", { ascending: false })
+      .limit(Math.min(Math.max(convIds.length * 4, 40), 200)),
     supabase
       .from("dm_conversations")
       .select("id, title, is_group, is_self, avatar_url, updated_at")

@@ -13,12 +13,12 @@ export async function GET(_request: Request, { params }: { params: Promise<{ med
       { status: 404, headers: { "Cache-Control": "private, max-age=300" } },
     );
   }
-  const { data: signed } = await supabase.storage.from("profile-media").createSignedUrl(data.file_path, 300);
+  const { data: signed } = await supabase.storage.from("profile-media").createSignedUrl(data.file_path, 3600);
   if (!signed?.signedUrl) {
     return NextResponse.json(
       { error: "사진을 열 수 없습니다." },
       { status: 404, headers: { "Cache-Control": "private, max-age=300" } },
     );
   }
-  return NextResponse.redirect(signed.signedUrl, { headers: { "Cache-Control": "private, max-age=240" } });
+  return NextResponse.redirect(signed.signedUrl, { headers: { "Cache-Control": "private, max-age=3000" } });
 }

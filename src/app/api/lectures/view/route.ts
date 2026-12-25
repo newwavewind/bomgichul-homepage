@@ -52,7 +52,14 @@ export async function GET(request: NextRequest) {
   for (const row of data ?? []) {
     counts[row.lecture_id] = row.view_count ?? 0;
   }
-  return NextResponse.json({ counts });
+  return NextResponse.json(
+    { counts },
+    {
+      headers: {
+        "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=600",
+      },
+    },
+  );
 }
 
 export async function POST(request: NextRequest) {

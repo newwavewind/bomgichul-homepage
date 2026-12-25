@@ -147,10 +147,118 @@ function refreshInBackground(request: Request, env: Env, ctx: Ctx, cache: Cache,
   })().catch(error => console.warn("edge cache refresh failed", String(error))));
 }
 
+function hasAuthCredentials(request: Request): boolean {
+  if (request.headers.has("authorization")) return true;
+  const cookie = request.headers.get("cookie") ?? "";
+  return /(?:^|;\s*)sb-[^=;]*=/.test(cookie);
+}
+
+/** 비로그인 게스트의 빈 인증 API 응답을 41MB 본체 Worker 를 깨우지 않고 0.1ms 만에 반환한다. */
+function guestApiShortCircuit(request: Request): Response | null {
+  if (request.method !== "GET" || hasAuthCredentials(request)) return null;
+  const url = new URL(request.url);
+  const privateHeaders = {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "private, no-store",
+  };
+  if (url.pathname === "/api/me") {
+    return new Response(
+      JSON.stringify({ user: null, conversations: [], unreadNotifications: 0 }),
+      { status: 200, headers: privateHeaders },
+    );
+  }
+  if (url.pathname === "/api/personal-home") {
+    return new Response(
+      JSON.stringify({ nickname: null, data: null }),
+      { status: 200, headers: privateHeaders },
+    );
+  }
+  if (url.pathname === "/api/notifications/unread-count") {
+    return new Response(
+      JSON.stringify({ unreadCount: 0 }),
+      { status: 200, headers: privateHeaders },
+    );
+  }
+  if (url.pathname === "/api/exam/subject-extras" && url.searchParams.get("subject")) {
+    return new Response(
+      JSON.stringify({ bookmarkCount: 0, noteCount: 0 }),
+      { status: 200, headers: privateHeaders },
+    );
+  }
+  return null;
+}
+
+const ARCHIVE_FILE_PREFIX = "/api/archive-file/";
+const DEFAULT_SUPABASE_URL = "https://dedanykawvrxpnmzanuk.supabase.co";
+
+/**
+ * 공개 기출 PDF(/api/archive-file/*)를 Cloudflare 엣지 캐시(Cache API)로 스트리밍해
+ * 반복 다운로드 시 Supabase Storage 이그레스($0.09/GB)와 본체 Worker 깨우기를 모두 막는다.
+ */
+async function serveArchivePdf(request: Request, ctx: Ctx): Promise<Response | null> {
+  const url = new URL(request.url);
+  if (!url.pathname.startsWith(ARCHIVE_FILE_PREFIX)) return null;
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
+  }
+  const rel = url.pathname.slice(ARCHIVE_FILE_PREFIX.length);
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(rel);
+  } catch {
+    return new Response("Bad Request", { status: 400 });
+  }
+  const hasTraversal = (value: string) =>
+    !value ||
+    value.startsWith("/") ||
+    value.includes("..") ||
+    value.includes("\\") ||
+    value.includes("\0") ||
+    /(?:^|\/)\.(?:\/|$)/.test(value);
+  if (hasTraversal(decoded)) {
+    return new Response("Bad Request", { status: 400 });
+  }
+  try {
+    const twice = decodeURIComponent(decoded);
+    if (twice !== decoded && hasTraversal(twice)) {
+      return new Response("Bad Request", { status: 400 });
+    }
+  } catch {
+    // 1회 디코딩된 문자열의 리터럴 '%' 는 그대로 허용한다.
+  }
+  const cache = (caches as unknown as { default: Cache }).default;
+  const cacheKey = new Request(`${url.origin}${url.pathname}`, { method: "GET" });
+  const hit = await cache.match(cacheKey);
+  if (hit) {
+    return mark(
+      request.method === "HEAD" ? new Response(null, hit) : hit,
+      "HIT",
+    );
+  }
+  const upstream = await fetch(`${DEFAULT_SUPABASE_URL}/storage/v1/object/public/archive/${rel}`);
+  if (!upstream.ok) {
+    return mark(new Response("Not Found", { status: upstream.status }), "BYPASS");
+  }
+  const headers = new Headers();
+  headers.set("Content-Type", upstream.headers.get("content-type") ?? "application/pdf");
+  const contentLength = upstream.headers.get("content-length");
+  if (contentLength) headers.set("Content-Length", contentLength);
+  headers.set("Cache-Control", "public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800");
+  headers.set("Access-Control-Allow-Origin", "*");
+  headers.set("X-Content-Type-Options", "nosniff");
+  const fresh = new Response(upstream.body, { status: 200, headers });
+  ctx.waitUntil(cache.put(cacheKey, fresh.clone()).catch(() => {}));
+  return mark(request.method === "HEAD" ? new Response(null, fresh) : fresh, "MISS");
+}
+
 const front = {
   async fetch(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     const secure = httpsRedirect(request);
     if (secure) return mark(secure, "BYPASS");
+    const archivePdf = await serveArchivePdf(request, ctx);
+    if (archivePdf) return archivePdf;
+    const shortCircuit = guestApiShortCircuit(request);
+    if (shortCircuit) return mark(shortCircuit, "BYPASS");
     if (env.EDGE_CACHE === "off" || !requestUsesEdgeCache(request)) {
       return mark(await handle(request, env), "BYPASS");
     }

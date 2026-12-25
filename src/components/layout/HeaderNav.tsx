@@ -226,15 +226,21 @@ function SiteHeader({
 
 export function HeaderNav({ user, unreadCount = 0, authPending = false }: HeaderNavProps) {
   const pathname = usePathname();
-  const [unread, setUnread] = useState(unreadCount);
+  const [polledUnread, setPolledUnread] = useState<number | null>(null);
+  const unread = user ? (polledUnread ?? unreadCount) : 0;
 
   useEffect(() => {
     if (!user) return;
 
     let cancelled = false;
+    let lastFetchedAt = Date.now();
     const controller = new AbortController();
 
-    const fetchUnread = async () => {
+    const fetchUnread = async (force = false) => {
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (!force && now - lastFetchedAt < 60_000) return;
+      lastFetchedAt = now;
       try {
         const res = await fetch("/api/notifications/unread-count", {
           method: "GET",
@@ -244,20 +250,22 @@ export function HeaderNav({ user, unreadCount = 0, authPending = false }: Header
         if (!res.ok) return;
         const json = (await res.json()) as { unreadCount?: number };
         if (!cancelled && typeof json.unreadCount === "number") {
-          setUnread(json.unreadCount);
+          setPolledUnread(json.unreadCount);
         }
       } catch {
         // ignore
       }
     };
 
-    void fetchUnread();
-    const intervalId = window.setInterval(fetchUnread, 30_000);
-    window.addEventListener("focus", fetchUnread);
+    const intervalId = window.setInterval(() => void fetchUnread(true), 120_000);
+    const onFocus = () => void fetchUnread(false);
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
     return () => {
       cancelled = true;
       window.clearInterval(intervalId);
-      window.removeEventListener("focus", fetchUnread);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
       controller.abort();
     };
   }, [user]);

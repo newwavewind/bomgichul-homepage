@@ -59,7 +59,7 @@ describe("앞단 지역 캐시와 전역 페이지 사본", () => {
   });
 
   it("다른 지역이 갱신한 사본으로 오래된 지역 캐시를 채울 수 있다", async () => {
-    const { env, ctx, finish } = setup(toStored(publicPage("old"), 86400, Date.now() - 660_000));
+    const { env, ctx, finish } = setup(toStored(publicPage("old"), 86400, Date.now() - 90_000_000));
     env.PAGE_KV.getWithMetadata.mockResolvedValueOnce({
       value: await new Response("global").arrayBuffer(),
       metadata: { t: Date.now(), h: [["cache-control", "s-maxage=31536000"]] },
@@ -69,6 +69,52 @@ describe("앞단 지역 캐시와 전역 페이지 사본", () => {
     expect(await (await front.fetch(request(), env, ctx)).text()).toBe("global");
     expect(env.BACKEND.fetch).not.toHaveBeenCalled();
     expect(env.PAGE_KV.put).not.toHaveBeenCalled();
+  });
+
+  it("비로그인 게스트의 /api/me·/api/personal-home 은 본체 Worker 없이 즉시 빈 JSON 을 반환한다", async () => {
+    const { env, ctx } = setup();
+    const meRes = await front.fetch(new Request("https://www.bomgichul.com/api/me"), env, ctx);
+    expect(meRes.status).toBe(200);
+    expect(await meRes.json()).toEqual({ user: null, conversations: [], unreadNotifications: 0 });
+    const homeRes = await front.fetch(new Request("https://www.bomgichul.com/api/personal-home"), env, ctx);
+    expect(await homeRes.json()).toEqual({ nickname: null, data: null });
+    expect(env.BACKEND.fetch).not.toHaveBeenCalled();
+  });
+
+  it("공개 기출 PDF(/api/archive-file/*)는 앞단 엣지 캐시로 직접 스트리밍해 본체 Worker 와 Storage 재호출을 막는다", async () => {
+    const { env, ctx, finish } = setup();
+    const upstreamFetch = vi.fn(async () => new Response("%PDF-1.7", {
+      status: 200,
+      headers: { "content-type": "application/pdf", "content-length": "8" },
+    }));
+    vi.stubGlobal("fetch", upstreamFetch);
+    const req = new Request("https://www.bomgichul.com/api/archive-file/2025/test.pdf");
+    const first = await front.fetch(req, env, ctx);
+    expect(first.status).toBe(200);
+    expect(first.headers.get("x-bomgichul-cache")).toBe("MISS");
+    expect(first.headers.get("cache-control")).toContain("s-maxage=604800");
+    await finish();
+    const second = await front.fetch(req, env, ctx);
+    expect(second.headers.get("x-bomgichul-cache")).toBe("HIT");
+    expect(upstreamFetch).toHaveBeenCalledTimes(1);
+    expect(env.BACKEND.fetch).not.toHaveBeenCalled();
+  });
+
+  it("공개 기출 PDF 경로에 인코딩된 경로 탐색(%2e%2e·역슬래시·잘못된 인코딩)이 있으면 400 으로 차단한다", async () => {
+    const { env, ctx } = setup();
+    const upstreamFetch = vi.fn();
+    vi.stubGlobal("fetch", upstreamFetch);
+    for (const badPath of [
+      "/api/archive-file/%2e%2e%2fsecret.pdf",
+      "/api/archive-file/2025/%2e%2e%5csecret.pdf",
+      "/api/archive-file/%252e%252e/secret.pdf",
+      "/api/archive-file/%E0%A4%A",
+    ]) {
+      const res = await front.fetch(new Request(`https://www.bomgichul.com${badPath}`), env, ctx);
+      expect(res.status).toBe(400);
+    }
+    expect(upstreamFetch).not.toHaveBeenCalled();
+    expect(env.BACKEND.fetch).not.toHaveBeenCalled();
   });
 
   it("공유 HTML 응답은 엣지 캐시 후 브라우저에는 max-age=0, must-revalidate 만 내려 옛 HTML 고착을 막는다", async () => {

@@ -45,6 +45,7 @@ export function Footer() {
             <Link
               key={link.href}
               href={link.href}
+              prefetch={false}
               className="font-display text-[13px] font-semibold text-ink transition-colors hover:text-carbon"
             >
               {link.label}
@@ -80,6 +81,7 @@ export function Footer() {
               <Link
                 key={link.href}
                 href={link.href}
+                prefetch={false}
                 className="inline-flex min-h-11 items-center font-display text-[12px] text-fog transition-colors hover:text-ink"
               >
                 {link.label}

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ChristmasScene } from "@/components/holiday/Christmas";
+import { GuestContinueStudying } from "@/components/platform/GuestContinueStudying";
 import { PastExamPdfSearch } from "@/components/platform/PastExamPdfSearch";
 import { PersonalHomeGate } from "@/components/platform/PersonalHomeGate";
 import {
@@ -213,6 +214,42 @@ export function PlatformHome() {
               <span className="noel-message">메리 크리스마스!<br />올 한 해도 정말 수고 많으셨습니다.</span>
               <span className="noel-original">기출문제는 과거의 시험지가 아니다. 출제자가 무엇을 중요하게 생각하는지 오랜 시간에 걸쳐 기록해 놓은 지도이다.</span>
             </p>
+            <form
+              action="/search"
+              method="get"
+              role="search"
+              aria-label="전체 기출문제 통합 검색"
+              className="mt-6 flex max-w-2xl items-center gap-2 rounded-2xl border border-mist bg-paper/95 p-1.5 shadow-[var(--shadow-subtle)] focus-within:border-[#007AFF] focus-within:ring-2 focus-within:ring-[#007AFF]/20"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="ml-2.5 shrink-0 text-fog"
+                aria-hidden="true"
+              >
+                <circle cx="9" cy="9" r="5.5" />
+                <path d="m13.2 13.2 3.8 3.8" />
+              </svg>
+              <input
+                type="search"
+                name="q"
+                placeholder="기출문제·과목·키워드 검색 (예: 민법 2025 49번, 등기, 한국사)"
+                aria-label="기출문제 검색어"
+                className="min-w-0 flex-1 bg-transparent px-1.5 py-2 font-display text-[14px] text-ink outline-none placeholder:text-fog"
+              />
+              <button
+                type="submit"
+                className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-[#007AFF] px-4 font-display text-[13px] font-semibold text-white transition-colors hover:bg-[#0066D6]"
+              >
+                검색
+              </button>
+            </form>
           </div>
         </section>
 
@@ -220,8 +257,8 @@ export function PlatformHome() {
 
         <AdRail coupang spacingClassName="mx-auto mb-10 max-w-5xl" />
 
-        {/* 로그인 시에만 「나의 학습 홈」 — 손님 환영판은 제거 */}
-        <PersonalHomeGate guest={null} />
+        {/* 로그인 시 「나의 학습 홈」, 비로그인 재방문 시 기기 저장 「이어서 풀기」 */}
+        <PersonalHomeGate guest={<GuestContinueStudying />} />
 
         <PastExamPdfSearch />
 

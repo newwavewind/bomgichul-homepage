@@ -54,8 +54,6 @@ import type { ExamTrackConfig, ExamTrackExam, ExamTrackSubjectContent } from "./
 import { examRenderKind } from "./exam-render";
 import { trackConceptQuestionCounts, trackHasConcepts } from "./concept-list";
 import { trackConceptSeoTitle, trackSessionSubjectName, trackSubjectName } from "./subject-title";
-import "@/app/concepts/concepts-ui.css";
-import "@/styles/concepts/conceptsEbook.css";
 
 type TrackApi = {
   getSubject: (subjectId: string) => ExamTrackSubjectContent | null;
@@ -390,7 +388,6 @@ export async function TrackExamSubjectPage({
           scope={track.communityScope}
           subjectId={subjectId}
           basePath={track.basePath}
-          exams={data.exams}
           toc={toc}
           proTools={<PcSubjectTools site={track.basePath.slice(1)} subject={subjectId} features={["ox", "audio"]} />}
         />

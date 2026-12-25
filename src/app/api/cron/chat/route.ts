@@ -66,7 +66,7 @@ export async function GET(request: Request) {
 
   const { data: weeklyEvents, error: weeklyError } = await admin
     .from("chat_study_events")
-    .select("id,conversation_id,title,body,weekday,time_of_day,recurrence")
+    .select("id,conversation_id,creator_id,title,body,weekday,time_of_day,recurrence")
     .eq("kind", "weekly")
     .eq("recurrence", "weekly");
 
@@ -162,13 +162,7 @@ export async function GET(request: Request) {
 
     if (existing?.length) continue;
 
-    const { data: creator } = await admin
-      .from("chat_study_events")
-      .select("creator_id")
-      .eq("id", event.id)
-      .maybeSingle();
-
-    const senderId = creator?.creator_id;
+    const senderId = event.creator_id;
     if (!senderId) continue;
 
     const { error: insertError } = await admin.from("dm_messages").insert({

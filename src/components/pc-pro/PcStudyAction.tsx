@@ -3,15 +3,18 @@
 import Link from 'next/link';
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { PC_STUDY_FEATURES, type PcStudyFeature, type PcStudyOffer } from '@/lib/pc-access/study-features';
-import ExamConceptNote from './notebook/ExamConceptNote';
 import { QrAppDownload } from './QrAppDownload';
-import GlossaryDetails, { GlossaryHanjaButton } from './glossary/GlossaryDetails';
 import type { PcGlossary, PcStudy, PcNotebook } from '@/lib/pc-access/study';
 import { fetchMe, hasSignedInHint } from '@/lib/client-session';
 import './pc-study.css';
 
 const loadStudyPanel = () => import('./PcStudyRoom');
 const StudyPanel = lazy(loadStudyPanel);
+const ExamConceptNote = lazy(() => import('./notebook/ExamConceptNote'));
+const GlossaryDetails = lazy(() => import('./glossary/GlossaryDetails'));
+const GlossaryHanjaButton = lazy(() =>
+  import('./glossary/GlossaryDetails').then((mod) => ({ default: mod.GlossaryHanjaButton })),
+);
 const titleOf = (feature: PcStudyFeature) => PC_STUDY_FEATURES.find(item => item.id === feature)?.title;
 
 type StudyRequest = { feature: PcStudyFeature; scope?: string };
@@ -48,7 +51,6 @@ function useStudyRequest(query: string | null) {
 
 export function PcQuestionStudyProvider({ question, children }: { question?: string; children: ReactNode }) {
   const access = useStudyRequest(question ? new URLSearchParams({ feature: 'question', question }).toString() : null);
-  useEffect(() => { if (question) void loadStudyPanel().catch(() => {}); }, [question]);
   return <QuestionStudy.Provider value={{ ...access, question }}>{children}</QuestionStudy.Provider>;
 }
 
@@ -92,14 +94,6 @@ function AccessDialog({ title, className, button, label, wide, prepare, children
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => dialog.current?.close(), []);
-  useEffect(() => {
-    if (!prepare || !trigger.current) return;
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) { prepare(); observer.disconnect(); }
-    });
-    observer.observe(trigger.current);
-    return () => observer.disconnect();
-  }, [prepare]);
   return <>
     <button ref={trigger} onPointerEnter={prepare} onFocus={prepare} className={className} type="button" aria-label={label} aria-haspopup="dialog" onClick={() => {
       prepare?.(); dialog.current?.showModal(); setOpen(true);
@@ -163,7 +157,7 @@ export function PcGlossaryTerm({ choice, term, offers, children, emptyMessage }:
   if (entry && glossary && access?.question) {
     return <div className="sx-terms__row" data-open={expanded}>
       {expanded ? <div className="sx-terms__toggle">
-        <span>{term}<GlossaryHanjaButton entry={entry} siblings={nativeTerms}/></span>
+        <span>{term}<Suspense fallback={null}><GlossaryHanjaButton entry={entry} siblings={nativeTerms}/></Suspense></span>
         <button type="button" className="sx-terms__close" aria-label={term + ' 설명 접기'}
           onClick={() => setExpanded(false)}>
           <svg viewBox="0 0 20 20" fill="none" aria-hidden><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>
@@ -176,9 +170,11 @@ export function PcGlossaryTerm({ choice, term, offers, children, emptyMessage }:
         </svg>
       </button>}
       {expanded && <div className="sx-terms__definition">
-        <GlossaryDetails entry={entry} sources={glossary.sources}
-          related={Object.hasOwn(glossary.related, term) ? glossary.related[term] : []}
-          choice={choice} question={access.question}/>
+        <Suspense fallback={<p className="pc-access-note" role="status">용어를 불러오는 중…</p>}>
+          <GlossaryDetails entry={entry} sources={glossary.sources}
+            related={Object.hasOwn(glossary.related, term) ? glossary.related[term] : []}
+            choice={choice} question={access.question}/>
+        </Suspense>
       </div>}
     </div>;
   }
@@ -234,10 +230,12 @@ function Notebook({ note, title, onClose }: { note: PcNotebook; title: string; o
   if (note.example) blocks.push({ 유형: 'example', 글: note.example });
   if (note.pitfall) blocks.push({ 유형: 'callout', 글: note.pitfall });
   if (!blocks.length) blocks.push({ 유형: 'p', 글: note.intro });
-  return <ExamConceptNote concept={{ 제목: title, 블록: blocks, sources: note.sources }} short={note.intro}
-    terms={null} footer={<div className="ecn__foot"><span/>
-      <button type="button" className="ecn-easy__btn ecn-easy__btn--ghost" onClick={onClose}>접기</button>
-    </div>}/>;
+  return <Suspense fallback={<p className="pc-access-note" role="status">필기노트를 불러오는 중…</p>}>
+    <ExamConceptNote concept={{ 제목: title, 블록: blocks, sources: note.sources }} short={note.intro}
+      terms={null} footer={<div className="ecn__foot"><span/>
+        <button type="button" className="ecn-easy__btn ecn-easy__btn--ghost" onClick={onClose}>접기</button>
+      </div>}/>
+  </Suspense>;
 }
 
 export function PcNotebookAction({ offers, className, title }: { className: string; title: string } & OfferProps) {

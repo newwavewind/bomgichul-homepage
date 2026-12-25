@@ -1279,12 +1279,18 @@ export function ChatWidget({
   forceOpen = false,
   openNonce = 0,
   mode = "widget",
+  initialContact = null,
+  onInitialContactHandled,
+  onReady,
 }: {
   user: ChatUser;
   initialConversations: DmConversationPreview[];
   forceOpen?: boolean;
   openNonce?: number;
   mode?: "widget" | "fullscreen";
+  initialContact?: ProfileRow | null;
+  onInitialContactHandled?: () => void;
+  onReady?: () => void;
 }) {
   const isFullscreen = mode === "fullscreen";
   const [open, setOpen] = useState(isFullscreen || forceOpen);
@@ -2567,6 +2573,25 @@ export function ChatWidget({
     },
     [conversations, openThread, refreshConversations, user],
   );
+
+  const handledInitialContactRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    onReady?.();
+  }, [onReady]);
+
+  useEffect(() => {
+    if (!initialContact?.id || initialContact.id === user.id) return;
+    if (handledInitialContactRef.current === initialContact.id) return;
+    handledInitialContactRef.current = initialContact.id;
+    setOpen(true);
+    void startDirectChat(initialContact)
+      .catch(() => setError("대화를 열지 못했습니다. 잠시 후 다시 시도해 주세요."))
+      .finally(() => {
+        handledInitialContactRef.current = null;
+        onInitialContactHandled?.();
+      });
+  }, [initialContact, onInitialContactHandled, startDirectChat, user.id]);
 
   useEffect(() => {
     function contact(event: Event) {
@@ -4381,38 +4406,61 @@ export function ChatWidget({
   }, [searchQuery, view]);
 
   useEffect(() => {
+    if ((!open && !isFullscreen) || !isSupabaseConfigured()) return;
     const supabase = createClient();
-    const channel = supabase.channel("homepage-presence", {
-      config: { presence: { key: user.id } },
-    });
-    channel.on("presence", { event: "sync" }, () => {
-      const found: OnlineUser[] = [];
-      for (const presences of Object.values(
-        channel.presenceState<OnlineUser>(),
-      ))
-        for (const item of presences)
-          if (item.user_id !== user.id) found.push(item);
-      setOnlineUsers(
-        [...new Map(found.map((item) => [item.user_id, item])).values()].sort(
-          (a, b) => a.nickname.localeCompare(b.nickname, "ko"),
-        ),
-      );
-    });
-    channel.subscribe(async (status) => {
-      if (status === "SUBSCRIBED")
-        await channel.track({
-          user_id: user.id,
-          nickname: user.nickname,
-          avatar_url: user.avatar_url,
-        });
-    });
-    presenceChannelRef.current = channel;
-    return () => {
-      void channel.untrack();
-      void supabase.removeChannel(channel);
-      presenceChannelRef.current = null;
+    let channel: RealtimeChannel | null = null;
+
+    const connect = () => {
+      if (channel || document.visibilityState === "hidden") return;
+      const next = supabase.channel("homepage-presence", {
+        config: { presence: { key: user.id } },
+      });
+      next.on("presence", { event: "sync" }, () => {
+        const found: OnlineUser[] = [];
+        for (const presences of Object.values(
+          next.presenceState<OnlineUser>(),
+        ))
+          for (const item of presences)
+            if (item.user_id !== user.id) found.push(item);
+        setOnlineUsers(
+          [...new Map(found.map((item) => [item.user_id, item])).values()].sort(
+            (a, b) => a.nickname.localeCompare(b.nickname, "ko"),
+          ),
+        );
+      });
+      next.subscribe(async (status) => {
+        if (status === "SUBSCRIBED")
+          await next.track({
+            user_id: user.id,
+            nickname: user.nickname,
+            avatar_url: user.avatar_url,
+          });
+      });
+      channel = next;
+      presenceChannelRef.current = next;
     };
-  }, [user]);
+
+    const disconnect = () => {
+      if (!channel) return;
+      const closing = channel;
+      channel = null;
+      presenceChannelRef.current = null;
+      void closing.untrack();
+      void supabase.removeChannel(closing);
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") disconnect();
+      else connect();
+    };
+
+    connect();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      disconnect();
+    };
+  }, [isFullscreen, open, user]);
 
   // Active thread Realtime: single-row append + real-time KakaoTalk read receipts (same channel, $0 extra connections)
   const activeConversationId = activeConversation?.id ?? null;

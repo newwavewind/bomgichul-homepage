@@ -11,12 +11,16 @@ export function HubViewTabs<T extends string>({
   options: readonly { value: T; label: string }[];
   ariaLabel: string;
 }) {
-  const cols =
-    options.length === 3 ? "grid-cols-3" : options.length === 2 ? "grid-cols-2" : "grid-cols-1";
+  const layout =
+    options.length === 3
+      ? "inline-grid w-fit grid-cols-3 rounded-full"
+      : options.length === 2
+        ? "inline-grid w-fit grid-cols-2 rounded-full"
+        : "inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-2xl sm:rounded-full";
 
   return (
     <div
-      className={`inline-grid w-fit ${cols} rounded-full border border-mist bg-paper p-1 shadow-[var(--shadow-button)]`}
+      className={`${layout} border border-mist bg-paper p-1 shadow-[var(--shadow-button)]`}
       aria-label={ariaLabel}
     >
       {options.map((option) => (
@@ -24,7 +28,7 @@ export function HubViewTabs<T extends string>({
           key={option.value}
           type="button"
           onClick={() => onChange(option.value)}
-          className={`rounded-full px-4 py-2 font-display text-body-sm font-semibold transition-colors sm:px-5 ${
+          className={`whitespace-nowrap rounded-full px-3.5 py-2 font-display text-body-sm font-semibold transition-colors sm:px-4 ${
             value === option.value
               ? "bg-carbon text-paper"
               : "text-smoke hover:bg-snow hover:text-ink"

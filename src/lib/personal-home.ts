@@ -128,24 +128,44 @@ export async function getPersonalHomeData(userId: string): Promise<PersonalHomeD
   ]);
   const attemptCount = attemptCountRes.count ?? 0;
   const wrongCount = wrong.count ?? 0;
+  const bookmarkCount = bookmarks.count ?? 0;
   const row = recentRes.data?.[0];
   const destination = row ? resolveAttemptDestination(row.subject, row.year, row.question_no) : null;
-  const keys = new Set<string>();
-  for (const table of ["question_attempts", "question_bookmarks"]) {
-    for (let offset = 0; ; offset += 1000) {
-      let query = supabase.from(table).select("subject,year,question_no").eq("user_id", userId).order("id").range(offset, offset + 999);
-      if (table === "question_attempts") query = query.eq("result", "wrong");
-      const { data, error } = await query;
-      if (error) throw error;
-      for (const item of data ?? []) keys.add(`${item.subject}:${item.year}:${item.question_no}`);
-      if (!data || data.length < 1000) break;
-    }
+
+  let reviewCount = 0;
+  if (wrongCount === 0 || bookmarkCount === 0) {
+    // 둘 중 하나가 0이면 겹치는 문항이 없으므로 테이블 스캔 없이 즉시 합산한다.
+    reviewCount = wrongCount + bookmarkCount;
+  } else {
+    const fetchKeys = async (table: "question_attempts" | "question_bookmarks") => {
+      const list: string[] = [];
+      for (let offset = 0; offset < 5000; offset += 1000) {
+        let query = supabase
+          .from(table)
+          .select("subject,year,question_no")
+          .eq("user_id", userId)
+          .order("id")
+          .range(offset, offset + 999);
+        if (table === "question_attempts") query = query.eq("result", "wrong");
+        const { data, error } = await query;
+        if (error) throw error;
+        for (const item of data ?? []) list.push(`${item.subject}:${item.year}:${item.question_no}`);
+        if (!data || data.length < 1000) break;
+      }
+      return list;
+    };
+    const [wrongKeys, bookmarkKeys] = await Promise.all([
+      fetchKeys("question_attempts"),
+      fetchKeys("question_bookmarks"),
+    ]);
+    reviewCount = new Set([...wrongKeys, ...bookmarkKeys]).size;
   }
+
   return {
-    reviewCount: keys.size,
+    reviewCount,
     attemptCount,
     wrongCount,
-    bookmarkCount: bookmarks.count ?? 0,
+    bookmarkCount,
     accuracy: attemptCount ? Math.round(((attemptCount - wrongCount) / attemptCount) * 100) : 0,
     streak: calculateStudyStreak((dates.data ?? []).map((item) => item.login_date)),
     recent: row && destination ? { ...destination, updatedAt: row.updated_at } : null,

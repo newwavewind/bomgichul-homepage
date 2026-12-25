@@ -10,8 +10,8 @@
 //   Next 의 ISR(revalidate)·revalidatePath 결과는 그다음 갈아 끼울 때 들어온다.
 // - 배포할 때마다 캐시 열쇠가 바뀐다(버전 id).
 
-export const FRESH_SECONDS = 60;
-const BUILD_PAGE_FRESH_SECONDS = 600;
+export const FRESH_SECONDS = 1800;
+const BUILD_PAGE_FRESH_SECONDS = 86400;
 const STATIC_MAX_AGE = 31536000;
 const MUTABLE_CONTENT_PATH = /(?:^|\/)(?:concepts|exam)(?:\/|$)/;
 const AUTH_PATH = /^\/(?:auth|login|signup|onboarding|admin|profile)(?:\/|$)/;
@@ -41,8 +41,8 @@ export function requestUsesEdgeCache(request: Request): boolean {
   // ISR 다시 그리기 요청(OpenNext 큐가 x-prerender-revalidate 로 부른다)은 반드시 Next 까지 가야 한다.
   if (request.headers.has("x-prerender-revalidate") || request.headers.has("x-isr")) return false;
   const { pathname } = new URL(request.url);
-  // 누구에게나 같은 그림(쿠키를 읽지 않음)은 로그인 쿠키가 있어도 캐시를 쓴다.
-  if (SHARED_API_PATHS.has(pathname)) return true;
+  // 누구에게나 같은 그림·공개 과목 JSON(쿠키를 읽지 않음)은 로그인 쿠키가 있어도 캐시를 쓴다.
+  if (isSharedApiPath(pathname)) return true;
   const cookie = request.headers.get("cookie") ?? "";
   if (/(?:^|;\s*)sb-[^=;]*=/.test(cookie)) return false;
   if (pathname.startsWith("/api/") || pathname.startsWith("/_next/") || AUTH_PATH.test(pathname)) return false;
@@ -54,13 +54,25 @@ export function requestUsesEdgeCache(request: Request): boolean {
  * - /api/daily-share-card: 매일 10문제 공유 카드 그림(exam·subject·date 로 정해짐, 쿠키·로그인을 읽지 않는다).
  *   그릴 때마다 4~9초·CPU 를 써서(12-10 검수) 캐시한다.
  */
-export const SHARED_API_PATHS = new Set(["/api/daily-share-card"]);
+export const SHARED_API_PATHS = new Set([
+  "/api/daily-share-card",
+  "/api/past-exam-pdfs",
+  "/api/exam-sources",
+  "/api/exam-track/english-study",
+  "/api/exam-track/english-syntax",
+  "/api/history/question-preview",
+  "/api/lectures/view",
+]);
 
-/** 주소가 고정된 문서와 공유 카드에 전역 사본을 둔다. RSC와 쿼리별 응답은 지역 캐시에서 처리한다. */
+export function isSharedApiPath(pathname: string): boolean {
+  return SHARED_API_PATHS.has(pathname) || pathname.startsWith("/api/te/");
+}
+
+/** 주소가 고정된 문서와 공유 API 에 전역 사본을 둔다. RSC와 쿼리별 응답은 지역 캐시에서 처리한다. */
 export function requestUsesPageKv(request: Request): boolean {
   if (VARY_HEADERS.some(name => request.headers.has(name))) return false;
   const url = new URL(request.url);
-  return SHARED_API_PATHS.has(url.pathname) || (!url.search && !url.pathname.endsWith(".rsc"));
+  return isSharedApiPath(url.pathname) || (!url.search && !url.pathname.endsWith(".rsc"));
 }
 
 /**
@@ -87,6 +99,7 @@ export function withMetadataCaching(request: Request, response: Response): Respo
 export function freshSecondsFor(requestUrl: string, response?: Response): number {
   const url = new URL(requestUrl);
   if (url.pathname === "/api/daily-share-card") return /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get("date") ?? "") ? 86400 : 600;
+  if (url.pathname.startsWith("/api/te/")) return 86400;
   if (METADATA_PATHS.has(url.pathname)) return 3600;
   if (response && !MUTABLE_CONTENT_PATH.test(url.pathname) && sharedCacheSeconds(response) === STATIC_MAX_AGE) {
     return BUILD_PAGE_FRESH_SECONDS;

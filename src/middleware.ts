@@ -25,6 +25,11 @@ export async function middleware(request: NextRequest) {
     });
   }
 
+  // 이미지 최적화·API 경로는 각 라우트가 자체 인증하므로 미들웨어 세션/프로필 중복 조회를 건너뛴다.
+  if (pathname === "/_next/image" || pathname.startsWith("/api/")) {
+    return NextResponse.next();
+  }
+
   if (pathname === "/diary-수험일기") {
     return NextResponse.redirect(new URL("/diary", request.url), 308);
   }

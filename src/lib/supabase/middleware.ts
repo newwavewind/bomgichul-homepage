@@ -3,10 +3,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseEnv, isSupabaseConfigured } from "@/lib/supabase/env";
 import { allowOpenAdminWithoutAuth } from "@/lib/dev-preview-auth";
 
+const USERNAME_OK_COOKIE = "bom_un_ok";
+
 const USERNAME_SKIP_PREFIXES = [
   "/onboarding",
-  "/api/profile/username",
-  "/api/pc-access",
+  "/api",
   "/auth",
   "/login",
   "/_next",
@@ -78,15 +79,34 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const isAdminPath = pathname.startsWith("/admin");
+  let userId: string | null = null;
 
-  if (user && !shouldSkipUsernameGate(pathname)) {
+  // 일반 페이지에서는 로컬 JWT 클레임 검증(getClaims)으로 외부 Auth 왕복을 절약한다.
+  // 만료됐거나 관리자 경로면 getUser()로 서버 검증 및 토큰 갱신을 수행한다.
+  if (!isAdminPath) {
+    const { data: claimsData } = await supabase.auth.getClaims();
+    const sub = claimsData?.claims?.sub;
+    const exp = typeof claimsData?.claims?.exp === "number" ? claimsData.claims.exp : 0;
+    if (typeof sub === "string" && exp * 1000 > Date.now() + 60_000) {
+      userId = sub;
+    }
+  }
+
+  if (!userId) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    userId = user?.id ?? null;
+  }
+
+  const cachedUsernameOk = request.cookies.get(USERNAME_OK_COOKIE)?.value === userId;
+
+  if (userId && !shouldSkipUsernameGate(pathname) && !cachedUsernameOk) {
     const { data: profile } = await supabase
       .from("profiles")
       .select("username_set")
-      .eq("id", user.id)
+      .eq("id", userId)
       .maybeSingle();
 
     if (!profile?.username_set) {
@@ -95,25 +115,41 @@ export async function updateSession(request: NextRequest) {
       redirectUrl.search = "";
       return NextResponse.redirect(redirectUrl);
     }
+
+    supabaseResponse.cookies.set(USERNAME_OK_COOKIE, userId, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 60 * 60 * 24 * 30,
+      path: "/",
+    });
   }
 
-  if (user && pathname === "/onboarding") {
+  if (userId && pathname === "/onboarding") {
     const { data: profile } = await supabase
       .from("profiles")
       .select("username_set")
-      .eq("id", user.id)
+      .eq("id", userId)
       .maybeSingle();
 
     if (profile?.username_set) {
       const redirectUrl = request.nextUrl.clone();
       redirectUrl.pathname = "/";
       redirectUrl.search = "";
-      return NextResponse.redirect(redirectUrl);
+      const redirectResponse = NextResponse.redirect(redirectUrl);
+      redirectResponse.cookies.set(USERNAME_OK_COOKIE, userId, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        maxAge: 60 * 60 * 24 * 30,
+        path: "/",
+      });
+      return redirectResponse;
     }
   }
 
-  if (pathname.startsWith("/admin")) {
-    if (!user) {
+  if (isAdminPath) {
+    if (!userId) {
       const redirectUrl = request.nextUrl.clone();
       redirectUrl.pathname = "/login";
       redirectUrl.searchParams.set("next", pathname);
@@ -123,7 +159,7 @@ export async function updateSession(request: NextRequest) {
     const { data: adminRow } = await supabase
       .from("admin_users")
       .select("user_id")
-      .eq("user_id", user.id)
+      .eq("user_id", userId)
       .maybeSingle();
 
     if (!adminRow) {

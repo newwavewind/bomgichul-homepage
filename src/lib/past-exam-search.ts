@@ -1,5 +1,5 @@
 import { createPublicClient } from "@/lib/supabase/public";
-import { isSupabaseConfigured, getSupabaseEnv } from "@/lib/supabase/env";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { communityScopeLabel } from "@/lib/exam-track/community";
 import type { CommunityScope } from "@/types/database";
 import {
@@ -13,8 +13,13 @@ export type { PastExamPdfGroup, PastExamPdfFile, PastExamFileKind } from "@/lib/
 export { PAST_EXAM_SCOPE_OPTIONS, PAST_EXAM_TITLE_PREFIX } from "@/lib/past-exam-search-shared";
 
 function publicArchiveUrl(filePath: string): string {
-  const { url } = getSupabaseEnv();
-  return `${url}/storage/v1/object/public/archive/${filePath}`;
+  const clean = filePath
+    .replace(/^\/+/, "")
+    .split("/")
+    .filter(Boolean)
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+  return `/api/archive-file/${clean}`;
 }
 
 function detectKind(title: string): PastExamFileKind {

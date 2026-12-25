@@ -245,10 +245,14 @@ export function DailyPlay({
     if (mode !== "ranked" || isArchive) return;
     let cancelled = false;
     let inFlight = false;
+    let lastFetchedAt = Date.now();
 
-    async function refreshRanking() {
+    async function refreshRanking(force = false) {
       if (cancelled || inFlight || document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (!force && now - lastFetchedAt < 30_000) return;
       inFlight = true;
+      lastFetchedAt = now;
       try {
         const rows = await getTodayBoard(exam, subjectId, score?.dateKey ?? dateKey);
         if (cancelled) return;
@@ -266,9 +270,12 @@ export function DailyPlay({
       }
     }
 
-    void refreshRanking();
-    const interval = window.setInterval(() => void refreshRanking(), 20_000);
-    const refreshWhenVisible = () => void refreshRanking();
+    // SSR에서 이미 초기 순위를 내려줬으므로 즉시 재조회하지 않고 90초 주기·복귀 시(30초 쿨다운)만 갱신한다.
+    if (todayRanking.length === 0) {
+      void refreshRanking(true);
+    }
+    const interval = window.setInterval(() => void refreshRanking(true), 90_000);
+    const refreshWhenVisible = () => void refreshRanking(false);
     document.addEventListener("visibilitychange", refreshWhenVisible);
     window.addEventListener("focus", refreshWhenVisible);
     return () => {
@@ -277,7 +284,7 @@ export function DailyPlay({
       document.removeEventListener("visibilitychange", refreshWhenVisible);
       window.removeEventListener("focus", refreshWhenVisible);
     };
-  }, [exam, subjectId, dateKey, isArchive, mode, score]);
+  }, [exam, subjectId, dateKey, isArchive, mode, score, todayRanking.length]);
 
   async function finish(
     nextPicks: Record<string, { key: string; confidence: DailyConfidence }>,

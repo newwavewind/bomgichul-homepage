@@ -137,7 +137,7 @@ export function ExamSeoExplanationDetails({
           </span>
         </summary>
         <div className="pt-2"><ExplanationChoiceSelection choice={choice}>
-          <PcQuestionStudyProvider question={practice?.question}>
+          <PcQuestionStudyProvider question={opened ? practice?.question : undefined}>
             {practice?.features.length ? <PcQuestionPractice features={practice.features}>{children}</PcQuestionPractice> : children}
           </PcQuestionStudyProvider>
         </ExplanationChoiceSelection></div>

@@ -55,9 +55,35 @@ function QuestionMemoDiscussion({ subject, year, questionNo, loginNext, viewer }
   const [visibility, setVisibility] = useState<QuestionMemoVisibility>("public");
   const isPublic = visibility === "public";
   const [sort, setSort] = useState<SortOrder>("latest");
+  const [visible, setVisible] = useState(false);
+  const sectionRef = useRef<HTMLElement | null>(null);
   const latestRequest = useRef<AbortController | null>(null);
   const returnTo = loginNext ?? `/exam/${subject}/${year}/${questionNo}`;
   const loginHref = `/login?next=${encodeURIComponent(returnTo)}`;
+
+  useEffect(() => {
+    if (visible) return;
+    if (typeof window !== "undefined" && window.location.hash.startsWith("#memo-")) {
+      const frame = window.requestAnimationFrame(() => setVisible(true));
+      return () => window.cancelAnimationFrame(frame);
+    }
+    const node = sectionRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") {
+      const frame = window.requestAnimationFrame(() => setVisible(true));
+      return () => window.cancelAnimationFrame(frame);
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "360px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [visible]);
 
   const loadCurrentThread = useCallback(async () => {
     latestRequest.current?.abort();
@@ -68,14 +94,14 @@ function QuestionMemoDiscussion({ subject, year, questionNo, loginNext, viewer }
   }, [subject, year, questionNo]);
 
   useEffect(() => {
-    if (viewer.pending) return;
+    if (viewer.pending || !visible) return;
     void loadCurrentThread().then(({ nextMemos, signal }) => {
       if (signal.aborted) return;
       if (nextMemos) setMemos(nextMemos);
       setThreadState(nextMemos ? "ready" : "error");
     });
     return () => latestRequest.current?.abort();
-  }, [loadCurrentThread, viewer.pending, viewer.userId]);
+  }, [loadCurrentThread, viewer.pending, viewer.userId, visible]);
 
   useEffect(() => {
     const anchor = window.location.hash.slice(1);
@@ -114,7 +140,7 @@ function QuestionMemoDiscussion({ subject, year, questionNo, loginNext, viewer }
   );
 
   return (
-    <section aria-labelledby={headingId} className="rounded-2xl border border-mist bg-paper px-4 py-3 sm:px-5">
+    <section ref={sectionRef} aria-labelledby={headingId} className="rounded-2xl border border-mist bg-paper px-4 py-3 sm:px-5">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <div className="flex flex-wrap items-baseline gap-x-2">
           <h2 id={headingId} className="font-display text-body font-semibold text-ink">이 문제에 대한 이야기</h2>

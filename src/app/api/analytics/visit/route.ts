@@ -139,13 +139,15 @@ function getClientIp(request: NextRequest): string | null {
 }
 
 export async function POST(request: NextRequest) {
-  let body: { path?: string; referrer?: string | null; sessionId?: string };
+  let body: {
+    path?: string;
+    referrer?: string | null;
+    sessionId?: string;
+    engagementMs?: number;
+    interactionCount?: number;
+  };
   try {
-    body = (await request.json()) as {
-      path?: string;
-      referrer?: string | null;
-      sessionId?: string;
-    };
+    body = (await request.json()) as typeof body;
   } catch {
     return NextResponse.json({ error: "invalid body" }, { status: 400 });
   }
@@ -155,57 +157,72 @@ export async function POST(request: NextRequest) {
     return new NextResponse(null, { status: 204 });
   }
 
+  const userAgent = request.headers.get("user-agent");
+  const bot = await classifyBot(userAgent);
+  // 봇 방문은 Supabase 인증·DB 쓰기를 일으키기 전에 먼저 걸러낸다.
+  if (bot.botClass === "suspected_bot" || bot.botClass === "verified_bot") {
+    return new NextResponse(null, { status: 204 });
+  }
+
   let visitorId = request.cookies.get(VISITOR_COOKIE)?.value;
   const needsCookie = !visitorId;
   if (!visitorId) {
     visitorId = randomUUID();
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // 인증 쿠키가 있는 방문자만 로컬 클레임으로 userId를 확인한다(비로그인 게스트 Auth 호출 0건).
+  let userId: string | null = null;
+  const hasAuthCookie = request.cookies
+    .getAll()
+    .some((c) => c.name.includes("auth-token") || (c.name.startsWith("sb-") && c.name.includes("token")));
+  if (hasAuthCookie) {
+    const supabase = await createClient();
+    const { data: claimsData } = await supabase.auth.getClaims();
+    if (typeof claimsData?.claims?.sub === "string") {
+      userId = claimsData.claims.sub;
+    } else {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      userId = user?.id ?? null;
+    }
+  }
 
   const host = request.headers.get("host");
   const clientIp = getClientIp(request);
-  const userAgent = request.headers.get("user-agent");
   const { browserName, deviceType } = detectClient(userAgent);
-  const bot = await classifyBot(userAgent);
-  // 봇 방문은 남기지 않는다(2026-10-21) — 하루 약 3천 줄(17%)이 봇이었고, 방문 기록 쓰기가
-  // DB 디스크 IO 의 대부분이었다. 사람·판정 불가만 기록한다.
-  if (bot.botClass === "suspected_bot" || bot.botClass === "verified_bot") {
-    return new NextResponse(null, { status: 204 });
-  }
 
-  const [visitId] = await Promise.all([
-    recordSiteVisit({
-      visitorId,
-      userId: user?.id ?? null,
-      path,
-      // analytics POST의 Referer는 현재 페이지이므로 외부 유입 대체값으로 쓰지 않습니다.
-      referrer: typeof body.referrer === "string" ? body.referrer.trim() || null : null,
-      isLocal: isLocalHost(host),
-      clientHost: host,
-      clientIp,
-      sessionId: body.sessionId?.trim() || null,
-      userAgent,
-      browserName,
-      deviceType,
-      acceptLanguage: request.headers.get("accept-language"),
-      clientHints: request.headers.get("sec-ch-ua"),
-      fetchSite: request.headers.get("sec-fetch-site"),
-      countryCode: request.headers.get("x-vercel-ip-country") ??
-        (process.env.NEXT_PUBLIC_HOSTING === "cloudflare" ? request.headers.get("cf-ipcountry") : null),
-      ipHash: dailyIpHash(clientIp),
-      botClass: bot.botClass,
-      botConfidence: bot.confidence,
-      classificationReasons: bot.reasons,
-      verifiedBotName: bot.verifiedBotName,
-      verifiedBotCategory: bot.verifiedBotCategory,
-    }),
-    // 페이지 방문 요청에 합쳐 별도 브라우저 왕복 없이 하루 1회만 기록합니다.
-    user ? supabase.rpc("record_daily_login") : Promise.resolve(),
-  ]);
+  // 출석(record_daily_login)은 DailyStudyTracker 가 하루 1회만 호출하므로 여기서 중복 실행하지 않는다.
+  const visitId = await recordSiteVisit({
+    visitorId,
+    userId,
+    path,
+    // analytics POST의 Referer는 현재 페이지이므로 외부 유입 대체값으로 쓰지 않습니다.
+    referrer: typeof body.referrer === "string" ? body.referrer.trim() || null : null,
+    isLocal: isLocalHost(host),
+    clientHost: host,
+    clientIp,
+    sessionId: body.sessionId?.trim() || null,
+    userAgent,
+    browserName,
+    deviceType,
+    acceptLanguage: request.headers.get("accept-language"),
+    clientHints: request.headers.get("sec-ch-ua"),
+    fetchSite: request.headers.get("sec-fetch-site"),
+    countryCode:
+      request.headers.get("x-vercel-ip-country") ??
+      (process.env.NEXT_PUBLIC_HOSTING === "cloudflare"
+        ? request.headers.get("cf-ipcountry")
+        : null),
+    ipHash: dailyIpHash(clientIp),
+    botClass: bot.botClass,
+    botConfidence: bot.confidence,
+    classificationReasons: bot.reasons,
+    verifiedBotName: bot.verifiedBotName,
+    verifiedBotCategory: bot.verifiedBotCategory,
+    engagementMs: body.engagementMs,
+    interactionCount: body.interactionCount,
+  });
 
   const response = NextResponse.json({ visitId });
   if (needsCookie) {

@@ -40,11 +40,13 @@ export function PersonalStudyHome({ nickname, data }: { nickname: string; data: 
           <FirstStudyLink />
         )}
       </div>
-      <div className="mt-5 grid grid-cols-2 gap-y-4 border-t border-mist pt-4 md:grid-cols-4">
+      <div className="mt-5 grid grid-cols-2 gap-y-4 border-t border-mist pt-4 md:grid-cols-5">
         {stats.map(([label, value], index) => (
           <div
             key={label}
-            className={`px-3 first:pl-0 md:px-5 ${index % 2 ? "border-l border-mist" : ""} ${index > 0 ? "md:border-l md:border-mist" : "md:border-l-0"}`}
+            className={`px-3 first:pl-0 md:px-4 ${
+              index === stats.length - 1 ? "col-span-2 md:col-span-1" : index % 2 ? "border-l border-mist" : ""
+            } ${index > 0 ? "md:border-l md:border-mist" : "md:border-l-0"}`}
           >
             <p className="font-display text-[11px] text-fog">{label}</p>
             <p className="mt-0.5 font-display text-[20px] font-semibold text-ink">{value}</p>

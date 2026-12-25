@@ -20,7 +20,13 @@ import { tocKey } from "@/lib/exam-track/toc";
 type Mode = "random" | "wrong" | "review" | "bookmarks" | "mock" | "stats";
 type Attempt = { subject: string; year: number; question_no: number; result: "correct" | "wrong" };
 type Bookmark = { subject: string; year: number; question_no: number };
-type ReviewMemo = Bookmark & { content: string };
+type MockHistoryEntry = {
+  sessionKey: string;
+  label: string;
+  correct: number;
+  total: number;
+  date: string;
+};
 
 const MODE_LABELS: { id: Mode; label: string; icon: string }[] = [
   { id: "random", label: "랜덤 문제", icon: "🎲" },
@@ -66,14 +72,14 @@ export function TrackLearningTools({
   scope,
   subjectId,
   basePath,
-  exams: allExams,
+  exams: initialExams,
   toc = null,
   proTools,
 }: {
   scope: "public_service" | "police" | "firefighter" | "housing" | "social_worker" | "history" | "english" | "gugeo" | "haengjeongsa" | "semusa" | "sanan" | "sonhae" | "nomusa" | "gyeongbi" | "gamjeong" | "mullyu" | "youth";
   subjectId: string;
   basePath: string;
-  exams: ExamTrackExam[];
+  exams?: ExamTrackExam[];
   /** 교재 목차(편 → 장) — 랜덤 문제 단원 필터에 쓴다. 없으면 문항 분류로 세운다 */
   toc?: TrackSubjectToc | null;
   proTools?: React.ReactNode;
@@ -81,55 +87,129 @@ export function TrackLearningTools({
   /*
    * 로그인 상태를 서버 프롭으로 받지 않고 스스로 알아낸다 — 페이지가 쿠키를
    * 읽으면 과목 페이지 전체가 동적 렌더가 되어 CDN 캐시가 죽기 때문이다.
-   * pending 동안에는 로그인 안내를 그리지 않는다(로그인해 둔 사람에게
-   * 로그인 버튼이 깜빡 보이면 안 된다).
+   * 또한 과목 전체 문항 JSON(최대 2.4MB)은 초기 HTML에 싣지 않고 학습 도구를
+   * 실제로 눌렀을 때만 엣지 캐시 API(/api/te/{scope}--{subject})에서 받아 온다.
    */
   const { pending, user } = useMe();
   const userId = user?.id ?? null;
   const [mode, setMode] = useState<Mode | null>(null);
+  const [fetchedExams, setFetchedExams] = useState<ExamTrackExam[] | null>(initialExams ?? null);
+  const [examsLoading, setExamsLoading] = useState(false);
+  const [examsError, setExamsError] = useState(false);
+  const [fetchAttempt, setFetchAttempt] = useState(0);
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
-  const [reviewMemos, setReviewMemos] = useState<ReviewMemo[]>([]);
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, ExamAnswerState>>({});
   const [personalDataLoaded, setPersonalDataLoaded] = useState(false);
-  /**
-   * 복습·오답·북마크 목록은 모드에 들어갈 때 한 번만 잡는다.
-   * 채점·북마크할 때마다 attempt/bookmark 로 다시 섞으면, 같은 자리에서
-   * 다른 문항이 나와 「정답 확인」 직후·북마크 직후에 다음 문제로 튕긴다.
-   */
+  const [selectedMockSession, setSelectedMockSession] = useState<string>("");
+  const [mockHistory, setMockHistory] = useState<MockHistoryEntry[]>([]);
   const [sessionPool, setSessionPool] = useState<{ mode: Mode; exams: ExamTrackExam[] } | null>(null);
+  const allExams = useMemo(() => initialExams ?? fetchedExams ?? [], [fetchedExams, initialExams]);
   const canLoadPersonalData = Boolean(userId) && isSupabaseConfigured();
-  const loading = canLoadPersonalData && !personalDataLoaded;
+  const loading = Boolean(mode) && (examsLoading || (canLoadPersonalData && mode !== "random" && mode !== "mock" && !personalDataLoaded));
   const prefix = `${scope}:${subjectId}:`;
+  const mockHistoryKey = `bom:track-mock-history:${scope}:${subjectId}`;
   const loginHref = `/login?next=${encodeURIComponent(`${basePath}/exam/${subjectId}`)}`;
 
+  // 학습 도구 모드를 처음 누를 때만 전체 문항 JSON을 엣지 캐시 API에서 불러온다.
   useEffect(() => {
-    if (pending || !userId || !canLoadPersonalData) return;
+    if (!mode || initialExams || fetchedExams !== null) return;
+    let active = true;
+    const controller = new AbortController();
+    const frame = window.requestAnimationFrame(() => {
+      if (!active) return;
+      setExamsLoading(true);
+      setExamsError(false);
+      void fetch(
+        `/api/te/${encodeURIComponent(`${scope}--${subjectId}`)}`,
+        { signal: controller.signal },
+      )
+        .then(async (res) => {
+          if (!res.ok) throw new Error(String(res.status));
+          const json = (await res.json()) as { exams?: ExamTrackExam[] };
+          if (active) setFetchedExams(json.exams ?? []);
+        })
+        .catch(() => {
+          if (active && !controller.signal.aborted) setExamsError(true);
+        })
+        .finally(() => {
+          if (active) setExamsLoading(false);
+        });
+    });
+    return () => {
+      active = false;
+      window.cancelAnimationFrame(frame);
+      controller.abort();
+    };
+  }, [fetchAttempt, fetchedExams, initialExams, mode, scope, subjectId]);
+
+  // 모의고사 최근 기기 응시 기록 로드
+  useEffect(() => {
+    if (mode !== "mock") return;
+    const frame = window.requestAnimationFrame(() => {
+      try {
+        const raw = window.localStorage.getItem(mockHistoryKey);
+        if (!raw) return;
+        const parsed = JSON.parse(raw) as MockHistoryEntry[];
+        if (Array.isArray(parsed)) setMockHistory(parsed.slice(0, 8));
+      } catch {
+        /* ignore */
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [mockHistoryKey, mode]);
+
+  // 개인 풀이/북마크 기록도 학습 도구 모드를 실제로 열었을 때만 조회한다(초기 진입 쿼리 절감).
+  useEffect(() => {
+    if (!mode || pending || !userId || !canLoadPersonalData || personalDataLoaded) return;
     let active = true;
     const supabase = createClient();
     void Promise.all([
       supabase.from("question_attempts").select("subject,year,question_no,result").eq("user_id", userId).like("subject", `${prefix}%`),
       supabase.from("question_bookmarks").select("subject,year,question_no").eq("user_id", userId).like("subject", `${prefix}%`),
-      supabase.from("question_public_memos").select("subject,year,question_no,content").eq("user_id", userId).like("subject", `${prefix}%`),
-    ]).then(([{ data: attemptRows }, { data: bookmarkRows }, { data: memoRows }]) => {
+    ]).then(([{ data: attemptRows }, { data: bookmarkRows }]) => {
       if (!active) return;
       setAttempts((attemptRows ?? []) as Attempt[]);
       setBookmarks((bookmarkRows ?? []) as Bookmark[]);
-      setReviewMemos((memoRows ?? []) as ReviewMemo[]);
       setPersonalDataLoaded(true);
     });
     return () => { active = false; };
-  }, [canLoadPersonalData, pending, prefix, userId]);
+  }, [canLoadPersonalData, mode, pending, personalDataLoaded, prefix, userId]);
 
   const attemptMap = useMemo(() => new Map(attempts.map((row) => [rowKey(row), row.result])), [attempts]);
   const bookmarkSet = useMemo(() => new Set(bookmarks.map(rowKey)), [bookmarks]);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
 
+  const objectiveExams = useMemo(
+    () => allExams.filter((exam) => examRenderKind(exam) === "objective"),
+    [allExams],
+  );
+
+  const mockSessions = useMemo(
+    () =>
+      [
+        ...new Map(
+          objectiveExams.map((exam) => [
+            `${exam.year}|${exam.sourceCode}`,
+            {
+              key: `${exam.year}|${exam.sourceCode}`,
+              year: exam.year,
+              sourceCode: exam.sourceCode,
+              label: formatExamRefLabel(scope, exam.year, exam.sourceCode),
+            },
+          ]),
+        ).values(),
+      ].sort(compareExamSessionsNewestFirst),
+    [objectiveExams, scope],
+  );
+
+  const activeMockSessionKey =
+    mockSessions.find((s) => s.key === selectedMockSession)?.key ?? mockSessions[0]?.key ?? "";
+
   const livePool = useMemo(() => {
     if (!mode) return [];
-    // 선택지를 고르는 도구라 객관식만 담는다. 주관식(단답형)은 상세 페이지에서만 본다.
-    const exams = allExams.filter((exam) => examRenderKind(exam) === "objective");
+    const exams = objectiveExams;
     if (mode === "wrong") return exams.filter((exam) => attemptMap.get(examKey(exam)) === "wrong");
     if (mode === "bookmarks") return exams.filter((exam) => bookmarkSet.has(examKey(exam)));
     if (mode === "review") {
@@ -138,28 +218,29 @@ export function TrackLearningTools({
       return seededDaily([...priority, ...remaining], `${today}:${prefix}`, 10);
     }
     if (mode === "mock") {
-      const sessions = [
-        ...new Map(
-          exams.map((exam) => [`${exam.year}|${exam.sourceCode}`, { year: exam.year, sourceCode: exam.sourceCode }]),
-        ).values(),
-      ].sort(compareExamSessionsNewestFirst);
-      const latest = sessions[0];
-      if (!latest) return [];
+      if (!activeMockSessionKey) return [];
+      const [yearStr, ...sourceParts] = activeMockSessionKey.split("|");
+      const targetYear = Number(yearStr);
+      const targetSource = sourceParts.join("|");
       return exams
-        .filter((exam) => exam.year === latest.year && exam.sourceCode === latest.sourceCode)
+        .filter((exam) => exam.year === targetYear && exam.sourceCode === targetSource)
         .sort((a, b) => a.questionNo - b.questionNo);
     }
     return [];
-  }, [allExams, attemptMap, bookmarkSet, mode, prefix, today]);
+  }, [activeMockSessionKey, attemptMap, bookmarkSet, mode, objectiveExams, prefix, today]);
 
   useEffect(() => {
     if (!mode || mode === "stats" || mode === "random" || mode === "mock") return;
+    if (examsLoading || !allExams.length) return;
     if (canLoadPersonalData && !personalDataLoaded) return;
-    setSessionPool((prev) => {
-      if (prev?.mode === mode) return prev;
-      return { mode, exams: livePool };
+    const frame = window.requestAnimationFrame(() => {
+      setSessionPool((prev) => {
+        if (prev?.mode === mode) return prev;
+        return { mode, exams: livePool };
+      });
     });
-  }, [mode, livePool, canLoadPersonalData, personalDataLoaded]);
+    return () => window.cancelAnimationFrame(frame);
+  }, [allExams.length, canLoadPersonalData, examsLoading, livePool, mode, personalDataLoaded]);
 
   const pool =
     mode && mode !== "stats" && mode !== "random" && mode !== "mock" && sessionPool?.mode === mode
@@ -186,6 +267,44 @@ export function TrackLearningTools({
     setAttempts((rows) => [...rows.filter((row) => rowKey(row) !== examKey(exam)), { subject, year: exam.year, question_no: exam.questionNo, result }]);
   };
 
+  const saveAttemptsBatch = async (rows: { exam: ExamTrackExam; result: "correct" | "wrong" }[]) => {
+    const activeSession = mockSessions.find((s) => s.key === activeMockSessionKey);
+    if (activeSession && pool.length > 0) {
+      const entry: MockHistoryEntry = {
+        sessionKey: activeSession.key,
+        label: activeSession.label,
+        correct: rows.filter((r) => r.result === "correct").length,
+        total: pool.length,
+        date: today,
+      };
+      setMockHistory((prev) => {
+        const next = [entry, ...prev].slice(0, 8);
+        try {
+          window.localStorage.setItem(mockHistoryKey, JSON.stringify(next));
+        } catch {
+          /* ignore */
+        }
+        return next;
+      });
+    }
+    if (!userId || !isSupabaseConfigured() || rows.length === 0) return;
+    const payload = rows.map(({ exam, result }) => ({
+      user_id: userId,
+      subject: storageSubject(scope, subjectId, exam.sourceCode),
+      year: exam.year,
+      question_no: exam.questionNo,
+      result,
+    }));
+    await createClient()
+      .from("question_attempts")
+      .upsert(payload, { onConflict: "user_id,subject,year,question_no" });
+    const updatedKeys = new Set(rows.map((r) => examKey(r.exam)));
+    setAttempts((prev) => [
+      ...prev.filter((row) => !updatedKeys.has(rowKey(row))),
+      ...payload.map(({ subject, year, question_no, result }) => ({ subject, year, question_no, result })),
+    ]);
+  };
+
   const toggleBookmark = async (exam: ExamTrackExam) => {
     if (!userId || !isSupabaseConfigured()) return;
     const subject = storageSubject(scope, subjectId, exam.sourceCode);
@@ -203,7 +322,6 @@ export function TrackLearningTools({
   const correct = attempts.filter((row) => row.result === "correct").length;
   const wrong = attempts.filter((row) => row.result === "wrong").length;
   const total = correct + wrong;
-  const reviewItemCount = bookmarks.length + reviewMemos.length;
   const reviewPdfHref = `/api/review-pdf/track/${scope}/${subjectId}`;
 
   const sessionStats = useMemo(() => {
@@ -257,7 +375,7 @@ export function TrackLearningTools({
       .sort((a, b) => a.accuracy - b.accuracy || b.total - a.total);
   }, [allExams, attempts]);
 
-  const needsLogin = Boolean(mode && mode !== "random" && !pending && !userId);
+  const needsLogin = Boolean(mode && mode !== "random" && mode !== "mock" && !pending && !userId);
   const showPractice =
     Boolean(userId && current && mode && mode !== "stats" && mode !== "random" && mode !== "mock" && !loading);
 
@@ -268,12 +386,8 @@ export function TrackLearningTools({
           <span className="rounded-full border border-mist px-4 py-2 font-display text-body-sm font-semibold text-fog">📒 복습 PDF</span>
         ) : !userId ? (
           <Link href={loginHref} className="rounded-full border border-carbon px-4 py-2 font-display text-body-sm font-semibold text-ink">복습 PDF 저장 · 로그인</Link>
-        ) : loading ? (
-          <span className="rounded-full border border-mist px-4 py-2 font-display text-body-sm font-semibold text-fog">📒 복습 PDF</span>
-        ) : reviewItemCount === 0 ? (
-          <span className="rounded-full border border-mist px-4 py-2 font-display text-body-sm font-semibold text-fog">복습 PDF (북마크·메모 없음)</span>
         ) : (
-          <a href={reviewPdfHref} className="rounded-full border border-carbon px-4 py-2 font-display text-body-sm font-semibold text-ink">복습 PDF 저장</a>
+          <a href={reviewPdfHref} className="rounded-full border border-carbon px-4 py-2 font-display text-body-sm font-semibold text-ink">📒 복습 PDF 저장</a>
         )}
       </div>
       <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fit,minmax(7rem,1fr))]">
@@ -290,11 +404,30 @@ export function TrackLearningTools({
         ))}
         {proTools}
       </div>
-      {/* 랜덤 문제는 공인중개사처럼 로그인 없이도 연도·단원을 골라 푼다(2026-10-21) */}
-      {mode === "random" ? (
+      {examsError && mode ? (
+        <div className="mt-5 rounded-2xl border border-mist bg-paper p-6 text-center">
+          <p className="font-display text-body-sm text-smoke">
+            문항 데이터를 불러오지 못했어요.
+          </p>
+          <button
+            type="button"
+            onClick={() => setFetchAttempt((n) => n + 1)}
+            className="mt-3 rounded-full border border-carbon px-4 py-1.5 font-display text-body-sm font-semibold text-ink hover:bg-snow"
+          >
+            다시 시도
+          </button>
+        </div>
+      ) : examsLoading && mode ? (
+        <div className="mt-5 space-y-3" aria-busy="true" aria-label="기출 문항 불러오는 중">
+          <div className="h-24 animate-pulse rounded-2xl bg-snow" />
+          <div className="h-40 animate-pulse rounded-2xl bg-snow" />
+        </div>
+      ) : null}
+      {/* 랜덤 문제는 로그인 없이도 연도·단원을 골라 푼다 */}
+      {mode === "random" && !examsLoading && !examsError ? (
         <TrackRandomPractice
           scope={scope}
-          exams={allExams.filter((exam) => examRenderKind(exam) === "objective")}
+          exams={objectiveExams}
           toc={toc}
           loginNextFor={(exam) => `${basePath}/exam/${subjectId}/${exam.year}/${encodeURIComponent(exam.sourceCode)}/${exam.questionNo}`}
           attemptOf={(exam) => attemptMap.get(examKey(exam)) ?? null}
@@ -304,12 +437,12 @@ export function TrackLearningTools({
       {needsLogin ? (
         <div className="mt-5 rounded-2xl border border-ios-blue/25 bg-ios-blue/[0.06] p-6 text-center">
           <p className="font-display text-body font-semibold text-ink">
-            로그인하면 학습 기록·오답노트·북마크·복습·모의고사·PDF를
-            결제 없이 쓸 수 있어요. 랜덤 문제는 로그인 없이 바로 풀 수 있습니다.
+            로그인하면 학습 기록·오답노트·북마크·복습·PDF를 결제 없이 쓸 수 있어요.
+            랜덤 문제와 모의고사는 로그인 없이 바로 풀 수 있습니다.
           </p>
           <Link href={loginHref} className="mt-4 inline-flex rounded-full bg-ios-blue px-5 py-2.5 font-display text-body-sm font-semibold text-white">무료로 로그인</Link>
         </div>
-      ) : (pending || loading) && mode && mode !== "random" ? (
+      ) : (pending || loading) && mode && mode !== "random" && mode !== "mock" ? (
         <div className="mt-5 space-y-3" aria-busy="true" aria-label="학습 기록 불러오는 중">
           <div className="h-24 animate-pulse rounded-2xl bg-snow" />
           <div className="h-40 animate-pulse rounded-2xl bg-snow" />
@@ -366,15 +499,52 @@ export function TrackLearningTools({
           </div>
         </div>
       ) : null}
-      {userId && mode === "mock" && !loading ? (
-        <TrackMockExam
-          scope={scope}
-          exams={pool}
-          loginNextFor={(exam) => `${basePath}/exam/${subjectId}/${exam.year}/${encodeURIComponent(exam.sourceCode)}/${exam.questionNo}`}
-          onSubmitAttempts={async (rows) => {
-            for (const row of rows) await saveAttempt(row.exam, row.result);
-          }}
-        />
+      {mode === "mock" && !examsLoading && !examsError ? (
+        <div className="mt-5 space-y-3">
+          {mockSessions.length > 1 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-mist bg-paper px-4 py-3">
+              <label className="flex items-center gap-2 font-display text-body-sm font-semibold text-ink">
+                <span>회차 선택</span>
+                <select
+                  value={activeMockSessionKey}
+                  onChange={(event) => setSelectedMockSession(event.target.value)}
+                  className="rounded-xl border border-mist bg-white px-3 py-1.5 font-display text-body-sm font-medium text-ink"
+                >
+                  {mockSessions.map((session) => (
+                    <option key={session.key} value={session.key}>
+                      {session.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {!userId && !pending ? (
+                <Link href={loginHref} className="font-display text-[12px] font-semibold text-ios-blue hover:underline">
+                  로그인하면 오답·기록을 계정에 저장해요 →
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
+          {mockHistory.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5 px-1">
+              <span className="font-display text-[11px] font-semibold text-fog">최근 응시</span>
+              {mockHistory.slice(0, 4).map((h, i) => (
+                <span
+                  key={`${h.sessionKey}-${h.date}-${i}`}
+                  className="rounded-full border border-mist bg-paper px-2.5 py-0.5 font-display text-[11px] font-medium text-smoke"
+                >
+                  {h.label} · {h.correct}/{h.total}
+                </span>
+              ))}
+            </div>
+          ) : null}
+          <TrackMockExam
+            key={activeMockSessionKey}
+            scope={scope}
+            exams={pool}
+            loginNextFor={(exam) => `${basePath}/exam/${subjectId}/${exam.year}/${encodeURIComponent(exam.sourceCode)}/${exam.questionNo}`}
+            onSubmitAttempts={saveAttemptsBatch}
+          />
+        </div>
       ) : null}
       {userId && mode && mode !== "stats" && mode !== "random" && mode !== "mock" && !current && !loading ? (
         <p className="mt-5 rounded-2xl border border-mist bg-paper p-6 font-display text-body text-smoke">아직 표시할 문제가 없어요. 먼저 기출문제를 풀어 주세요.</p>

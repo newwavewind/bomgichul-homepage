@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   PAST_EXAM_SCOPE_OPTIONS,
   PAST_EXAM_YEAR_OPTIONS,
@@ -67,7 +67,29 @@ export function PastExamPdfSearch() {
   const [year, setYear] = useState<number | null>(null);
   const [round, setRound] = useState<number | null>(null);
   const [result, setResult] = useState<SearchResult | null>(null);
+  const [activated, setActivated] = useState(false);
+  const sectionRef = useRef<HTMLElement | null>(null);
   const isHistory = scope === "history";
+
+  useEffect(() => {
+    if (activated) return;
+    const node = sectionRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") {
+      const frame = window.requestAnimationFrame(() => setActivated(true));
+      return () => window.cancelAnimationFrame(frame);
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setActivated(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "320px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [activated]);
 
   useEffect(() => {
     const t = window.setTimeout(() => setDebouncedQ(query.trim()), 220);
@@ -91,6 +113,7 @@ export function PastExamPdfSearch() {
   const searchKey = params.toString();
 
   useEffect(() => {
+    if (!activated && !searchKey) return;
     const controller = new AbortController();
     void fetch(`/api/past-exam-pdfs?${searchKey}`, { signal: controller.signal })
       .then(async (response) => {
@@ -106,7 +129,7 @@ export function PastExamPdfSearch() {
         }
       });
     return () => controller.abort();
-  }, [searchKey]);
+  }, [activated, searchKey]);
 
   const currentResult = result?.key === searchKey ? result : null;
   const items = currentResult?.items ?? [];
@@ -124,6 +147,7 @@ export function PastExamPdfSearch() {
 
   return (
     <section
+      ref={sectionRef}
       id="past-exam-pdfs"
       className="mx-auto mb-10 max-w-5xl scroll-mt-24 rounded-[28px] border-[1.5px] border-carbon/15 bg-gradient-to-br from-[color:light-dark(#f7fbff,var(--color-paper))] to-[color:light-dark(#eef5ff,color-mix(in_srgb,var(--color-paper)_90%,#eef5ff))]/70 p-5 dark:from-surface dark:to-paper shadow-[var(--shadow-card)] md:p-8"
       aria-label="기출 문제·정답 PDF"

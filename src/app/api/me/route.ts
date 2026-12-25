@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
 import { getUserActivityScores } from "@/lib/activity";
 import { getDmConversations } from "@/lib/dm";
+import { getUnreadNotificationCount } from "@/lib/notifications";
 
 /**
  * 레이아웃(머리·채팅)이 클라이언트에서 로그인 상태를 물어보는 자리.
@@ -17,14 +18,15 @@ export async function GET() {
   const user = await getUser();
   if (!user) {
     return NextResponse.json(
-      { user: null, conversations: [] },
+      { user: null, conversations: [], unreadNotifications: 0 },
       { headers: { "cache-control": "private, no-store" } },
     );
   }
 
-  const [activity, conversations] = await Promise.all([
+  const [activity, conversations, unreadNotifications] = await Promise.all([
     getUserActivityScores([user.id]),
     user.usernameSet ? getDmConversations(user.id) : Promise.resolve([]),
+    getUnreadNotificationCount(user.id),
   ]);
 
   return NextResponse.json(
@@ -38,6 +40,7 @@ export async function GET() {
         oceanRank: activity[user.id]?.rank ?? null,
       },
       conversations,
+      unreadNotifications,
     },
     { headers: { "cache-control": "private, no-store" } },
   );
