@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   PUBLISHER_BUSINESS_NUMBER,
+  PUBLISHER_REPRESENTATIVE,
   SITE_IDENTITY,
   SITE_NAME,
 } from "@/lib/constants";
@@ -60,7 +61,7 @@ export function Footer() {
               <span className="font-normal text-smoke">{SITE_IDENTITY}</span>
             </p>
             <p className="mt-1 font-display text-[12px] leading-relaxed text-fog">
-              사업자등록번호 {PUBLISHER_BUSINESS_NUMBER}
+              대표 {PUBLISHER_REPRESENTATIVE} · 사업자등록번호 {PUBLISHER_BUSINESS_NUMBER}
             </p>
             <p className="mt-0.5 font-display text-[12px] text-fog">
               © {new Date().getFullYear()} {SITE_NAME}

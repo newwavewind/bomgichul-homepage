@@ -1,14 +1,19 @@
 import type { Metadata } from "next";
 import { EyebrowLabel, SectionHeading } from "@/components/ui/Typography";
+import {
+  PUBLISHER_ADDRESS,
+  PUBLISHER_BUSINESS_NUMBER,
+  PUBLISHER_CONTACT_EMAIL,
+  PUBLISHER_LEGAL_NAME,
+  PUBLISHER_REPRESENTATIVE,
+} from "@/lib/constants";
 import { buildPageMetadata } from "@/lib/seo";
 
 /**
- * ⚠️ 아직 채우지 못한 사업자 정보 (지어내지 않고 비워 둔 자리)
+ * ⚠️ 아직 확인되지 않은 사업자 정보 (지어내지 않고 비워 둔 자리)
  *
- * 아래 세 가지는 확인된 값이 없어 화면에 넣지 않았다. 값을 알게 되면
+ * 아래 항목은 확인된 값이 없어 화면에 넣지 않았다. 값을 알게 되면
  * 16번 「사업자 정보와 문의」 섹션의 bullets 안, 표시해 둔 자리에 그대로 넣으면 된다.
- *   - 대표자 성명
- *   - 사업장 주소
  *   - 통신판매업 신고번호 (신고했다면. 안 했다면 신고 여부부터 확인)
  *
  * 확인이 필요한 사실 관계도 하나 남아 있다 — 6번 「유료 서비스와 결제」의
@@ -165,13 +170,13 @@ const SECTIONS: { title: string; body: string[]; bullets?: string[] }[] = [
     title: "16. 사업자 정보와 문의",
     body: [],
     bullets: [
-      "상호: 봄기출",
-      "사업자등록번호: 381-03-03800",
-      // TODO(사업자 정보): 확인된 값이 없어 비워 둔 자리. 확인되면 아래 세 줄을 살려 넣는다.
-      // "대표자: ",
-      // "사업장 주소: ",
+      `상호: ${PUBLISHER_LEGAL_NAME}`,
+      `대표자: ${PUBLISHER_REPRESENTATIVE}`,
+      `사업자등록번호: ${PUBLISHER_BUSINESS_NUMBER}`,
+      `사업장 주소: ${PUBLISHER_ADDRESS}`,
+      // TODO(사업자 정보): 확인된 값이 없어 비워 둔 자리. 신고 번호가 있으면 아래 줄을 살려 넣는다.
       // "통신판매업 신고번호: ",
-      "문의 이메일: rotkdgus5@naver.com",
+      `문의 이메일: ${PUBLISHER_CONTACT_EMAIL}`,
     ],
   },
   {

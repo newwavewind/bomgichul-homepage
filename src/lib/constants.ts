@@ -19,7 +19,9 @@ export const SITE_DESCRIPTION =
 
 /** 사업자·문의 — 푸터·소개·약관에 공통으로 쓴다 */
 export const PUBLISHER_LEGAL_NAME = "봄기출";
+export const PUBLISHER_REPRESENTATIVE = "김상현";
 export const PUBLISHER_BUSINESS_NUMBER = "381-03-03800";
+export const PUBLISHER_ADDRESS = "인천광역시 미추홀구 낙섬중로 18, 8동 1002호(용현동, 대림아파트)";
 export const PUBLISHER_CONTACT_EMAIL = "rotkdgus5@naver.com";
 export const PUBLISHER_PRIVACY_EMAIL = PUBLISHER_CONTACT_EMAIL;
 
