@@ -9,8 +9,24 @@ import { hasPcPro } from '@/lib/pc-access/pro';
 import { getPcViewer } from '@/lib/pc-access/session';
 import { storeVerificationConfigured } from '@/lib/pc-access/store';
 
+import type { Metadata } from 'next';
+import { buildPageMetadata } from '@/lib/seo';
+
 type Props = { params: Promise<{ site: string }>; searchParams: Promise<{ subject?: string }> };
-export const metadata = { title: '과목별 PC Pro 앱 구매 연동' };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { site } = await params;
+  const app = PC_APPS.find(entry => entry.site === site);
+  const title = app ? `${app.title} PC Pro 앱 구매 연동` : '과목별 PC Pro 앱 구매 연동';
+  return buildPageMetadata({
+    title,
+    description: app
+      ? `모바일 앱에서 구매한 ${app.title} 과목을 홈페이지 계정에 연결해 PC Pro 기능을 이용하세요.`
+      : '모바일 앱에서 구매한 과목을 홈페이지 계정에 연결해 PC Pro 기능을 이용하세요.',
+    path: `/pc-pro/${site}`,
+    noIndex: true,
+  });
+}
 
 export default async function PcProExam({ params, searchParams }: Props) {
   const { site } = await params;
@@ -25,7 +41,7 @@ export default async function PcProExam({ params, searchParams }: Props) {
   const lectureHref = site === 'firefighter' && lectureSubject ? lecturePagePath(site, lectureSubject) : null;
   const viewer = await getPcViewer().catch(() => null);
   const pro = viewer ? await hasPcPro(viewer.id, offer.id, viewer.beta).catch(() => false) : false;
-  return <main className="mx-auto max-w-4xl space-y-5 px-4 py-10">
+  return <div className="mx-auto max-w-4xl space-y-5 px-4 py-10">
     <Link className="text-sm font-medium text-carbon" href="/pc-pro">← PC Pro 시험 선택</Link>
     <h1 className="text-3xl font-semibold text-ink">{app.title} PC Pro</h1>
     {app.subjects.some(entry => "legacy" in entry && entry.legacy) && (
@@ -47,5 +63,5 @@ export default async function PcProExam({ params, searchParams }: Props) {
       강의는 과목별 칠판 강의 화면에서 들어요.{' '}
       <Link className="font-semibold text-carbon underline underline-offset-4" href={lectureHref}>{offer.title} 칠판 강의 보기 →</Link>
     </p>}
-  </main>;
+  </div>;
 }

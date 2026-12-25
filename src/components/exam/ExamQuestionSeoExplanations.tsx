@@ -79,6 +79,52 @@ function hasRevisionMarker(text: string | null | undefined) {
   return typeof text === "string" && REVISION_MARKER_RE.test(text);
 }
 
+export type ExplanationOverview = {
+  subjectLabel: string;
+  year: number;
+  sourceLabel?: string;
+  questionNo: number;
+  category?: string;
+  subcategory?: string;
+  choiceExplanationCount: number;
+  sourceCount: number;
+  hasRevision: boolean;
+  hasSummary: boolean;
+};
+
+/**
+ * 정답을 미리 노출하지 않고 문항 해설의 실제 구성(선지 해설 수·법령/근거 수·개정반영 여부)만
+ * 계산한다. 초기 렌더에서도 봄기출 자체 해설 구성과 출처 구분을 안내하기 위한 메타 정보다.
+ */
+export function buildExplanationOverview(
+  question: SeoExplanationQuestion,
+  subjectLabel: string,
+  sourceLabel?: string,
+): ExplanationOverview {
+  const itemExplanations = question.items.filter((item) => Boolean(item.explanation?.trim()));
+  const comboExplanations = (question.comboChoices ?? []).filter((choice) => Boolean(choice.explanation?.trim()));
+  const choiceExplanationCount = itemExplanations.length + comboExplanations.length;
+  const sourceCount = question.items.reduce((sum, item) => sum + (item.sources?.length ?? 0), 0);
+  const hasSummary = Boolean(question.explanationSummary?.trim());
+  const hasRevision =
+    hasRevisionMarker(question.explanationSummary) ||
+    itemExplanations.some((item) => hasRevisionMarker(item.explanation)) ||
+    comboExplanations.some((choice) => hasRevisionMarker(choice.explanation));
+
+  return {
+    subjectLabel,
+    year: question.year,
+    sourceLabel: sourceLabel?.trim() || question.sourceCode?.trim() || undefined,
+    questionNo: question.questionNo,
+    category: question.category?.trim() || undefined,
+    subcategory: question.subcategory?.trim() || undefined,
+    choiceExplanationCount,
+    sourceCount,
+    hasRevision,
+    hasSummary,
+  };
+}
+
 function RevisionBadge() {
   return (
     <span

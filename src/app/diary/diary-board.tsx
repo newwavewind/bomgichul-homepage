@@ -26,34 +26,46 @@ import {
   diaryEyebrow,
   diaryTitle,
 } from "@/lib/exam-track/community";
+import { hasPublicDiaryContent } from "@/lib/exam-track/public-listing-content";
 import type { CommunityScope } from "@/types/database";
 
 interface DiaryPageProps {
   searchParams: Promise<{ d?: string }>;
 }
 
-export async function generateMetadata({
+export async function buildDiaryMetadata({
   searchParams,
-}: DiaryPageProps): Promise<Metadata> {
+  scope,
+}: {
+  searchParams: Promise<{ d?: string }>;
+  scope: CommunityScope;
+}): Promise<Metadata> {
   const params = await searchParams;
   const today = getKSTDateString();
-  const { days: todayDDay } = getExamCountdownForScope("real_estate", today);
+  const { days: todayDDay } = getExamCountdownForScope(scope, today);
   const requested = params.d != null ? Number(params.d) : todayDDay;
   const selectedDDay = clampDDay(
     Number.isFinite(requested) ? Math.trunc(requested) : todayDDay,
   );
+  const isKnownEmpty = (await hasPublicDiaryContent(scope)) === false;
 
   const title =
     selectedDDay === todayDDay
-      ? diaryTitle("real_estate")
-      : `D-${selectedDDay} 수험일기`;
+      ? diaryTitle(scope)
+      : `D-${selectedDDay} ${diaryTitle(scope)}`;
 
   return buildPageMetadata({
     title,
-    description: `${communityScopeLabel("real_estate")} 시험 D-day 기준으로 수험생들의 공개 일기를 읽고 오늘의 공부 기록을 남겨보세요.`,
-    path: "/diary",
-    noIndex: selectedDDay !== todayDDay,
+    description: `${communityScopeLabel(scope)} 시험 D-day 기준으로 수험생들의 공개 일기를 읽고 오늘의 공부 기록을 남겨보세요.`,
+    path: diaryBaseHref(scope),
+    noIndex: selectedDDay !== todayDDay || isKnownEmpty,
   });
+}
+
+export async function generateMetadata({
+  searchParams,
+}: DiaryPageProps): Promise<Metadata> {
+  return buildDiaryMetadata({ searchParams, scope: "real_estate" });
 }
 
 export async function DiaryBoard({

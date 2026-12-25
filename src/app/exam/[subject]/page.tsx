@@ -19,7 +19,8 @@ import { ReviewPdfButton } from "@/components/exam/ReviewPdfButton";
 import { SubjectBookmarkCount } from "@/components/exam/SubjectExtras";
 import { ExamSessionCard } from "@/components/exam/ExamSessionCard";
 import { ExamSessionGroup } from "@/components/exam/ExamSessionGroup";
-import { isSubjectFreeEventActive } from "@/lib/promotions";
+import { SubjectUnitShare } from "@/components/exam-track/SubjectUnitShare";
+import { SimpleAppInstallStrip } from "@/components/ui/SimpleAppInstallStrip";
 import { absoluteUrl } from "@/lib/seo";
 
 const VALID_SUBJECTS = EXAM_SUBJECTS.map((s) => s.value);
@@ -68,22 +69,42 @@ export default async function ExamSubjectPage({ params }: ExamSubjectPageProps) 
   if (!isValidSubject(subject)) notFound();
 
   const label = ARCHIVE_SUBJECT_MAP[subject];
-  const subjectRound = SUBJECT_LANDING_INFO[subject].round;
+  const subjectInfo = SUBJECT_LANDING_INFO[subject];
+  const subjectRound = subjectInfo.round;
   const years = getExamYears(subject);
-  // 북마크·메모 수는 클라이언트가 뒤따라 묻는다(SubjectExtras) — 서버에서
-  // getUser() 로 세면 쿠키 때문에 페이지 전체가 동적 렌더로 떨어진다.
-  const freeEventActive = isSubjectFreeEventActive(subject);
+  const yearQuestions = years.map((year) => ({
+    year,
+    questions: getExamQuestionsForYear(subject, year),
+  }));
+  const allQuestions = yearQuestions.flatMap((entry) => entry.questions);
+  const yearRange = years.length
+    ? years.length === 1
+      ? `${years[0]}년`
+      : `${Math.min(...years)}~${Math.max(...years)}년`
+    : "";
 
   return (
     <div className="px-4 py-8 md:py-12">
       <div className="mx-auto max-w-[var(--page-max-width)]">
         <BackLink href="/real-estate#exam">과목 목록으로</BackLink>
 
-        <header className="border-b border-mist pb-8">
+        <header className="mt-4 border-b border-mist pb-8">
           <SectionHeading as="h1">공인중개사 {label} 기출문제</SectionHeading>
+          <p className="mt-3 max-w-3xl font-display text-body-sm leading-relaxed text-smoke">
+            {subjectInfo.description}
+            {yearRange ? ` ${yearRange} ${years.length}개년 총 ${allQuestions.length.toLocaleString("ko-KR")}문항의 정답과 선지별 해설을 로그인 없이 열람할 수 있습니다.` : ""}
+          </p>
+          <div className="mt-4 flex flex-wrap gap-4 font-display text-body-sm font-semibold">
+            <Link href={`/concepts/${subject}`} className="text-electric-blue hover:underline">
+              {label} 기출 올인원 개념 정리 →
+            </Link>
+            <Link href={`/pattern-books/real-estate/${subject}`} className="text-carbon hover:underline">
+              {label} 패턴 기본서 무료 1권 →
+            </Link>
+          </div>
         </header>
 
-        <section className="mb-10 mt-10 pt-8">
+        <section className="mb-10 mt-10 pt-4">
           <div className="flex justify-end">
             <ReviewPdfButton subject={subject} subjectLabel={label} toolbar />
           </div>
@@ -132,19 +153,19 @@ export default async function ExamSubjectPage({ params }: ExamSubjectPageProps) 
 
         <div className="max-w-2xl">
           <ExamSessionGroup title={subjectRound}>
-            {years.map((year) => {
-              const questions = getExamQuestionsForYear(subject, year);
-              return (
-                <ExamSessionCard
-                  key={year}
-                  href={`/exam/${subject}/${year}/${questions[0].questionNo}`}
-                  year={year}
-                  questionCount={questions.length}
-                />
-              );
-            })}
+            {yearQuestions.map(({ year, questions }) => (
+              <ExamSessionCard
+                key={year}
+                href={`/exam/${subject}/${year}/${questions[0].questionNo}`}
+                year={year}
+                questionCount={questions.length}
+              />
+            ))}
           </ExamSessionGroup>
         </div>
+
+        <SubjectUnitShare exams={allQuestions} subjectLabel={label} />
+        <SimpleAppInstallStrip scope="real_estate" />
       </div>
     </div>
   );

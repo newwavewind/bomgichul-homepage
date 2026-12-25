@@ -236,6 +236,7 @@ export async function dailyResultMetadata(
     description,
     path: `/${slug}/daily/result`,
     canonicalParams: attemptId ? { attempt: attemptId } : undefined,
+    noIndex: true,
   });
 }
 
@@ -322,6 +323,7 @@ export async function dailyRanksMetadata(slug: string): Promise<Metadata> {
     title: `${meta.label} 매일 10문제 순위`,
     description: `${meta.label} 매일 10문제의 과목별 오늘 순위와 누적 순위입니다.`,
     path: `/${slug}/daily/ranks`,
+    noIndex: true,
   });
 }
 

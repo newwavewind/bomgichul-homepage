@@ -95,7 +95,7 @@ export default function Cards(){
  }
  const current=id&&board?.posts[0]?.id===id?board.posts[0]:null;
  const card=sample||catalog.find(c=>c.key===current?.key);
- return <main className="wall-page">
+ return <div className="wall-page">
  <CommunityHubNav scope="real_estate"/>
  <section className="wall-room">
  <header><small>✦　BOM FRIENDS　 /　01</small>
@@ -127,5 +127,5 @@ export default function Cards(){
  {!!page&&<button className="wall-pill" onClick={()=>turn(page-1)}>이전</button>}
  {board?.more&&<button className="wall-pill" onClick={()=>turn(page+1)}>다음</button>}
  </>}
- </section></main>
+ </section></div>
 }

@@ -207,16 +207,16 @@ export function GuideContent({
         <p>
           {isRE ? (
             <>
-              사이트에 들어오면 바로{" "}
-              <strong className="text-ink">학습 홈</strong>이 보여요. 주소는{" "}
+              전체 시험 목록(
               <code className="rounded bg-mist/60 px-1.5 py-0.5 text-[13px]">
                 /
-              </code>{" "}
-              또는{" "}
+              </code>
+              )에서 공인중개사를 고르거나{" "}
+              <strong className="text-ink">공인중개사 학습 홈</strong> 주소(
               <code className="rounded bg-mist/60 px-1.5 py-0.5 text-[13px]">
-                /study
-              </code>{" "}
-              입니다.
+                /real-estate
+              </code>
+              )로 바로 들어갈 수 있어요.
             </>
           ) : (
             <>
@@ -291,7 +291,7 @@ export function GuideContent({
           <strong className="text-ink">기출문제</strong> 카드에서 들어가면
           됩니다.
         </p>
-        <OutlineButton href={isRE ? "/#exam" : hub} className="!px-4 !py-2">
+        <OutlineButton href={isRE ? "/real-estate#exam" : hub} className="!px-4 !py-2">
           기출문제 과목 보기
         </OutlineButton>
       </DocsSection>
@@ -377,7 +377,7 @@ export function GuideContent({
       >
         <StepList
           items={[
-            "상단 「로그인」에서 Google 또는 카카오로 접속합니다",
+            `상단 「로그인」에서 ${loginProviderList()} 계정으로 접속합니다`,
             "처음이면 닉네임을 정하는 온보딩이 나와요",
             "프로필에서 북마크·오답·내가 쓴 글을 봅니다",
             "알림은 댓글 등 소식용이에요",

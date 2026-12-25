@@ -21,9 +21,7 @@ export function isCommunitySectionPath(
     pathname === archive ||
     pathname.startsWith(`${archive}/`) ||
     pathname === faq ||
-    pathname.startsWith(`${faq}/`) ||
-    (scope === "real_estate" &&
-      (pathname === "/news" || pathname.startsWith("/news/")))
+    pathname.startsWith(`${faq}/`)
   );
 }
 
@@ -303,7 +301,6 @@ function isRealEstatePath(pathname: string): boolean {
     pathname.startsWith("/exam") ||
     pathname.startsWith("/community") ||
     pathname.startsWith("/archive") ||
-    pathname.startsWith("/news") ||
     pathname.startsWith("/faq") ||
     pathname.startsWith("/subjects") ||
     pathname.startsWith("/ranks") ||

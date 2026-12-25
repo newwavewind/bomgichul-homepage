@@ -17,6 +17,7 @@ import { SubjectUnitShare } from "@/components/exam-track/SubjectUnitShare";
 import { loadTrackSubjectToc } from "@/lib/exam-track/toc";
 import { ExamQuestionJumpBar } from "@/components/exam/ExamQuestionJumpBar";
 import {
+  buildExplanationOverview,
   ExamQuestionSeoExplanations,
   hasExamQuestionSeoExplanations,
 } from "@/components/exam/ExamQuestionSeoExplanations";
@@ -776,6 +777,11 @@ export async function TrackExamDetailPage({
                 questionNo={exam.questionNo}
                 externallyToggled
                 practice={{ question: detailPath, features: pcQuestionFeatures(detailPath) }}
+                overview={buildExplanationOverview(
+                  seoQuestion,
+                  data.subject.label,
+                  trackHidesExamSourceLabel(track.id) ? undefined : exam.sourceCode,
+                )}
               >
                 {/* 영어 지문 해석은 앱처럼 정답 확인 뒤 해설 칸에 함께 펼친다(2026-10-21) —
                     예전엔 선지 아래에 접혀 있어 해설 칸만 보고 「해석이 없다」고 여겼다. */}
