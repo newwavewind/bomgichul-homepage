@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { EyebrowLabel, SectionHeading } from "@/components/ui/Typography";
 import {
+  PUBLISHER_ADDRESS,
   PUBLISHER_BUSINESS_NUMBER,
   PUBLISHER_CONTACT_EMAIL,
   PUBLISHER_LEGAL_NAME,
+  PUBLISHER_REPRESENTATIVE,
   SITE_NAME,
   SITE_PLATFORM,
   SITE_URL,
@@ -191,8 +193,9 @@ export default function AboutPage() {
             </h2>
             <ul className="list-disc space-y-1.5 pl-5 font-display text-body-sm leading-relaxed text-smoke">
               <li>상호: {PUBLISHER_LEGAL_NAME}</li>
-              <li>운영·개인정보 보호책임자: 김상현</li>
+              <li>대표자(개인정보 보호책임자): {PUBLISHER_REPRESENTATIVE}</li>
               <li>사업자등록번호: {PUBLISHER_BUSINESS_NUMBER}</li>
+              <li>사업장 주소: {PUBLISHER_ADDRESS}</li>
               <li>
                 문의 이메일:{" "}
                 <a
