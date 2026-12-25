@@ -56,6 +56,16 @@ function mark(response: Response, cacheState: string): Response {
   // Next 내부 머리(미들웨어가 넘긴 쿠키 사본). Vercel 은 밖으로 내지 않는다.
   marked.headers.delete("x-middleware-set-cookie");
   marked.headers.set("X-Bomgichul-Edge", "front");
+  // 공유 HTML(s-maxage)에 브라우저 재검증(max-age=0)을 명시해, iOS Safari 가 배포 전 옛 HTML 을 재사용하지 않게 한다.
+  const contentType = marked.headers.get("content-type") ?? "";
+  const cacheControl = marked.headers.get("cache-control") ?? "";
+  if (
+    contentType.includes("text/html") &&
+    /\bs-maxage=/.test(cacheControl) &&
+    !/\b(?:max-age|no-cache|no-store|private)\b/i.test(cacheControl)
+  ) {
+    marked.headers.set("cache-control", `public, max-age=0, must-revalidate, ${cacheControl}`);
+  }
   return marked;
 }
 

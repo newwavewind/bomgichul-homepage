@@ -89,4 +89,18 @@ describe("page navigation", () => {
     fine.on.load({});
     expect(fine.reload).not.toHaveBeenCalled();
   });
+
+  it("recovers on iOS Safari pageshow bfcache restore and when a broken stylesheet has zero rules", () => {
+    const emptySheet = { ...sheet, sheet: { cssRules: [] } };
+    const bfcache = runRecovery([emptySheet]);
+    bfcache.on.pageshow({ persisted: false });
+    expect(bfcache.reload).not.toHaveBeenCalled();
+    bfcache.on.pageshow({ persisted: true });
+    expect(bfcache.reload).toHaveBeenCalledTimes(1);
+
+    const healthy = runRecovery([{ ...sheet, sheet: { cssRules: [{ cssText: "body{}" }] } }]);
+    healthy.on.pageshow({ persisted: true });
+    healthy.on.load({});
+    expect(healthy.reload).not.toHaveBeenCalled();
+  });
 });
