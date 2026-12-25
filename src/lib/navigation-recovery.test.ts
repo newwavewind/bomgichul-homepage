@@ -103,4 +103,26 @@ describe("page navigation", () => {
     healthy.on.load({});
     expect(healthy.reload).not.toHaveBeenCalled();
   });
+
+  it("checks on DOMContentLoaded and bypasses Safari HTML cache via fetch reload when href is available", async () => {
+    const sessionStorage = session();
+    const reload = vi.fn();
+    const fetchMock = vi.fn(() => Promise.resolve({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    const on: Record<string, (event: object) => void> = {};
+    new Function("addEventListener", "document", "location", "sessionStorage", "navigator", stylesheetRecoveryScript)(
+      (type: string, listener: (event: object) => void) => { on[type] = listener; },
+      { querySelectorAll: () => [sheet] },
+      { href: "https://www.bomgichul.com/history", reload },
+      sessionStorage,
+      { onLine: true },
+    );
+    on.DOMContentLoaded({});
+    await Promise.resolve();
+    expect(fetchMock).toHaveBeenCalledWith("https://www.bomgichul.com/history", {
+      cache: "reload",
+      credentials: "same-origin",
+    });
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
 });

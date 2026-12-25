@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -45,7 +46,6 @@ import {
   STUDY_STICKERS,
   SOCIAL_REACTIONS,
   stickerLabel,
-  tokenizeChatText,
   parseGichulInlineQuery,
   type ExamCardPayload,
   type WrongSharePayload,
@@ -75,11 +75,25 @@ import {
   ChatGlyph,
 } from "@/components/chat/ChatUiKit";
 import { ChatSharePicker, type PickedShare } from "@/components/chat/ChatSharePicker";
+import { ChatVoicePlayer } from "@/components/chat/ChatVoicePlayer";
+import { ChatEmojiPicker } from "@/components/chat/ChatEmojiPicker";
+import { ChatThreadSearchBar } from "@/components/chat/ChatThreadSearchBar";
+import { ChatRightInfoPanel } from "@/components/chat/ChatRightInfoPanel";
 import {
   isBrokenAvatarUrl,
   markBrokenAvatarUrl,
   normalizeAvatarUrl,
 } from "@/lib/chat/avatar-cache";
+import {
+  isChatSoundMuted,
+  playChatChime,
+  setChatSoundMuted,
+} from "@/lib/chat/sound";
+import {
+  extractClientLinkPreview,
+  tokenizeRichChatText,
+} from "@/lib/chat/text-format";
+import { randomId } from "@/lib/random-id";
 
 type ChatUser = {
   id: string;
@@ -104,9 +118,18 @@ type View =
   | "calendar"
   | "vault"
   | "thread-detail";
-type ProfileRow = { id: string; nickname: string; avatar_url: string | null };
+type ProfileRow = {
+  id: string;
+  nickname: string;
+  avatar_url: string | null;
+  status_message?: string | null;
+};
+type LocalDmMessage = DmMessage & {
+  _optimistic?: "sending" | "failed";
+};
 type FriendRow = Friendship & { requester: ProfileRow; addressee: ProfileRow };
 type ShareMode = "none" | "exam" | "wrong" | "timer" | "poll" | "mock" | "note" | "live";
+type ListFilter = "all" | "dm" | "topic" | "unread" | "mention" | "archived";
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
@@ -123,7 +146,6 @@ const VIDEO_TYPES = new Set(["video/mp4", "video/webm", "video/quicktime"]);
 const MAX_FILE_BYTES = 30 * 1024 * 1024;
 const IMAGE_OPTIMIZE_THRESHOLD = 2 * 1024 * 1024;
 const IMAGE_MAX_EDGE = 2560;
-const REACTIONS = [...STUDY_STICKERS.map((s) => s.emoji), ...SOCIAL_REACTIONS] as const;
 
 async function optimizeChatImage(file: File): Promise<File> {
   if (
@@ -175,6 +197,131 @@ type CurrentExamContext = {
 
 const ACTIVE_TIMER_STORAGE_KEY = "bomgichul.activeChatTimer";
 const EXPANDED_STORAGE_KEY = "bomgichul.chatExpanded";
+const DRAFT_STORAGE_KEY = "bomgichul.chatDrafts";
+const PAGE_SIZE_MESSAGES = 50;
+
+function readSavedDrafts(): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeSavedDrafts(drafts: Record<string, string>) {
+  if (typeof window === "undefined") return;
+  try {
+    const entries = Object.entries(drafts).filter(([, v]) => v.trim().length > 0).slice(-40);
+    localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(Object.fromEntries(entries)));
+  } catch {
+    /* ignore */
+  }
+}
+
+function MiniTimerPill({
+  timer,
+  onOpen,
+  onDismiss,
+}: {
+  timer: ActiveTimerState;
+  onOpen: () => void;
+  onDismiss: () => void;
+}) {
+  const [now, setNow] = useState(() => Date.now());
+  const leftSec = Math.max(0, Math.floor((new Date(timer.endsAt).getTime() - now) / 1000));
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const next = Date.now();
+      setNow(next);
+      if (new Date(timer.endsAt).getTime() <= next) onDismiss();
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [onDismiss, timer.endsAt]);
+
+  if (leftSec <= 0) return null;
+  const mm = String(Math.floor(leftSec / 60)).padStart(2, "0");
+  const ss = String(leftSec % 60).padStart(2, "0");
+
+  return (
+    <div className="chat-mini-timer" role="status" aria-label="진행 중인 스터디 타이머">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="chat-focus flex items-center gap-2 rounded-full pr-1"
+      >
+        <i className="chat-live-dot" aria-hidden="true" />
+        <ChatGlyph name="timer" className="h-4 w-4 text-[var(--chat-accent)]" />
+        <span className="chat-mini-timer__time">
+          {mm}:{ss}
+        </span>
+        <span className="chat-mini-timer__label">{timer.label}</span>
+      </button>
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label="미니 타이머 닫기"
+        className="chat-focus flex h-6 w-6 items-center justify-center rounded-full text-fog hover:bg-[var(--chat-surface-soft)] hover:text-ink"
+      >
+        <ChatGlyph name="close" className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+}
+
+function TypingIndicatorPill({
+  typingUsers,
+}: {
+  typingUsers: Record<string, { nickname: string; expiresAt: number }>;
+}) {
+  const [now, setNow] = useState(() => Date.now());
+  const hasAny = Object.keys(typingUsers).length > 0;
+
+  useEffect(() => {
+    if (!hasAny) return;
+    const id = window.setInterval(() => setNow(Date.now()), 900);
+    return () => window.clearInterval(id);
+  }, [hasAny]);
+
+  const activeNames = Object.values(typingUsers)
+    .filter((entry) => entry.expiresAt > now)
+    .map((entry) => entry.nickname);
+
+  if (!activeNames.length) return null;
+
+  return (
+    <div className="mb-2 flex items-center">
+      <span className="chat-typing-indicator">
+        <span className="chat-typing-dots" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </span>
+        <span>{activeNames.slice(0, 2).join(", ")}님이 입력 중</span>
+      </span>
+    </div>
+  );
+}
+
+function highlightMatchText(text: string, query?: string) {
+  const q = query?.trim();
+  if (!q) return text;
+  const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const parts = text.split(new RegExp(`(${escaped})`, "gi"));
+  return parts.map((part, idx) =>
+    part.toLowerCase() === q.toLowerCase() ? (
+      <mark key={idx} className="chat-search-mark">
+        {part}
+      </mark>
+    ) : (
+      <span key={idx}>{part}</span>
+    ),
+  );
+}
 
 function kstDayKey(iso: string): string {
   const date = new Date(iso);
@@ -336,14 +483,19 @@ function messagePreview(message: DmConversationPreview["lastMessage"]): string {
   return message.content || "사진 또는 동영상";
 }
 
-function MessageBubble({
+const MessageBubble = memo(function MessageBubble({
   message,
   isMine,
   readCount,
+  unreadByCount = 0,
   readMembers,
-  nowMs,
   groupedWithPrev = false,
   groupedWithNext = false,
+  highlighted = false,
+  searchQuery,
+  selectMode = false,
+  selected = false,
+  onToggleSelect,
   onReply,
   onEdit,
   onDelete,
@@ -360,14 +512,23 @@ function MessageBubble({
   onOpenMockMini,
   onJoinLive,
   onPreviewImage,
+  onJumpToMessage,
+  onRetry,
+  onRemoveFailed,
+  onOpenContextMenu,
 }: {
-  message: DmMessage;
+  message: LocalDmMessage;
   isMine: boolean;
   readCount: number;
+  unreadByCount?: number;
   readMembers?: Array<{ nickname: string; avatar_url?: string | null }>;
-  nowMs: number;
   groupedWithPrev?: boolean;
   groupedWithNext?: boolean;
+  highlighted?: boolean;
+  searchQuery?: string;
+  selectMode?: boolean;
+  selected?: boolean;
+  onToggleSelect?: () => void;
   onReply: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -384,6 +545,10 @@ function MessageBubble({
   onOpenMockMini?: (payload: MockInvitePayload) => void;
   onJoinLive?: () => void;
   onPreviewImage?: (src: string, name?: string) => void;
+  onJumpToMessage?: (messageId: string) => void;
+  onRetry?: () => void;
+  onRemoveFailed?: () => void;
+  onOpenContextMenu?: (event: React.MouseEvent) => void;
 }) {
   const [actionsOpen, setActionsOpen] = useState(false);
   const [stickerOpen, setStickerOpen] = useState(false);
@@ -442,6 +607,17 @@ function MessageBubble({
         (message.message_kind === "live_session" && message.payload),
     );
 
+  const isSilent = Boolean(
+    message.payload &&
+      typeof message.payload === "object" &&
+      (message.payload as { silent?: boolean }).silent,
+  );
+  const isScheduledPending = Boolean(message.scheduled_for && !message.published_at);
+  const linkPreview =
+    !message.deleted_at && !isRichCard && message.content
+      ? extractClientLinkPreview(message.content)
+      : null;
+
   const groupCornerClass = !isRichCard
     ? `${groupedWithPrev ? "is-grouped-prev" : ""} ${groupedWithNext ? "is-grouped-next" : ""}`
     : "";
@@ -455,15 +631,40 @@ function MessageBubble({
   const showFooterMeta =
     !groupedWithNext ||
     Boolean(onOpenThread) ||
+    Boolean(message._optimistic) ||
+    isScheduledPending ||
     Boolean(isMine && readMembers && readMembers.length > 0);
+
+  const imageAttachments = message.attachments.filter(
+    (att) => att.kind === "image" && Boolean(att.signed_url),
+  );
+  const otherAttachments = message.attachments.filter(
+    (att) => !(att.kind === "image" && Boolean(att.signed_url)),
+  );
 
   return (
     <div
       id={`dm-msg-${message.id}`}
-      className={`group flex items-end gap-2 ${isMine ? "justify-end" : "justify-start"} ${
-        groupedWithPrev ? "mt-1" : "mt-3.5 first:mt-0"
+      onClick={selectMode ? onToggleSelect : undefined}
+      className={`group flex items-end gap-2 rounded-2xl transition-colors ${
+        isMine ? "justify-end" : "justify-start"
+      } ${groupedWithPrev ? "mt-1" : "mt-3.5 first:mt-0"} ${
+        highlighted ? "chat-msg-highlighted" : ""
+      } ${selectMode ? "cursor-pointer px-1.5 py-1 hover:bg-[var(--chat-accent-soft)]" : ""} ${
+        selected ? "bg-[var(--chat-accent-soft)]" : ""
       }`}
     >
+      {selectMode ? (
+        <input
+          type="checkbox"
+          checked={selected}
+          onChange={() => onToggleSelect?.()}
+          onClick={(e) => e.stopPropagation()}
+          aria-label="메시지 선택"
+          className="mb-3 h-4 w-4 shrink-0 accent-[var(--chat-accent)]"
+        />
+      ) : null}
+
       {!isMine ? (
         groupedWithNext ? (
           <div className="w-8 shrink-0" aria-hidden="true" />
@@ -477,6 +678,7 @@ function MessageBubble({
           </div>
         )
       ) : null}
+
       <div className={`flex max-w-[82%] flex-col ${isMine ? "items-end" : "items-start"}`}>
         {!isMine && !groupedWithPrev ? (
           <span className="mb-1 ml-1 text-[11.5px] font-semibold text-smoke">
@@ -484,14 +686,26 @@ function MessageBubble({
           </span>
         ) : null}
         <div className="flex items-end gap-1.5">
+          {isMine && !message.deleted_at && !message._optimistic && unreadByCount > 0 ? (
+            <span className="chat-kakao-unread" title={`${unreadByCount}명 안 읽음`}>
+              {unreadByCount}
+            </span>
+          ) : null}
+
           <div
             onDoubleClick={(event) => {
-              if (message.deleted_at) return;
+              if (message.deleted_at || selectMode || message._optimistic) return;
               const target = event.target as HTMLElement | null;
               if (target?.closest("a, button, input, textarea, video, audio")) return;
               onReact("❤️");
             }}
-            className={`chat-bubble-enter overflow-hidden font-display chat-body ${bubbleToneClass}`}
+            onContextMenu={(event) => {
+              if (message.deleted_at || message._optimistic || !onOpenContextMenu) return;
+              onOpenContextMenu(event);
+            }}
+            className={`chat-bubble-enter overflow-hidden font-display chat-body ${bubbleToneClass} ${
+              message._optimistic === "sending" ? "opacity-75" : ""
+            } ${message._optimistic === "failed" ? "ring-2 ring-[var(--chat-danger)]" : ""}`}
           >
             {message.payload &&
             typeof message.payload === "object" &&
@@ -509,9 +723,16 @@ function MessageBubble({
               </p>
             ) : null}
             {message.reply_to ? (
-              <div className="chat-bubble-reply mx-2.5 mt-2.5 rounded-xl px-2.5 py-1.5 text-[12px]">
-                ↩ {message.reply_to.content || "첨부 메시지"}
-              </div>
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  if (message.reply_to?.id) onJumpToMessage?.(message.reply_to.id);
+                }}
+                className="chat-bubble-reply mx-2.5 mt-2.5 block w-[calc(100%-20px)] rounded-xl px-2.5 py-1.5 text-left text-[12px] transition hover:opacity-90"
+              >
+                <span className="line-clamp-2">↩ {message.reply_to.content || "첨부 메시지"}</span>
+              </button>
             ) : null}
             {!message.deleted_at && message.message_kind === "exam_card" && message.payload ? (
               <div className="p-2">
@@ -537,7 +758,7 @@ function MessageBubble({
             ) : null}
             {!message.deleted_at && message.message_kind === "timer" && message.payload ? (
               <div className="p-2">
-                <TimerBubble payload={message.payload as unknown as TimerPayload} nowMs={nowMs} />
+                <TimerBubble payload={message.payload as unknown as TimerPayload} />
               </div>
             ) : null}
             {!message.deleted_at && message.message_kind === "poll" && message.payload ? (
@@ -548,7 +769,6 @@ function MessageBubble({
                   tallies={(message.payload as { tallies?: Record<string, number> }).tallies ?? {}}
                   onVote={(key) => onPollVote?.(key)}
                   disabled={!onPollVote}
-                  nowMs={nowMs}
                 />
               </div>
             ) : null}
@@ -610,7 +830,6 @@ function MessageBubble({
               <div className="p-2">
                 <LiveSessionBubble
                   payload={message.payload as unknown as LiveSessionPayload}
-                  nowMs={nowMs}
                   mine={isMine}
                   onJoin={onJoinLive}
                 />
@@ -618,78 +837,131 @@ function MessageBubble({
             ) : null}
             {message.deleted_at ? (
               <p className="px-4 py-2.5 text-[13px] italic opacity-70">삭제된 메시지입니다.</p>
-            ) : message.attachments.length > 0 ? (
-              <div
-                className={`grid gap-1 ${message.attachments.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}
-              >
-                {message.attachments.map((attachment) =>
-                  attachment.kind === "image" && attachment.signed_url ? (
-                    <button
-                      key={attachment.id}
-                      type="button"
-                      onClick={() =>
-                        onPreviewImage?.(attachment.signed_url!, attachment.file_name)
-                      }
-                      className="flex min-h-20 cursor-zoom-in items-center justify-center overflow-hidden bg-black/5"
-                    >
-                      <img
-                        src={attachment.signed_url}
-                        alt={attachment.file_name}
-                        className="h-auto max-h-72 max-w-full object-contain transition duration-200 hover:scale-[1.02]"
-                        loading="lazy"
-                        onError={(event) => {
-                          event.currentTarget.style.display = "none";
+            ) : (
+              <>
+                {imageAttachments.length > 0 ? (
+                  <div
+                    className={`chat-album-grid ${
+                      imageAttachments.length === 1
+                        ? "is-single"
+                        : imageAttachments.length === 3
+                          ? "is-three"
+                          : "is-multi"
+                    }`}
+                  >
+                    {imageAttachments.map((attachment) => (
+                      <button
+                        key={attachment.id}
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onPreviewImage?.(attachment.signed_url!, attachment.file_name);
                         }}
-                      />
-                    </button>
-                  ) : attachment.kind === "video" && attachment.signed_url ? (
-                    <video
-                      key={attachment.id}
-                      src={attachment.signed_url}
-                      controls
-                      playsInline
-                      preload="metadata"
-                      className="max-h-72 w-full bg-black"
-                    />
-                  ) : attachment.kind === "audio" && attachment.signed_url ? (
-                    <div key={attachment.id} className="m-2 rounded-xl bg-black/10 p-3">
-                      <p className="mb-1 text-[11px] opacity-80">음성 메시지</p>
-                      <audio src={attachment.signed_url} controls preload="metadata" className="w-full" />
-                    </div>
-                  ) : attachment.signed_url ? (
-                    <a
-                      key={attachment.id}
-                      href={attachment.signed_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="m-2 flex items-center gap-2.5 rounded-xl border border-current/15 bg-black/10 p-3"
-                    >
-                      <ChatGlyph name="note" className="h-5 w-5 shrink-0 opacity-85" />
-                      <span className="min-w-0">
-                        <b className="block truncate text-[12px]">
-                          {attachment.file_name}
-                        </b>
-                        <small className="opacity-75">
-                          {(attachment.file_size / 1024 / 1024).toFixed(1)}MB
-                        </small>
-                      </span>
-                    </a>
-                  ) : (
-                    <div
-                      key={attachment.id}
-                      className="m-2 flex items-center gap-2 rounded-xl border border-current/15 bg-black/5 px-3 py-2 text-[12px] opacity-75"
-                    >
-                      <ChatGlyph name="image" className="h-4 w-4 shrink-0" />
-                      <span className="truncate">{attachment.file_name || "첨부 파일을 불러올 수 없어요"}</span>
-                    </div>
-                  ),
-                )}
-              </div>
-            ) : null}
+                        className="chat-album-item flex min-h-20 cursor-zoom-in items-center justify-center overflow-hidden bg-black/5"
+                      >
+                        <img
+                          src={attachment.signed_url!}
+                          alt={attachment.file_name}
+                          className={`w-full ${
+                            imageAttachments.length === 1
+                              ? "h-auto max-h-72 object-contain"
+                              : "h-36 object-cover"
+                          } transition duration-200 hover:scale-[1.03]`}
+                          loading="lazy"
+                          onError={(event) => {
+                            event.currentTarget.style.display = "none";
+                          }}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                {otherAttachments.length > 0 ? (
+                  <div className="space-y-1">
+                    {otherAttachments.map((attachment) =>
+                      attachment.kind === "video" && attachment.signed_url ? (
+                        <video
+                          key={attachment.id}
+                          src={attachment.signed_url}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          className="max-h-72 w-full bg-black"
+                        />
+                      ) : attachment.kind === "audio" && attachment.signed_url ? (
+                        <div key={attachment.id} className="p-2">
+                          <ChatVoicePlayer
+                            src={attachment.signed_url}
+                            durationHint={attachment.duration_seconds}
+                            seed={attachment.id}
+                            mine={isMine && !isRichCard}
+                          />
+                        </div>
+                      ) : attachment.signed_url ? (
+                        <a
+                          key={attachment.id}
+                          href={attachment.signed_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="m-2 flex items-center gap-2.5 rounded-xl border border-current/15 bg-black/10 p-3"
+                        >
+                          <ChatGlyph name="note" className="h-5 w-5 shrink-0 opacity-85" />
+                          <span className="min-w-0">
+                            <b className="block truncate text-[12px]">{attachment.file_name}</b>
+                            <small className="opacity-75">
+                              {(attachment.file_size / 1024 / 1024).toFixed(1)}MB
+                            </small>
+                          </span>
+                        </a>
+                      ) : (
+                        <div
+                          key={attachment.id}
+                          className="m-2 flex items-center gap-2 rounded-xl border border-current/15 bg-black/5 px-3 py-2 text-[12px] opacity-75"
+                        >
+                          <ChatGlyph name="image" className="h-4 w-4 shrink-0" />
+                          <span className="truncate">
+                            {attachment.file_name || "첨부 파일을 불러올 수 없어요"}
+                          </span>
+                        </div>
+                      ),
+                    )}
+                  </div>
+                ) : null}
+              </>
+            )}
+
             {!message.deleted_at && message.content && message.message_kind !== "checkin" ? (
               <div className="px-3.5 py-2.5">
                 <p className="whitespace-pre-wrap break-words leading-relaxed">
-                  {tokenizeChatText(message.content).map((part, i) => {
+                  {tokenizeRichChatText(message.content).map((part, i) => {
+                    if (part.type === "url") {
+                      return (
+                        <a
+                          key={i}
+                          href={part.href}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="underline decoration-current/50 underline-offset-2 hover:decoration-current"
+                        >
+                          {part.value}
+                        </a>
+                      );
+                    }
+                    if (part.type === "bold") {
+                      return (
+                        <strong key={i} className="font-bold">
+                          {highlightMatchText(part.value, searchQuery)}
+                        </strong>
+                      );
+                    }
+                    if (part.type === "code") {
+                      return (
+                        <code key={i} className="chat-inline-code">
+                          {part.value}
+                        </code>
+                      );
+                    }
                     if (part.type === "mention") {
                       return (
                         <span key={i} className="chat-bubble-mention font-semibold">
@@ -702,7 +974,10 @@ function MessageBubble({
                         <button
                           key={i}
                           type="button"
-                          onClick={() => onHashtag?.(part.value)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onHashtag?.(part.value);
+                          }}
                           className="chat-bubble-mention mx-0.5 font-semibold underline-offset-2 hover:underline"
                         >
                           {part.value}
@@ -712,14 +987,42 @@ function MessageBubble({
                     if (part.type === "spoiler") {
                       return <SpoilerChip key={i} text={part.value} />;
                     }
-                    return <span key={i}>{part.value}</span>;
+                    return <span key={i}>{highlightMatchText(part.value, searchQuery)}</span>;
                   })}
                 </p>
+                {linkPreview ? (
+                  linkPreview.internal ? (
+                    <Link
+                      href={linkPreview.href}
+                      onClick={(e) => e.stopPropagation()}
+                      className={`chat-link-preview mt-2 ${isMine && !isRichCard ? "is-mine" : ""}`}
+                    >
+                      <span className="chat-link-preview__badge">{linkPreview.badge}</span>
+                      <b className="chat-link-preview__title">{linkPreview.title}</b>
+                      <small className="chat-link-preview__sub">{linkPreview.subtitle}</small>
+                    </Link>
+                  ) : (
+                    <a
+                      href={linkPreview.href}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className={`chat-link-preview mt-2 ${isMine && !isRichCard ? "is-mine" : ""}`}
+                    >
+                      <span className="chat-link-preview__badge">
+                        <ChatGlyph name="externalLink" className="h-3 w-3" />
+                        {linkPreview.badge}
+                      </span>
+                      <b className="chat-link-preview__title">{linkPreview.title}</b>
+                      <small className="chat-link-preview__sub">{linkPreview.subtitle}</small>
+                    </a>
+                  )
+                ) : null}
               </div>
             ) : null}
           </div>
 
-          {!message.deleted_at ? (
+          {!message.deleted_at && !selectMode && !message._optimistic ? (
             <div
               ref={actionMenuRef}
               className={`relative shrink-0 self-center ${isMine ? "order-first" : ""}`}
@@ -923,11 +1226,28 @@ function MessageBubble({
 
         {showFooterMeta ? (
           <div className={`mt-1 flex flex-wrap items-center gap-2 px-1 ${isMine ? "justify-end" : "justify-start"}`}>
-            <span className="chat-msg-meta">
-              {formatKstChatTime(message.created_at)}
-              {message.edited_at ? " · 수정됨" : ""}
-              {isMine && readCount > 0 ? ` · ${readCount}명 읽음` : ""}
-            </span>
+            {message._optimistic === "sending" ? (
+              <span className="chat-msg-meta">전송 중…</span>
+            ) : message._optimistic === "failed" ? (
+              <span className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--chat-danger)]">
+                전송 실패
+                <button type="button" onClick={onRetry} className="underline">
+                  재전송
+                </button>
+                <button type="button" onClick={onRemoveFailed} className="text-fog underline">
+                  삭제
+                </button>
+              </span>
+            ) : (
+              <span className="chat-msg-meta">
+                {isScheduledPending && message.scheduled_for
+                  ? `⏰ 예약 ${formatKstChatTime(message.scheduled_for)}`
+                  : formatKstChatTime(message.created_at)}
+                {isSilent ? " · 무음" : ""}
+                {message.edited_at ? " · 수정됨" : ""}
+                {isMine && readCount > 0 && unreadByCount === 0 ? " · 읽음" : ""}
+              </span>
+            )}
             {onOpenThread ? (
               <button
                 type="button"
@@ -951,20 +1271,23 @@ function MessageBubble({
       </div>
     </div>
   );
-}
+});
 
 export function ChatWidget({
   user,
   initialConversations,
   forceOpen = false,
   openNonce = 0,
+  mode = "widget",
 }: {
   user: ChatUser;
   initialConversations: DmConversationPreview[];
   forceOpen?: boolean;
   openNonce?: number;
+  mode?: "widget" | "fullscreen";
 }) {
-  const [open, setOpen] = useState(false);
+  const isFullscreen = mode === "fullscreen";
+  const [open, setOpen] = useState(isFullscreen || forceOpen);
   const [{ current: view }, setNavigation] = useState<{ current: View; stack: View[] }>({
     current: "friends",
     stack: [],
@@ -972,26 +1295,27 @@ export function ChatWidget({
   const [friendSearchOpen, setFriendSearchOpen] = useState(false);
   const isRootTab = (value: View) =>
     value === "list" || value === "friends" || value === "topics" || value === "communities";
-  const setView = (next: View) => {
+  const setView = useCallback((next: View) => {
     setNavigation((previous) => {
       if (previous.current === next) return previous;
-      const stack = isRootTab(previous.current) && isRootTab(next)
-        ? previous.stack
-        : [...previous.stack, previous.current];
+      const stack =
+        isRootTab(previous.current) && isRootTab(next)
+          ? previous.stack
+          : [...previous.stack, previous.current];
       return { current: next, stack };
     });
-  };
-  const goBack = () => {
+  }, []);
+  const goBack = useCallback(() => {
     setNavigation(({ stack }) => ({
       current: stack.at(-1) ?? "list",
       stack: stack.slice(0, -1),
     }));
-  };
+  }, []);
   const [conversations, setConversations] = useState(initialConversations);
   const [onlineUsers, setOnlineUsers] = useState<OnlineUser[]>([]);
   const [activeConversation, setActiveConversation] =
     useState<DmConversationPreview | null>(null);
-  const [messages, setMessages] = useState<DmMessage[]>([]);
+  const [messages, setMessages] = useState<LocalDmMessage[]>([]);
   const [friends, setFriends] = useState<FriendRow[]>([]);
   const [memberDirectory, setMemberDirectory] = useState<ProfileRow[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -1024,6 +1348,7 @@ export function ChatWidget({
     | { type: "rename"; value: string }
     | { type: "slow"; value: string }
     | { type: "forward"; message: DmMessage }
+    | { type: "bulk-forward"; messages: LocalDmMessage[] }
     | { type: "quote"; message: DmMessage; comment: string }
     | { type: "bookmark-folder"; message: DmMessage; folderId: string }
     | { type: "new-folder"; name: string }
@@ -1031,8 +1356,8 @@ export function ChatWidget({
     | { type: "mock-mini"; subject: string; year: string; href: string }
   >(null);
   const [profileId, setProfileId] = useState<string | null>(null);
-  const [listFilter, setListFilter] = useState<"all" | "unread" | "mention" | "archived">("all");
-  const [showArchived, setShowArchived] = useState(false);
+  const [listFilter, setListFilter] = useState<ListFilter>("all");
+  const [showArchived] = useState(false);
   const [shareMode, setShareMode] = useState<ShareMode>("none");
   const [pollDueHours, setPollDueHours] = useState(24);
   const [pollCorrectKey, setPollCorrectKey] = useState<"O" | "X">("O");
@@ -1072,23 +1397,45 @@ export function ChatWidget({
     "all",
   );
   const [communityScope, setCommunityScope] = useState<string | null>(null);
-  const [nowMs, setNowMs] = useState(() => Date.now());
   const [recording, setRecording] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  const [isWideViewport, setIsWideViewport] = useState(false);
+  const [expanded, setExpanded] = useState(isFullscreen);
+  const [isWideViewport, setIsWideViewport] = useState(isFullscreen);
   const [hubTab, setHubTab] = useState<"friends" | "list" | "topics">("friends");
   const [memberTotalCount, setMemberTotalCount] = useState<number | null>(null);
   const [memberLoadingMore, setMemberLoadingMore] = useState(false);
   const memberLoadingRef = useRef(false);
   const [topicFilter, setTopicFilter] = useState<"all" | "joined" | "channel" | "public" | "license">("all");
   const [topicSearch, setTopicSearch] = useState("");
-  const [lightbox, setLightbox] = useState<{ src: string; name?: string } | null>(null);
+  const [lightbox, setLightbox] = useState<{ items: Array<{ src: string; name?: string }>; index: number } | null>(null);
   const [showScrollDown, setShowScrollDown] = useState(false);
   const [incomingWhileScrolled, setIncomingWhileScrolled] = useState(0);
   const [unreadAnchorId, setUnreadAnchorId] = useState<string | null>(null);
   const [typingUsers, setTypingUsers] = useState<Record<string, { nickname: string; expiresAt: number }>>({});
   const [currentExamContext, setCurrentExamContext] = useState<CurrentExamContext | null>(null);
   const [activeTimer, setActiveTimer] = useState<ActiveTimerState | null>(null);
+  const [hasOlderMessages, setHasOlderMessages] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [draftsByRoom, setDraftsByRoom] = useState<Record<string, string>>({});
+  const [inlineSearchOpen, setInlineSearchOpen] = useState(false);
+  const [inlineSearchQuery, setInlineSearchQuery] = useState("");
+  const [inlineSearchIdx, setInlineSearchIdx] = useState(0);
+  const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
+  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
+  const [sendMenuOpen, setSendMenuOpen] = useState(false);
+  const [scheduledForInput, setScheduledForInput] = useState("");
+  const [infoPanelOpen, setInfoPanelOpen] = useState(false);
+  const [soundMuted, setSoundMuted] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number } | null>(null);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedMsgIds, setSelectedMsgIds] = useState<string[]>([]);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; message: LocalDmMessage } | null>(null);
+  const [incomingToast, setIncomingToast] = useState<{ conversationId: string; title: string; body: string } | null>(null);
+  const [myStatusMessage, setMyStatusMessage] = useState("");
+  const [editingMyStatus, setEditingMyStatus] = useState(false);
+  const [myStatusDraft, setMyStatusDraft] = useState("");
+  const roomCacheRef = useRef<Map<string, { messages: LocalDmMessage[]; hasMore: boolean }>>(new Map());
+  const loadingOlderRef = useRef(false);
+  const activeConvIdRef = useRef<string | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const presenceChannelRef = useRef<RealtimeChannel | null>(null);
@@ -1102,12 +1449,12 @@ export function ChatWidget({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dragDepthRef = useRef(0);
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
-  const splitMode = expanded && isWideViewport;
+  const splitMode = (isFullscreen || expanded) && isWideViewport;
   const { prefs, save: savePrefs, bumpDailyDone } = useChatPrefs(user.id);
-  const notify = (message: string, tone: "info" | "success" | "error" = "info") => {
+  const notify = useCallback((message: string, tone: "info" | "success" | "error" = "info") => {
     setToastTone(tone);
     setError(message);
-  };
+  }, []);
   const persistActiveTimer = useCallback((next: ActiveTimerState | null) => {
     setActiveTimer(next);
     try {
@@ -1128,14 +1475,58 @@ export function ChatWidget({
       return next;
     });
   }, []);
+  const toggleSoundMute = useCallback(() => {
+    setSoundMuted((prev) => {
+      const next = !prev;
+      setChatSoundMuted(next);
+      return next;
+    });
+  }, []);
+  const updateDraftForActiveRoom = useCallback(
+    (nextValue: string | ((prev: string) => string)) => {
+      setDraft((prev) => {
+        const resolved = typeof nextValue === "function" ? nextValue(prev) : nextValue;
+        const roomId = activeConvIdRef.current;
+        if (roomId) {
+          setDraftsByRoom((map) => {
+            const nextMap = { ...map };
+            if (resolved.trim()) nextMap[roomId] = resolved;
+            else delete nextMap[roomId];
+            writeSavedDrafts(nextMap);
+            return nextMap;
+          });
+        }
+        return resolved;
+      });
+    },
+    [],
+  );
+  const jumpToMessage = useCallback((messageId: string) => {
+    const el = document.getElementById(`dm-msg-${messageId}`);
+    if (!el) return;
+    el.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      block: "center",
+    });
+    setHighlightedMsgId(messageId);
+    window.setTimeout(() => {
+      setHighlightedMsgId((cur) => (cur === messageId ? null : cur));
+    }, 1500);
+  }, []);
+
+  useEffect(() => {
+    activeConvIdRef.current = activeConversation?.id ?? null;
+  }, [activeConversation?.id]);
 
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 900px)");
     const sync = () => setIsWideViewport(mq.matches);
     const frame = window.requestAnimationFrame(() => {
       sync();
+      setSoundMuted(isChatSoundMuted());
+      setDraftsByRoom(readSavedDrafts());
       try {
-        if (localStorage.getItem(EXPANDED_STORAGE_KEY) === "1") setExpanded(true);
+        if (isFullscreen || localStorage.getItem(EXPANDED_STORAGE_KEY) === "1") setExpanded(true);
         const savedTimer = localStorage.getItem(ACTIVE_TIMER_STORAGE_KEY);
         if (savedTimer) {
           const parsed = JSON.parse(savedTimer) as ActiveTimerState;
@@ -1154,7 +1545,7 @@ export function ChatWidget({
       window.cancelAnimationFrame(frame);
       mq.removeEventListener("change", sync);
     };
-  }, []);
+  }, [isFullscreen]);
 
   useEffect(() => {
     if (!forceOpen && openNonce === 0) return;
@@ -1302,6 +1693,8 @@ export function ChatWidget({
       const archived = Boolean(c.archivedAt);
       if (listFilter === "archived") return archived;
       if (archived && !showArchived) return false;
+      if (listFilter === "dm") return !c.isGroup && c.kind !== "topic";
+      if (listFilter === "topic") return c.kind === "topic" || c.isGroup;
       if (listFilter === "unread") return c.unreadCount > 0;
       if (listFilter === "mention") return Boolean(c.mentionUnread);
       return true;
@@ -1428,17 +1821,33 @@ export function ChatWidget({
     if (!candidates.length) return null;
     return { token: match[1], candidates };
   }, [activeConversation, draft, user.id]);
-  const activeTypingNames = useMemo(
+  const threadGalleryItems = useMemo(
     () =>
-      Object.values(typingUsers)
-        .filter((entry) => entry.expiresAt > nowMs)
-        .map((entry) => entry.nickname),
-    [typingUsers, nowMs],
+      visibleMessages.flatMap((m) =>
+        m.deleted_at
+          ? []
+          : m.attachments
+              .filter((att) => att.kind === "image" && Boolean(att.signed_url))
+              .map((att) => ({ src: att.signed_url!, name: att.file_name })),
+      ),
+    [visibleMessages],
   );
-  const activeTimerLeftSec = useMemo(() => {
-    if (!activeTimer) return 0;
-    return Math.max(0, Math.floor((new Date(activeTimer.endsAt).getTime() - nowMs) / 1000));
-  }, [activeTimer, nowMs]);
+  const inlineSearchMatches = useMemo(() => {
+    const q = inlineSearchQuery.trim().toLowerCase();
+    if (!q) return [] as string[];
+    return visibleMessages
+      .filter((m) => !m.deleted_at && (m.content || "").toLowerCase().includes(q))
+      .map((m) => m.id);
+  }, [visibleMessages, inlineSearchQuery]);
+  const onlineIdsSet = useMemo(() => new Set(onlineUsers.map((u) => u.user_id)), [onlineUsers]);
+  const openLightboxForSrc = useCallback(
+    (src: string, name?: string) => {
+      const idx = threadGalleryItems.findIndex((item) => item.src === src);
+      if (idx >= 0) setLightbox({ items: threadGalleryItems, index: idx });
+      else setLightbox({ items: [{ src, name }], index: 0 });
+    },
+    [threadGalleryItems],
+  );
   const scrollToBottom = useCallback(() => {
     setIncomingWhileScrolled(0);
     setShowScrollDown(false);
@@ -1602,13 +2011,22 @@ export function ChatWidget({
   }, [user.id]);
 
   const refreshFriends = useCallback(async () => {
-    const { data, error: friendError } = await createClient()
-      .from("friendships")
-      .select(
-        "id,requester_id,addressee_id,status,created_at,accepted_at,requester:requester_id(id,nickname,avatar_url),addressee:addressee_id(id,nickname,avatar_url)",
-      )
-      .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`)
-      .order("created_at", { ascending: false });
+    const supabase = createClient();
+    const [{ data, error: friendError }, { data: myProfile }] = await Promise.all([
+      supabase
+        .from("friendships")
+        .select(
+          "id,requester_id,addressee_id,status,created_at,accepted_at,requester:requester_id(id,nickname,avatar_url,status_message),addressee:addressee_id(id,nickname,avatar_url,status_message)",
+        )
+        .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`)
+        .order("created_at", { ascending: false }),
+      supabase.from("profiles").select("status_message").eq("id", user.id).maybeSingle(),
+    ]);
+    if (myProfile) {
+      const msg = (myProfile as { status_message?: string | null }).status_message ?? "";
+      setMyStatusMessage(msg);
+      setMyStatusDraft(msg);
+    }
     if (friendError) {
       setError(friendError.message);
       return;
@@ -1625,6 +2043,18 @@ export function ChatWidget({
       })) as FriendRow[],
     );
   }, [user.id]);
+
+  const saveMyStatusMessage = async () => {
+    const trimmed = myStatusDraft.trim().slice(0, 80);
+    setMyStatusMessage(trimmed);
+    setEditingMyStatus(false);
+    const { error: statusErr } = await createClient()
+      .from("profiles")
+      .update({ status_message: trimmed || null })
+      .eq("id", user.id);
+    if (statusErr) notify(statusErr.message, "error");
+    else notify("상태 메시지를 저장했어요.", "success");
+  };
 
   const loadPinnedList = useCallback(async (conversationId: string) => {
     const { data, error: pinListError } = await createClient().rpc(
@@ -1650,19 +2080,156 @@ export function ChatWidget({
     );
   }, []);
 
+  const MESSAGE_SELECT_FIELDS =
+    "id,conversation_id,sender_id,content,reply_to_id,thread_root_id,edited_at,deleted_at,created_at,message_kind,payload,scheduled_for,published_at,mention_user_ids,profiles:sender_id(nickname,avatar_url),dm_message_attachments(*),dm_message_reactions(*),dm_message_views(user_id,created_at)";
+
+  const hydrateMessageRows = useCallback(
+    async (
+      rawRows: Array<Record<string, unknown>>,
+      referenceMessages: LocalDmMessage[] = [],
+    ): Promise<LocalDmMessage[]> => {
+      const supabase = createClient();
+      const mapped: LocalDmMessage[] = rawRows
+        .map((row) => {
+          const profilesField = row.profiles as
+            | { nickname?: string; avatar_url?: string | null }
+            | Array<{ nickname?: string; avatar_url?: string | null }>
+            | null
+            | undefined;
+          const profile = Array.isArray(profilesField)
+            ? profilesField[0]
+            : profilesField;
+          return {
+            id: row.id as string,
+            conversation_id: row.conversation_id as string,
+            sender_id: row.sender_id as string,
+            content: (row.content as string) ?? "",
+            reply_to_id: (row.reply_to_id as string | null) ?? null,
+            reply_to: null,
+            edited_at: (row.edited_at as string | null) ?? null,
+            deleted_at: (row.deleted_at as string | null) ?? null,
+            created_at: row.created_at as string,
+            author: {
+              nickname: profile?.nickname ?? "익명",
+              avatar_url: profile?.avatar_url ?? null,
+            },
+            attachments: ((row.dm_message_attachments as DmAttachment[] | undefined) ?? []),
+            reactions: ((row.dm_message_reactions as DmMessage["reactions"] | undefined) ?? []),
+            views: (
+              (row.dm_message_views as Array<{ user_id: string; created_at?: string }> | undefined) ??
+              []
+            ).map((v) => ({
+              message_id: row.id as string,
+              user_id: v.user_id,
+              created_at: v.created_at,
+            })),
+            message_kind:
+              (row.message_kind as DmMessage["message_kind"] | undefined) ?? "text",
+            payload: ((row.payload as Record<string, unknown> | undefined) ?? {}),
+            scheduled_for: (row.scheduled_for as string | null | undefined) ?? null,
+            published_at: (row.published_at as string | null | undefined) ?? null,
+            mention_user_ids: (row.mention_user_ids as string[] | undefined) ?? [],
+            thread_root_id: (row.thread_root_id as string | null | undefined) ?? null,
+          };
+        })
+        .filter((message) => {
+          if (!message.scheduled_for || message.published_at) return true;
+          return message.sender_id === user.id;
+        });
+
+      const messageIds = mapped.map((m) => m.id);
+      if (messageIds.length) {
+        const shareIds = mapped
+          .filter(
+            (m) =>
+              m.message_kind === "exam_card" || m.message_kind === "wrong_share",
+          )
+          .map((m) => m.id);
+        const allAttachments = mapped.flatMap((message) => message.attachments);
+
+        const [marksRes, repsRes, signedRes] = await Promise.all([
+          supabase
+            .from("dm_message_bookmarks")
+            .select("message_id,folder_id")
+            .eq("user_id", user.id)
+            .in("message_id", messageIds),
+          shareIds.length
+            ? supabase
+                .from("dm_message_reposts")
+                .select("source_message_id")
+                .in("source_message_id", shareIds)
+            : Promise.resolve({ data: null }),
+          allAttachments.length
+            ? supabase.storage
+                .from("chat-media")
+                .createSignedUrls(
+                  allAttachments.map((item) => item.file_path),
+                  3600,
+                )
+            : Promise.resolve({ data: null }),
+        ]);
+
+        const marked = new Map(
+          (marksRes.data ?? []).map((m) => [
+            m.message_id as string,
+            (m as { folder_id?: string | null }).folder_id ?? null,
+          ]),
+        );
+        for (const message of mapped) {
+          message.bookmarked = marked.has(message.id);
+          message.bookmark_folder_id = marked.get(message.id) ?? null;
+        }
+
+        if (repsRes.data) {
+          const counts: Record<string, number> = {};
+          for (const row of repsRes.data) {
+            const id = row.source_message_id as string;
+            counts[id] = (counts[id] ?? 0) + 1;
+          }
+          for (const message of mapped) {
+            if (counts[message.id]) message.repostCount = counts[message.id];
+          }
+        }
+
+        if (signedRes.data) {
+          const urls = Object.fromEntries(
+            signedRes.data.map((item) => [item.path, item.signedUrl]),
+          );
+          for (const message of mapped) {
+            message.attachments = message.attachments.map((item) => ({
+              ...item,
+              signed_url: urls[item.file_path],
+            }));
+          }
+        }
+      }
+
+      const lookupPool = [...referenceMessages, ...mapped];
+      for (const message of mapped) {
+        if (message.reply_to_id) {
+          message.reply_to =
+            lookupPool.find((item) => item.id === message.reply_to_id) ?? null;
+        }
+      }
+      return mapped;
+    },
+    [user.id],
+  );
+
   const loadMessages = useCallback(
-    async (conversationId: string, options?: { preserveScroll?: boolean }) => {
-      if (!options?.preserveScroll) setLoading(true);
+    async (
+      conversationId: string,
+      options?: { preserveScroll?: boolean; silent?: boolean },
+    ) => {
+      if (!options?.preserveScroll && !options?.silent) setLoading(true);
       setError(null);
       const supabase = createClient();
       let { data, error: fetchError } = await supabase
         .from("dm_messages")
-        .select(
-          "id,conversation_id,sender_id,content,reply_to_id,thread_root_id,edited_at,deleted_at,created_at,message_kind,payload,scheduled_for,published_at,mention_user_ids,profiles:sender_id(nickname,avatar_url),dm_message_attachments(*),dm_message_reactions(*),dm_message_views(user_id,created_at)",
-        )
+        .select(MESSAGE_SELECT_FIELDS)
         .eq("conversation_id", conversationId)
-        .order("created_at", { ascending: true })
-        .limit(300);
+        .order("created_at", { ascending: false })
+        .limit(PAGE_SIZE_MESSAGES);
       if (fetchError) {
         const fallback = await supabase
           .from("dm_messages")
@@ -1670,8 +2237,8 @@ export function ChatWidget({
             "id,conversation_id,sender_id,content,created_at,profiles:sender_id(nickname,avatar_url)",
           )
           .eq("conversation_id", conversationId)
-          .order("created_at", { ascending: true })
-          .limit(200);
+          .order("created_at", { ascending: false })
+          .limit(PAGE_SIZE_MESSAGES);
         data =
           fallback.data?.map((row) => ({
             ...row,
@@ -1695,107 +2262,19 @@ export function ChatWidget({
         setLoading(false);
         return;
       }
-      const mapped: DmMessage[] = (data ?? []).map((row) => {
-        const profile = Array.isArray(row.profiles)
-          ? row.profiles[0]
-          : row.profiles;
-        return {
-          id: row.id,
-          conversation_id: row.conversation_id,
-          sender_id: row.sender_id,
-          content: row.content,
-          reply_to_id: row.reply_to_id ?? null,
-          reply_to: null,
-          edited_at: row.edited_at ?? null,
-          deleted_at: row.deleted_at ?? null,
-          created_at: row.created_at,
-          author: {
-            nickname: profile?.nickname ?? "익명",
-            avatar_url: profile?.avatar_url ?? null,
-          },
-          attachments: (row.dm_message_attachments ?? []) as DmAttachment[],
-          reactions: row.dm_message_reactions ?? [],
-          views: (
-            (
-              row as unknown as {
-                dm_message_views?: Array<{ user_id: string; created_at?: string }>;
-              }
-            ).dm_message_views ?? []
-          ).map((v) => ({
-            message_id: row.id as string,
-            user_id: v.user_id,
-            created_at: v.created_at,
-          })),
-          message_kind: (row as { message_kind?: DmMessage["message_kind"] }).message_kind ?? "text",
-          payload: ((row as { payload?: Record<string, unknown> }).payload ?? {}) as Record<string, unknown>,
-          scheduled_for: (row as { scheduled_for?: string | null }).scheduled_for ?? null,
-          published_at: (row as { published_at?: string | null }).published_at ?? null,
-          mention_user_ids: (row as { mention_user_ids?: string[] }).mention_user_ids ?? [],
-          thread_root_id: (row as { thread_root_id?: string | null }).thread_root_id ?? null,
-        };
-      }).filter((message) => {
-        if (!message.scheduled_for || message.published_at) return true;
-        return message.sender_id === user.id;
-      });
-      const messageIds = mapped.map((m) => m.id);
-      if (messageIds.length) {
-        const { data: marks } = await supabase
-          .from("dm_message_bookmarks")
-          .select("message_id,folder_id")
-          .eq("user_id", user.id)
-          .in("message_id", messageIds);
-        const marked = new Map(
-          (marks ?? []).map((m) => [
-            m.message_id as string,
-            (m as { folder_id?: string | null }).folder_id ?? null,
-          ]),
-        );
-        for (const message of mapped) {
-          message.bookmarked = marked.has(message.id);
-          message.bookmark_folder_id = marked.get(message.id) ?? null;
-        }
-        const shareIds = mapped
-          .filter(
-            (m) =>
-              m.message_kind === "exam_card" || m.message_kind === "wrong_share",
-          )
-          .map((m) => m.id);
-        if (shareIds.length) {
-          const { data: reps } = await supabase
-            .from("dm_message_reposts")
-            .select("source_message_id")
-            .in("source_message_id", shareIds);
-          const counts: Record<string, number> = {};
-          for (const row of reps ?? []) {
-            const id = row.source_message_id as string;
-            counts[id] = (counts[id] ?? 0) + 1;
-          }
-          for (const message of mapped) {
-            if (counts[message.id]) message.repostCount = counts[message.id];
-          }
-        }
+      const rawDesc = (data ?? []) as unknown as Array<Record<string, unknown>>;
+      const hasMore = rawDesc.length >= PAGE_SIZE_MESSAGES;
+      const mapped = await hydrateMessageRows([...rawDesc].reverse());
+      roomCacheRef.current.set(conversationId, { messages: mapped, hasMore });
+
+      if (activeConvIdRef.current !== conversationId) {
+        setLoading(false);
+        return;
       }
-      for (const message of mapped)
-        message.reply_to =
-          mapped.find((item) => item.id === message.reply_to_id) ?? null;
-      const allAttachments = mapped.flatMap((message) => message.attachments);
-      if (allAttachments.length) {
-        const { data: signed } = await supabase.storage
-          .from("chat-media")
-          .createSignedUrls(
-            allAttachments.map((item) => item.file_path),
-            3600,
-          );
-        const urls = Object.fromEntries(
-          (signed ?? []).map((item) => [item.path, item.signedUrl]),
-        );
-        for (const message of mapped)
-          message.attachments = message.attachments.map((item) => ({
-            ...item,
-            signed_url: urls[item.file_path],
-          }));
-      }
+
       setMessages(mapped);
+      setHasOlderMessages(hasMore);
+
       const pendingUnread = pendingUnreadInfoRef.current;
       if (pendingUnread && pendingUnread.conversationId === conversationId) {
         pendingUnreadInfoRef.current = null;
@@ -1823,7 +2302,12 @@ export function ChatWidget({
         );
       });
       if (runningTimerMsg) {
-        const p = runningTimerMsg.payload as { endsAt: string; label?: string; title?: string; minutes?: number };
+        const p = runningTimerMsg.payload as {
+          endsAt: string;
+          label?: string;
+          title?: string;
+          minutes?: number;
+        };
         persistActiveTimer({
           conversationId,
           title: activeConversation?.title ?? "스터디방",
@@ -1845,18 +2329,120 @@ export function ChatWidget({
       });
       setConversations((items) =>
         items.map((item) =>
-          item.id === conversationId ? { ...item, unreadCount: 0 } : item,
+          item.id === conversationId ? { ...item, unreadCount: 0, mentionUnread: false } : item,
         ),
       );
       if (!options?.preserveScroll || isNearBottomRef.current) {
         setTimeout(scrollToBottom, 40);
       }
     },
-    [activeConversation?.title, loadPinnedList, persistActiveTimer, scrollToBottom, user.id],
+    [
+      activeConversation?.title,
+      hydrateMessageRows,
+      loadPinnedList,
+      persistActiveTimer,
+      scrollToBottom,
+      user.id,
+    ],
+  );
+
+  const loadOlderMessages = useCallback(async () => {
+    if (loadingOlderRef.current || !activeConversation || !hasOlderMessages) return;
+    const oldest = messages.find((m) => !m._optimistic)?.created_at;
+    if (!oldest) return;
+    loadingOlderRef.current = true;
+    setLoadingOlder(true);
+    const convId = activeConversation.id;
+    const scrollEl = threadScrollRef.current;
+    const prevHeight = scrollEl?.scrollHeight ?? 0;
+    const prevTop = scrollEl?.scrollTop ?? 0;
+    try {
+      const supabase = createClient();
+      const { data, error: olderErr } = await supabase
+        .from("dm_messages")
+        .select(MESSAGE_SELECT_FIELDS)
+        .eq("conversation_id", convId)
+        .lt("created_at", oldest)
+        .order("created_at", { ascending: false })
+        .limit(PAGE_SIZE_MESSAGES);
+      if (olderErr) {
+        notify(olderErr.message, "error");
+        return;
+      }
+      const rawDesc = (data ?? []) as unknown as Array<Record<string, unknown>>;
+      const more = rawDesc.length >= PAGE_SIZE_MESSAGES;
+      const olderHydrated = await hydrateMessageRows([...rawDesc].reverse(), messages);
+      if (activeConvIdRef.current !== convId) return;
+      setHasOlderMessages(more);
+      if (olderHydrated.length > 0) {
+        setMessages((prev) => {
+          const seen = new Set(prev.map((m) => m.id));
+          const merged = [
+            ...olderHydrated.filter((m) => !seen.has(m.id)),
+            ...prev,
+          ];
+          roomCacheRef.current.set(convId, { messages: merged, hasMore: more });
+          return merged;
+        });
+        window.requestAnimationFrame(() => {
+          const el = threadScrollRef.current;
+          if (!el) return;
+          el.scrollTop = el.scrollHeight - prevHeight + prevTop;
+        });
+      }
+    } finally {
+      loadingOlderRef.current = false;
+      setLoadingOlder(false);
+    }
+  }, [activeConversation, hasOlderMessages, hydrateMessageRows, messages, notify]);
+
+  const fetchSingleMessage = useCallback(
+    async (conversationId: string, messageId: string, replaceTempId?: string) => {
+      const supabase = createClient();
+      const { data } = await supabase
+        .from("dm_messages")
+        .select(MESSAGE_SELECT_FIELDS)
+        .eq("id", messageId)
+        .maybeSingle();
+      if (!data) return null;
+      const hydratedList = await hydrateMessageRows(
+        [data as unknown as Record<string, unknown>],
+        roomCacheRef.current.get(conversationId)?.messages ?? [],
+      );
+      const hydrated = hydratedList[0];
+      if (!hydrated) return null;
+
+      const patchList = (prev: LocalDmMessage[]): LocalDmMessage[] => {
+        const cleaned = replaceTempId
+          ? prev.filter((item) => item.id !== replaceTempId)
+          : prev;
+        const idx = cleaned.findIndex((item) => item.id === hydrated.id);
+        if (idx >= 0) {
+          const copy = [...cleaned];
+          copy[idx] = hydrated;
+          return copy;
+        }
+        return [...cleaned, hydrated];
+      };
+
+      const cached = roomCacheRef.current.get(conversationId);
+      if (cached) {
+        roomCacheRef.current.set(conversationId, {
+          ...cached,
+          messages: patchList(cached.messages),
+        });
+      }
+      if (activeConvIdRef.current === conversationId) {
+        setMessages((prev) => patchList(prev));
+      }
+      return hydrated;
+    },
+    [hydrateMessageRows],
   );
 
   const openThread = useCallback(
     async (conversation: DmConversationPreview) => {
+      activeConvIdRef.current = conversation.id;
       const myMember = conversation.members.find((m) => m.id === user.id);
       pendingUnreadInfoRef.current = {
         conversationId: conversation.id,
@@ -1867,12 +2453,38 @@ export function ChatWidget({
       setIncomingWhileScrolled(0);
       setShowScrollDown(false);
       setTypingUsers({});
+      setInlineSearchOpen(false);
+      setInlineSearchQuery("");
+      setInlineSearchIdx(0);
+      setSelectMode(false);
+      setSelectedMsgIds([]);
+      setContextMenu(null);
+      setEmojiPickerOpen(false);
+      setSendMenuOpen(false);
+      setScheduledForInput("");
       isNearBottomRef.current = true;
       setActiveConversation(conversation);
       setView("thread");
       setPinnedBanner(null);
       setPinnedListOpen(false);
-      await loadMessages(conversation.id);
+
+      // Restore per-room saved draft
+      const savedDrafts = readSavedDrafts();
+      setDraft(savedDrafts[conversation.id] ?? "");
+
+      // 0ms instant switch from in-memory cache
+      const cached = roomCacheRef.current.get(conversation.id);
+      if (cached) {
+        setMessages(cached.messages);
+        setHasOlderMessages(cached.hasMore);
+        setLoading(false);
+        setTimeout(scrollToBottom, 20);
+        void loadMessages(conversation.id, { silent: true, preserveScroll: true });
+      } else {
+        setMessages([]);
+        setHasOlderMessages(false);
+        await loadMessages(conversation.id);
+      }
       void loadPinnedList(conversation.id);
       try {
         const raw = sessionStorage.getItem("bomgichul.pendingMockResult");
@@ -1887,7 +2499,7 @@ export function ChatWidget({
             elapsedSec?: number;
             href?: string;
           };
-          const { error: insertError } = await createClient()
+          const { data: insertedMock, error: insertError } = await createClient()
             .from("dm_messages")
             .insert({
               conversation_id: conversation.id,
@@ -1905,18 +2517,22 @@ export function ChatWidget({
               },
               published_at: new Date().toISOString(),
               mention_user_ids: [],
-            });
+            })
+            .select("id")
+            .single();
           if (insertError) notify(insertError.message, "error");
           else {
             notify("모의고사 결과를 공유했어요.", "success");
-            await loadMessages(conversation.id);
+            if (insertedMock?.id) {
+              await fetchSingleMessage(conversation.id, insertedMock.id as string);
+            }
           }
         }
       } catch {
         /* ignore */
       }
     },
-    [loadMessages, loadPinnedList, user.id],
+    [fetchSingleMessage, loadMessages, loadPinnedList, notify, scrollToBottom, user.id],
   );
 
   const startDirectChat = useCallback(
@@ -2462,7 +3078,7 @@ export function ChatWidget({
     }
   };
 
-  const buildSharePayload = () => {
+  const buildSharePayload = (nowMs: number) => {
     if (shareMode === "exam") {
       const [metaSubject, year, questionNo] = shareMeta.split("|").map((s) => s.trim());
       const idParts = (shareExamId || "").split("-");
@@ -2519,7 +3135,7 @@ export function ChatWidget({
       };
     }
     if (shareMode === "timer") {
-      const endsAt = new Date(Date.now() + timerMinutes * 60_000).toISOString();
+      const endsAt = new Date(nowMs + timerMinutes * 60_000).toISOString();
       return {
         kind: "timer" as const,
         content: draft.trim() || `${timerMinutes}분 타이머`,
@@ -2533,7 +3149,7 @@ export function ChatWidget({
     if (shareMode === "poll") {
       const q = pollQuestion.trim() || draft.trim() || "OX 폴";
       const dueAt = new Date(
-        Date.now() + Math.max(1, pollDueHours) * 60 * 60 * 1000,
+        nowMs + Math.max(1, pollDueHours) * 60 * 60 * 1000,
       ).toISOString();
       return {
         kind: "poll" as const,
@@ -2584,7 +3200,7 @@ export function ChatWidget({
     }
     if (shareMode === "live") {
       const title = liveTitle.trim() || draft.trim() || "라이브 스터디";
-      const endsAt = new Date(Date.now() + timerMinutes * 60_000).toISOString();
+      const endsAt = new Date(nowMs + timerMinutes * 60_000).toISOString();
       return {
         kind: "live_session" as const,
         content: title,
@@ -2606,10 +3222,17 @@ export function ChatWidget({
     };
   };
 
-  const sendMessage = async () => {
-    const sharing = shareMode !== "none";
+  const sendMessage = async (options?: {
+    overrideContent?: string;
+    silent?: boolean;
+    scheduledFor?: string;
+  }) => {
+    const overrideText = options?.overrideContent;
+    const sharing = !overrideText && shareMode !== "none";
+    const textContent = (overrideText ?? draft).trim();
+    const filesToSend = overrideText ? [] : selectedFiles;
     if (
-      (!draft.trim() && selectedFiles.length === 0 && !sharing) ||
+      (!textContent && filesToSend.length === 0 && !sharing) ||
       !activeConversation ||
       sending ||
       preparingFiles
@@ -2631,170 +3254,366 @@ export function ChatWidget({
       setError("라이브 제목을 입력해 주세요.");
       return;
     }
-    const validation = validateFiles(selectedFiles);
+    const validation = validateFiles(filesToSend);
     if (validation) {
       setError(validation);
       return;
     }
-    setSending(true);
-    setError(null);
-    const supabase = createClient();
-    const reservations: Array<{
-      id: string;
-      path: string;
-      file: File;
-    }> = [];
 
-    for (const file of selectedFiles) {
-      const { data, error: reservationError } = await supabase.rpc(
-        "reserve_chat_upload",
-        {
-          p_conversation_id: activeConversation.id,
-          p_file_name: file.name,
-          p_file_size: file.size,
-          p_mime_type: file.type || "application/octet-stream",
-        },
-      );
-      const reservation = Array.isArray(data) ? data[0] : null;
-      if (reservationError || !reservation) {
-        await Promise.all(
-          reservations.map((item) =>
-            supabase.rpc("cancel_chat_upload", {
-              p_reservation_id: item.id,
-            }),
-          ),
-        );
-        setError(reservationError?.message ?? "첨부 용량을 확인할 수 없습니다.");
-        setSending(false);
-        return;
-      }
-      reservations.push({
-        id: reservation.reservation_id as string,
-        path: reservation.file_path as string,
-        file,
-      });
-    }
-
-    const share = buildSharePayload();
+    const convId = activeConversation.id;
+    const nowMs = new Date().getTime();
+    const share = overrideText
+      ? { kind: "text" as const, content: textContent, payload: {} as Record<string, unknown> }
+      : buildSharePayload(nowMs);
+    const payloadWithFlags: Record<string, unknown> = options?.silent
+      ? { ...share.payload, silent: true }
+      : { ...share.payload };
     const mentionIds = extractMentionUserIds(
       share.content,
       activeConversation.members.map((m) => ({ id: m.id, nickname: m.nickname })),
     );
-
-    const insertRow: Record<string, unknown> = {
-      conversation_id: activeConversation.id,
-      sender_id: user.id,
-      content: share.content,
-      reply_to_id: replyTo?.id ?? null,
-      thread_root_id:
-        threadRoot?.id ??
-        replyTo?.thread_root_id ??
-        replyTo?.id ??
-        null,
-      message_kind: share.kind,
-      payload: share.payload,
-      mention_user_ids: mentionIds,
-      published_at: new Date().toISOString(),
-    };
-
-    const { data: message, error: insertError } = await supabase
-      .from("dm_messages")
-      .insert(insertRow)
-      .select("id")
-      .single();
-    if (insertError || !message) {
-      await Promise.all(
-        reservations.map((item) =>
-          supabase.rpc("cancel_chat_upload", { p_reservation_id: item.id }),
-        ),
-      );
-      setError(insertError?.message ?? "메시지를 보낼 수 없습니다.");
-      setSending(false);
+    const scheduledIso = options?.scheduledFor
+      ? new Date(options.scheduledFor).toISOString()
+      : null;
+    if (scheduledIso && new Date(scheduledIso).getTime() <= nowMs + 30_000) {
+      notify("예약 시간은 최소 1분 이후로 설정해 주세요.", "error");
       return;
     }
 
-    if (share.kind === "poll") {
-      const { data: eventRow } = await supabase
-        .from("chat_study_events")
-        .insert({
-          conversation_id: activeConversation.id,
-          creator_id: user.id,
-          kind: "poll",
-          title: (share.payload as PollPayload).question,
-          body: "",
-          options: (share.payload as PollPayload).options,
-          due_at: (share.payload as PollPayload).dueAt ?? null,
-        })
-        .select("id")
-        .single();
-      if (eventRow?.id) {
-        const { error: attachError } = await supabase.rpc(
-          "attach_poll_event_to_message",
-          { p_message_id: message.id, p_event_id: eventRow.id },
-        );
-        if (attachError) setError(attachError.message);
-      }
-    }
+    const replySnapshot = replyTo;
+    const threadRootSnapshot = threadRoot;
+    const nowIso = new Date().toISOString();
+    const tempId = `opt-${randomId()}`;
+    const optimisticAttachments: DmAttachment[] = filesToSend.map((file, idx) => ({
+      id: `${tempId}-att-${idx}`,
+      message_id: tempId,
+      conversation_id: convId,
+      uploader_id: user.id,
+      file_path: "",
+      file_name: file.name,
+      mime_type: file.type || "application/octet-stream",
+      file_size: file.size,
+      kind: file.type.startsWith("image/")
+        ? "image"
+        : file.type.startsWith("video/")
+          ? "video"
+          : file.type.startsWith("audio/")
+            ? "audio"
+            : "file",
+      width: null,
+      height: null,
+      duration_seconds: null,
+      signed_url: file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined,
+      created_at: nowIso,
+    }));
 
-    for (const reservation of reservations) {
-      const { file, path } = reservation;
-      const { error: uploadError } = await supabase.storage
-        .from("chat-media")
-        .upload(path, file, { contentType: file.type, cacheControl: "3600" });
-      if (uploadError) {
-        await supabase.rpc("cancel_chat_upload", {
-          p_reservation_id: reservation.id,
-        });
-        setError(`${file.name} 업로드 실패: ${uploadError.message}`);
-        continue;
-      }
-      const { error: metaError } = await supabase.rpc("complete_chat_upload", {
-        p_reservation_id: reservation.id,
-        p_message_id: message.id,
+    const optimisticMsg: LocalDmMessage = {
+      id: tempId,
+      conversation_id: convId,
+      sender_id: user.id,
+      content: share.content,
+      reply_to_id: replySnapshot?.id ?? null,
+      reply_to: replySnapshot ?? null,
+      edited_at: null,
+      deleted_at: null,
+      created_at: nowIso,
+      author: { nickname: user.nickname, avatar_url: user.avatar_url },
+      attachments: optimisticAttachments,
+      reactions: [],
+      views: [],
+      message_kind: share.kind,
+      payload: payloadWithFlags,
+      scheduled_for: scheduledIso,
+      published_at: scheduledIso ? null : nowIso,
+      mention_user_ids: mentionIds,
+      thread_root_id:
+        threadRootSnapshot?.id ??
+        replySnapshot?.thread_root_id ??
+        replySnapshot?.id ??
+        null,
+      _optimistic: "sending",
+    };
+
+    setMessages((prev) => {
+      const next = [...prev, optimisticMsg];
+      const cached = roomCacheRef.current.get(convId);
+      roomCacheRef.current.set(convId, {
+        messages: next,
+        hasMore: cached?.hasMore ?? hasOlderMessages,
       });
-      if (metaError) {
-        await supabase.storage.from("chat-media").remove([path]);
-        await supabase.rpc("cancel_chat_upload", {
-          p_reservation_id: reservation.id,
-        });
-        setError(`${file.name} 연결 실패: ${metaError.message}`);
-      }
+      return next;
+    });
+    if (!overrideText) {
+      updateDraftForActiveRoom("");
+      setSelectedFiles([]);
+      setShareMode("none");
+      setShareExamId("");
+      setShareStem("");
+      setShareMeta("");
+      setSharePick("");
+      setPollQuestion("");
+      setNoteTitle("");
+      setLiveTitle("");
+      clearChatShareDraft();
     }
-    setDraft("");
     setReplyTo(null);
-    setSelectedFiles([]);
-    setShareMode("none");
-    setShareExamId("");
-    setShareStem("");
-    setShareMeta("");
-    setSharePick("");
-    setPollQuestion("");
-    setNoteTitle("");
-    setLiveTitle("");
     setThreadRoot(null);
-    clearChatShareDraft();
-    await loadMessages(activeConversation.id);
-    await refreshConversations();
-    setSending(false);
+    setSendMenuOpen(false);
+    setScheduledForInput("");
+    setTimeout(scrollToBottom, 16);
+
+    setSending(true);
+    setError(null);
+    const supabase = createClient();
+    const reservations: Array<{ id: string; path: string; file: File }> = [];
+
+    const markFailed = (reason: string) => {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === tempId ? { ...m, _optimistic: "failed" } : m)),
+      );
+      setError(reason);
+      setUploadProgress(null);
+      setSending(false);
+    };
+
+    try {
+      for (const file of filesToSend) {
+        const { data, error: reservationError } = await supabase.rpc(
+          "reserve_chat_upload",
+          {
+            p_conversation_id: convId,
+            p_file_name: file.name,
+            p_file_size: file.size,
+            p_mime_type: file.type || "application/octet-stream",
+          },
+        );
+        const reservation = Array.isArray(data) ? data[0] : null;
+        if (reservationError || !reservation) {
+          await Promise.all(
+            reservations.map((item) =>
+              supabase.rpc("cancel_chat_upload", { p_reservation_id: item.id }),
+            ),
+          );
+          markFailed(reservationError?.message ?? "첨부 용량을 확인할 수 없습니다.");
+          return;
+        }
+        reservations.push({
+          id: reservation.reservation_id as string,
+          path: reservation.file_path as string,
+          file,
+        });
+      }
+
+      const insertRow: Record<string, unknown> = {
+        conversation_id: convId,
+        sender_id: user.id,
+        content: share.content,
+        reply_to_id: replySnapshot?.id ?? null,
+        thread_root_id:
+          threadRootSnapshot?.id ??
+          replySnapshot?.thread_root_id ??
+          replySnapshot?.id ??
+          null,
+        message_kind: share.kind,
+        payload: payloadWithFlags,
+        mention_user_ids: mentionIds,
+        scheduled_for: scheduledIso,
+        published_at: scheduledIso ? null : nowIso,
+      };
+
+      const { data: inserted, error: insertError } = await supabase
+        .from("dm_messages")
+        .insert(insertRow)
+        .select("id,created_at")
+        .single();
+      if (insertError || !inserted) {
+        await Promise.all(
+          reservations.map((item) =>
+            supabase.rpc("cancel_chat_upload", { p_reservation_id: item.id }),
+          ),
+        );
+        markFailed(insertError?.message ?? "메시지를 보낼 수 없습니다.");
+        return;
+      }
+
+      if (share.kind === "poll") {
+        const { data: eventRow } = await supabase
+          .from("chat_study_events")
+          .insert({
+            conversation_id: convId,
+            creator_id: user.id,
+            kind: "poll",
+            title: (share.payload as PollPayload).question,
+            body: "",
+            options: (share.payload as PollPayload).options,
+            due_at: (share.payload as PollPayload).dueAt ?? null,
+          })
+          .select("id")
+          .single();
+        if (eventRow?.id) {
+          const { error: attachError } = await supabase.rpc(
+            "attach_poll_event_to_message",
+            { p_message_id: inserted.id, p_event_id: eventRow.id },
+          );
+          if (attachError) setError(attachError.message);
+        }
+      }
+
+      if (reservations.length > 0) {
+        setUploadProgress({ current: 0, total: reservations.length });
+        for (let idx = 0; idx < reservations.length; idx += 1) {
+          const reservation = reservations[idx];
+          setUploadProgress({ current: idx + 1, total: reservations.length });
+          const { file, path } = reservation;
+          const { error: uploadError } = await supabase.storage
+            .from("chat-media")
+            .upload(path, file, { contentType: file.type, cacheControl: "3600" });
+          if (uploadError) {
+            await supabase.rpc("cancel_chat_upload", {
+              p_reservation_id: reservation.id,
+            });
+            setError(`${file.name} 업로드 실패: ${uploadError.message}`);
+            continue;
+          }
+          const { error: metaError } = await supabase.rpc("complete_chat_upload", {
+            p_reservation_id: reservation.id,
+            p_message_id: inserted.id,
+          });
+          if (metaError) {
+            await supabase.storage.from("chat-media").remove([path]);
+            await supabase.rpc("cancel_chat_upload", {
+              p_reservation_id: reservation.id,
+            });
+            setError(`${file.name} 연결 실패: ${metaError.message}`);
+          }
+        }
+      }
+
+      const realId = inserted.id as string;
+      const realCreatedAt = (inserted.created_at as string) || nowIso;
+
+      if (reservations.length > 0 || share.kind === "poll") {
+        await fetchSingleMessage(convId, realId, tempId);
+      } else {
+        const finalized: LocalDmMessage = {
+          ...optimisticMsg,
+          id: realId,
+          created_at: realCreatedAt,
+          _optimistic: undefined,
+        };
+        setMessages((prev) => {
+          const deduped = prev.filter((m) => m.id !== realId);
+          const next = deduped.map((m) => (m.id === tempId ? finalized : m));
+          const cached = roomCacheRef.current.get(convId);
+          roomCacheRef.current.set(convId, {
+            messages: next,
+            hasMore: cached?.hasMore ?? hasOlderMessages,
+          });
+          return next;
+        });
+      }
+
+      setConversations((items) =>
+        items
+          .map((item) =>
+            item.id === convId
+              ? {
+                  ...item,
+                  updatedAt: realCreatedAt,
+                  lastMessage: {
+                    id: realId,
+                    conversation_id: convId,
+                    content: share.content,
+                    created_at: realCreatedAt,
+                    sender_id: user.id,
+                    message_kind: share.kind,
+                  },
+                }
+              : item,
+          )
+          .sort(
+            (a, b) =>
+              (b.pinnedAt ? 1 : 0) - (a.pinnedAt ? 1 : 0) ||
+              b.updatedAt.localeCompare(a.updatedAt),
+          ),
+      );
+      if (scheduledIso) {
+        notify("예약 메시지를 등록했어요.", "success");
+      } else if (options?.silent) {
+        notify("조용히 전송했어요.", "success");
+      }
+    } finally {
+      setUploadProgress(null);
+      setSending(false);
+    }
+  };
+
+  const removeFailedMessage = useCallback((tempId: string) => {
+    setMessages((prev) => prev.filter((m) => m.id !== tempId));
+  }, []);
+
+  const retryOptimisticMessage = async (failedMsg: LocalDmMessage) => {
+    removeFailedMessage(failedMsg.id);
+    await sendMessage({
+      overrideContent: failedMsg.content,
+      silent: Boolean((failedMsg.payload as { silent?: boolean } | undefined)?.silent),
+      scheduledFor: failedMsg.scheduled_for ?? undefined,
+    });
   };
 
   const reactToMessage = async (message: DmMessage, emoji: string) => {
+    if ((message as LocalDmMessage)._optimistic) return;
     const supabase = createClient();
     const mine = message.reactions.find(
       (reaction) => reaction.user_id === user.id && reaction.emoji === emoji,
     );
-    if (mine)
-      await supabase
-        .from("dm_message_reactions")
-        .delete()
-        .eq("message_id", message.id)
-        .eq("user_id", user.id)
-        .eq("emoji", emoji);
-    else
-      await supabase
-        .from("dm_message_reactions")
-        .insert({ message_id: message.id, user_id: user.id, emoji });
-    if (activeConversation) await loadMessages(activeConversation.id);
+    const applyLocal = (adding: boolean) => {
+      const updater = (prev: LocalDmMessage[]) =>
+        prev.map((item) => {
+          if (item.id !== message.id) return item;
+          const nextReactions = adding
+            ? [
+                ...item.reactions,
+                {
+                  id: `opt-r-${randomId()}`,
+                  message_id: item.id,
+                  user_id: user.id,
+                  emoji,
+                  created_at: new Date().toISOString(),
+                },
+              ]
+            : item.reactions.filter(
+                (r) => !(r.user_id === user.id && r.emoji === emoji),
+              );
+          return { ...item, reactions: nextReactions };
+        });
+      setMessages(updater);
+      if (activeConversation) {
+        const cached = roomCacheRef.current.get(activeConversation.id);
+        if (cached) {
+          roomCacheRef.current.set(activeConversation.id, {
+            ...cached,
+            messages: updater(cached.messages),
+          });
+        }
+      }
+    };
+
+    applyLocal(!mine);
+    const { error: reactErr } = mine
+      ? await supabase
+          .from("dm_message_reactions")
+          .delete()
+          .eq("message_id", message.id)
+          .eq("user_id", user.id)
+          .eq("emoji", emoji)
+      : await supabase
+          .from("dm_message_reactions")
+          .insert({ message_id: message.id, user_id: user.id, emoji });
+    if (reactErr) {
+      applyLocal(Boolean(mine));
+      notify(reactErr.message, "error");
+    }
   };
 
   const recordMessageView = async (message: DmMessage) => {
@@ -2818,7 +3637,6 @@ export function ChatWidget({
           ...(item.views ?? []),
           { message_id: item.id, user_id: user.id },
         ];
-        // keep length in sync with rpc count when available
         if (typeof count === "number" && nextViews.length < count) {
           return { ...item, views: nextViews };
         }
@@ -2833,33 +3651,167 @@ export function ChatWidget({
 
   const submitEdit = async () => {
     if (!sheet || sheet.type !== "edit" || !sheet.value.trim()) return;
-    const { error: editError } = await createClient().rpc("update_dm_message", {
-      p_message_id: sheet.message.id,
-      p_content: sheet.value,
-    });
+    const targetMsg = sheet.message;
+    const nextValue = sheet.value;
+    const prevContent = targetMsg.content;
+    const prevEditedAt = targetMsg.edited_at;
     setSheet(null);
-    if (editError) notify(editError.message, "error");
-    else if (activeConversation) await loadMessages(activeConversation.id);
+
+    const patchEdit = (content: string, editedAt: string | null) => {
+      setMessages((prev) => {
+        const next = prev.map((m) =>
+          m.id === targetMsg.id ? { ...m, content, edited_at: editedAt } : m,
+        );
+        if (activeConversation) {
+          const cached = roomCacheRef.current.get(activeConversation.id);
+          if (cached) roomCacheRef.current.set(activeConversation.id, { ...cached, messages: next });
+        }
+        return next;
+      });
+    };
+
+    patchEdit(nextValue, new Date().toISOString());
+    const { error: editError } = await createClient().rpc("update_dm_message", {
+      p_message_id: targetMsg.id,
+      p_content: nextValue,
+    });
+    if (editError) {
+      patchEdit(prevContent, prevEditedAt);
+      notify(editError.message, "error");
+    }
   };
 
   const deleteMessage = async (message: DmMessage) => {
     if (!window.confirm("이 메시지를 삭제할까요?")) return;
     const supabase = createClient();
-    if (message.attachments.length) {
+    const deletedIso = new Date().toISOString();
+    const prevDeleted = message.deleted_at;
+    const prevAttachments = message.attachments;
+
+    const patchDelete = (deletedAt: string | null, attachments: DmAttachment[]) => {
+      setMessages((prev) => {
+        const next = prev.map((m) =>
+          m.id === message.id ? { ...m, deleted_at: deletedAt, attachments } : m,
+        );
+        if (activeConversation) {
+          const cached = roomCacheRef.current.get(activeConversation.id);
+          if (cached) roomCacheRef.current.set(activeConversation.id, { ...cached, messages: next });
+        }
+        return next;
+      });
+    };
+
+    patchDelete(deletedIso, []);
+    if (prevAttachments.length) {
       const { error: storageError } = await supabase.storage
         .from("chat-media")
-        .remove(message.attachments.map((attachment) => attachment.file_path));
+        .remove(prevAttachments.map((attachment) => attachment.file_path));
       if (storageError) {
+        patchDelete(prevDeleted, prevAttachments);
         setError(`첨부파일 정리 실패: ${storageError.message}`);
         return;
       }
     }
-    const { error: deleteError } = await supabase.rpc(
-      "delete_dm_message",
-      { p_message_id: message.id },
+    const { error: deleteError } = await supabase.rpc("delete_dm_message", {
+      p_message_id: message.id,
+    });
+    if (deleteError) {
+      patchDelete(prevDeleted, prevAttachments);
+      setError(deleteError.message);
+    }
+  };
+
+  const toggleSelectMessage = useCallback((messageId: string) => {
+    setSelectedMsgIds((prev) =>
+      prev.includes(messageId) ? prev.filter((id) => id !== messageId) : [...prev, messageId],
     );
-    if (deleteError) setError(deleteError.message);
-    else if (activeConversation) await loadMessages(activeConversation.id);
+  }, []);
+
+  const exitSelectMode = useCallback(() => {
+    setSelectMode(false);
+    setSelectedMsgIds([]);
+  }, []);
+
+  const copySelectedMessages = async () => {
+    const picked = messages.filter((m) => selectedMsgIds.includes(m.id) && !m.deleted_at);
+    if (!picked.length) return;
+    const text = picked
+      .map((m) => `[${m.author.nickname}] ${m.content || "(첨부파일)"}`)
+      .join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      notify(`${picked.length}개 메시지를 복사했어요.`, "success");
+      exitSelectMode();
+    } catch {
+      notify("클립보드 복사에 실패했어요.", "error");
+    }
+  };
+
+  const bookmarkSelectedMessages = async () => {
+    const picked = messages.filter((m) => selectedMsgIds.includes(m.id) && !m.deleted_at && !m._optimistic);
+    if (!picked.length) return;
+    const rows = picked.map((m) => ({ user_id: user.id, message_id: m.id }));
+    const { error: markErr } = await createClient()
+      .from("dm_message_bookmarks")
+      .upsert(rows, { onConflict: "user_id,message_id" });
+    if (markErr) {
+      notify(markErr.message, "error");
+      return;
+    }
+    const idSet = new Set(picked.map((m) => m.id));
+    setMessages((prev) =>
+      prev.map((m) => (idSet.has(m.id) ? { ...m, bookmarked: true } : m)),
+    );
+    notify(`${picked.length}개 메시지를 북마크했어요.`, "success");
+    exitSelectMode();
+  };
+
+  const deleteSelectedMessages = async () => {
+    const mine = messages.filter(
+      (m) => selectedMsgIds.includes(m.id) && m.sender_id === user.id && !m.deleted_at && !m._optimistic,
+    );
+    if (!mine.length) {
+      notify("본인이 보낸 메시지만 삭제할 수 있어요.", "info");
+      return;
+    }
+    if (!window.confirm(`선택한 내 메시지 ${mine.length}개를 삭제할까요?`)) return;
+    const supabase = createClient();
+    const nowIso = new Date().toISOString();
+    const idSet = new Set(mine.map((m) => m.id));
+    setMessages((prev) =>
+      prev.map((m) => (idSet.has(m.id) ? { ...m, deleted_at: nowIso, attachments: [] } : m)),
+    );
+    await Promise.all(
+      mine.map((m) => supabase.rpc("delete_dm_message", { p_message_id: m.id })),
+    );
+    notify(`${mine.length}개 메시지를 삭제했어요.`, "success");
+    exitSelectMode();
+  };
+
+  const forwardSelectedMessages = () => {
+    const picked = messages.filter((m) => selectedMsgIds.includes(m.id) && !m.deleted_at && !m._optimistic);
+    if (!picked.length) return;
+    setSheet({ type: "bulk-forward", messages: picked });
+  };
+
+  const executeBulkForward = async (targets: LocalDmMessage[], conversationId: string) => {
+    const supabase = createClient();
+    const rows = targets.map((m) => ({
+      conversation_id: conversationId,
+      sender_id: user.id,
+      content: m.content || "전달된 메시지",
+      message_kind: m.message_kind ?? "text",
+      payload: { ...(m.payload ?? {}), forwarded: true, forwardedFromId: m.id },
+      published_at: new Date().toISOString(),
+      mention_user_ids: [],
+    }));
+    const { error: fwdErr } = await supabase.from("dm_messages").insert(rows);
+    setSheet(null);
+    if (fwdErr) notify(fwdErr.message, "error");
+    else {
+      notify(`${targets.length}개 메시지를 전달했어요.`, "success");
+      exitSelectMode();
+    }
   };
 
   const requestDesktopNotifications = async () => {
@@ -3260,18 +4212,6 @@ export function ChatWidget({
   }, [open, refreshConversations, refreshFriends]);
 
   useEffect(() => {
-    if (!open && !activeTimer) return;
-    const id = window.setInterval(() => {
-      const now = Date.now();
-      setNowMs(now);
-      if (activeTimer && new Date(activeTimer.endsAt).getTime() <= now) {
-        persistActiveTimer(null);
-      }
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [open, activeTimer, persistActiveTimer]);
-
-  useEffect(() => {
     const el = composerTextareaRef.current;
     if (!el) return;
     el.style.height = "auto";
@@ -3283,7 +4223,7 @@ export function ChatWidget({
     const trimmed = draft.trim();
     if (!trimmed) return;
     const now = Date.now();
-    if (now - lastTypingSentRef.current < 1600) return;
+    if (now - lastTypingSentRef.current < 2500) return;
     lastTypingSentRef.current = now;
     void threadChannelRef.current?.send({
       type: "broadcast",
@@ -3301,6 +4241,26 @@ export function ChatWidget({
   }, [open, view]);
 
   useEffect(() => {
+    if (!inlineSearchOpen || inlineSearchMatches.length === 0) return;
+    const safeIdx = inlineSearchIdx % inlineSearchMatches.length;
+    const targetId = inlineSearchMatches[safeIdx < 0 ? safeIdx + inlineSearchMatches.length : safeIdx];
+    if (!targetId) return;
+    const frame = window.requestAnimationFrame(() => jumpToMessage(targetId));
+    return () => window.cancelAnimationFrame(frame);
+  }, [inlineSearchIdx, inlineSearchMatches, inlineSearchOpen, jumpToMessage]);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const close = () => setContextMenu(null);
+    window.addEventListener("click", close);
+    window.addEventListener("scroll", close, true);
+    return () => {
+      window.removeEventListener("click", close);
+      window.removeEventListener("scroll", close, true);
+    };
+  }, [contextMenu]);
+
+  useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
@@ -3308,9 +4268,61 @@ export function ChatWidget({
         setView("global-search");
         return;
       }
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        event.key.toLowerCase() === "f" &&
+        (view === "thread" || view === "thread-detail") &&
+        activeConversation
+      ) {
+        event.preventDefault();
+        setInlineSearchOpen(true);
+        return;
+      }
+      if (lightbox) {
+        if (event.key === "ArrowLeft" && lightbox.items.length > 1) {
+          event.preventDefault();
+          setLightbox((cur) =>
+            cur
+              ? {
+                  ...cur,
+                  index: (cur.index - 1 + cur.items.length) % cur.items.length,
+                }
+              : null,
+          );
+          return;
+        }
+        if (event.key === "ArrowRight" && lightbox.items.length > 1) {
+          event.preventDefault();
+          setLightbox((cur) =>
+            cur ? { ...cur, index: (cur.index + 1) % cur.items.length } : null,
+          );
+          return;
+        }
+      }
       if (event.key !== "Escape") return;
+      if (contextMenu) {
+        setContextMenu(null);
+        return;
+      }
+      if (emojiPickerOpen) {
+        setEmojiPickerOpen(false);
+        return;
+      }
+      if (sendMenuOpen) {
+        setSendMenuOpen(false);
+        return;
+      }
       if (lightbox) {
         setLightbox(null);
+        return;
+      }
+      if (inlineSearchOpen) {
+        setInlineSearchOpen(false);
+        setInlineSearchQuery("");
+        return;
+      }
+      if (selectMode) {
+        exitSelectMode();
         return;
       }
       if (sheet || plusOpen || profileId) return;
@@ -3325,11 +4337,30 @@ export function ChatWidget({
         goBack();
         return;
       }
-      setOpen(false);
+      if (!isFullscreen) setOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [friendSearchOpen, lightbox, open, plusOpen, profileId, sheet, splitMode, view]);
+  }, [
+    activeConversation,
+    contextMenu,
+    emojiPickerOpen,
+    exitSelectMode,
+    friendSearchOpen,
+    goBack,
+    inlineSearchOpen,
+    isFullscreen,
+    lightbox,
+    open,
+    plusOpen,
+    profileId,
+    selectMode,
+    sendMenuOpen,
+    setView,
+    sheet,
+    splitMode,
+    view,
+  ]);
 
   useEffect(() => {
     if (view !== "friends" && !(splitMode && hubTab === "friends")) return;
@@ -3383,59 +4414,98 @@ export function ChatWidget({
     };
   }, [user]);
 
+  // Active thread Realtime: single-row append + real-time KakaoTalk read receipts (same channel, $0 extra connections)
+  const activeConversationId = activeConversation?.id ?? null;
+  const activeConversationTitle = activeConversation?.title ?? "대화";
+  const activeConversationMutedUntil = activeConversation?.mutedUntil ?? null;
   useEffect(() => {
-    if (!open || (view !== "thread" && view !== "thread-detail") || !activeConversation) return;
+    if (!open || (view !== "thread" && view !== "thread-detail") || !activeConversationId) return;
     const supabase = createClient();
     const onMessageChange = (payload: {
       new: Record<string, unknown>;
       eventType?: string;
     }) => {
       const row = payload.new as {
+        id?: string;
         sender_id: string;
         content: string;
+        created_at?: string;
+        message_kind?: string;
+        payload?: { silent?: boolean };
         mention_user_ids?: string[];
         scheduled_for?: string | null;
         published_at?: string | null;
       };
+      if (!row?.id) return;
       const unpublished = Boolean(row.scheduled_for && !row.published_at);
       if (unpublished && row.sender_id !== user.id) return;
       const muted =
-        activeConversation.mutedUntil &&
-        new Date(activeConversation.mutedUntil).getTime() > Date.now();
+        activeConversationMutedUntil &&
+        new Date(activeConversationMutedUntil).getTime() > Date.now();
+      const silent = Boolean(row.payload?.silent);
       const keywords = prefs?.keyword_alerts ?? [];
       const keywordHit = messageMatchesKeywords(row.content || "", keywords);
       const mentionHit = (row.mention_user_ids ?? []).includes(user.id);
-      const allowNotify =
-        !unpublished &&
-        !muted &&
-        row.sender_id !== user.id &&
-        document.hidden &&
-        Notification.permission === "granted";
-      if (allowNotify) {
-        const prefix = mentionHit
-          ? "@멘션 · "
-          : keywordHit
-            ? "키워드 · "
-            : "";
-        new Notification(activeConversation.title, {
-          body: `${prefix}${row.content || "새 첨부파일이 도착했어요."}`,
-        });
+      if (payload.eventType === "INSERT" && row.sender_id !== user.id && !unpublished) {
+        if (!muted && !silent && !soundMuted) {
+          playChatChime();
+        }
+        if (!muted && !silent && document.hidden && Notification.permission === "granted") {
+          const prefix = mentionHit ? "@멘션 · " : keywordHit ? "키워드 · " : "";
+          new Notification(activeConversationTitle, {
+            body: `${prefix}${row.content || "새 첨부파일이 도착했어요."}`,
+          });
+        }
+        if (!isNearBottomRef.current) {
+          setIncomingWhileScrolled((count) => count + 1);
+        } else {
+          setTimeout(scrollToBottom, 50);
+        }
+        if (!document.hidden) {
+          void supabase.rpc("mark_dm_conversation_read", {
+            p_conversation_id: activeConversationId,
+          });
+        }
       }
-      if (row.sender_id !== user.id && !isNearBottomRef.current) {
-        setIncomingWhileScrolled((count) => count + 1);
+      void fetchSingleMessage(activeConversationId, row.id);
+      if (payload.eventType === "INSERT" && row.created_at) {
+        setConversations((items) =>
+          items
+            .map((item) =>
+              item.id === activeConversationId
+                ? {
+                    ...item,
+                    unreadCount: 0,
+                    updatedAt: row.created_at!,
+                    lastMessage: {
+                      id: row.id!,
+                      conversation_id: activeConversationId,
+                      content: row.content ?? "",
+                      created_at: row.created_at!,
+                      sender_id: row.sender_id,
+                      message_kind: row.message_kind,
+                    },
+                  }
+                : item,
+            )
+            .sort(
+              (a, b) =>
+                (b.pinnedAt ? 1 : 0) - (a.pinnedAt ? 1 : 0) ||
+                b.updatedAt.localeCompare(a.updatedAt),
+            ),
+        );
       }
-      void loadMessages(activeConversation.id, { preserveScroll: true });
-      void refreshConversations();
     };
+
     const channel = supabase
-      .channel(`dm:${activeConversation.id}`)
+      .channel(`dm:${activeConversationId}`)
       .on(
         "postgres_changes",
         {
           event: "INSERT",
           schema: "public",
           table: "dm_messages",
-          filter: `conversation_id=eq.${activeConversation.id}`,
+          filter: `conversation_id=eq.${activeConversationId}`,
         },
         onMessageChange,
       )
@@ -3445,9 +4515,47 @@ export function ChatWidget({
           event: "UPDATE",
           schema: "public",
           table: "dm_messages",
-          filter: `conversation_id=eq.${activeConversation.id}`,
+          filter: `conversation_id=eq.${activeConversationId}`,
         },
         onMessageChange,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "dm_conversation_members",
+          filter: `conversation_id=eq.${activeConversationId}`,
+        },
+        (payload) => {
+          const updated = payload.new as { user_id?: string; last_read_at?: string | null };
+          if (!updated?.user_id || !updated.last_read_at) return;
+          setActiveConversation((current) => {
+            if (!current || current.id !== activeConversationId) return current;
+            return {
+              ...current,
+              members: current.members.map((m) =>
+                m.id === updated.user_id
+                  ? { ...m, last_read_at: updated.last_read_at ?? undefined }
+                  : m,
+              ),
+            };
+          });
+          setConversations((items) =>
+            items.map((item) =>
+              item.id === activeConversationId
+                ? {
+                    ...item,
+                    members: item.members.map((m) =>
+                      m.id === updated.user_id
+                        ? { ...m, last_read_at: updated.last_read_at ?? undefined }
+                        : m,
+                    ),
+                  }
+                : item,
+            ),
+          );
+        },
       )
       .on("broadcast", { event: "typing" }, ({ payload }) => {
         const data = payload as { userId?: string; nickname?: string } | undefined;
@@ -3464,14 +4572,129 @@ export function ChatWidget({
       void supabase.removeChannel(channel);
     };
   }, [
-    activeConversation,
-    loadMessages,
+    activeConversationId,
+    activeConversationMutedUntil,
+    activeConversationTitle,
+    fetchSingleMessage,
     open,
     prefs?.keyword_alerts,
-    refreshConversations,
+    scrollToBottom,
+    soundMuted,
     user.id,
     view,
   ]);
+
+  // Cost-safe Global Inbox Realtime: single filtered channel capped to top 25 active rooms
+  const inboxWatchIdsKey = useMemo(
+    () =>
+      conversations
+        .slice(0, 25)
+        .map((c) => c.id)
+        .sort()
+        .join(","),
+    [conversations],
+  );
+  const conversationsRef = useRef(conversations);
+  const openRef = useRef(open);
+  const soundMutedRef = useRef(soundMuted);
+  useEffect(() => {
+    conversationsRef.current = conversations;
+  }, [conversations]);
+  useEffect(() => {
+    openRef.current = open;
+  }, [open]);
+  useEffect(() => {
+    soundMutedRef.current = soundMuted;
+  }, [soundMuted]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured() || !inboxWatchIdsKey) return;
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`inbox:${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "dm_messages",
+          filter: `conversation_id=in.(${inboxWatchIdsKey})`,
+        },
+        (payload) => {
+          const row = payload.new as {
+            id?: string;
+            conversation_id?: string;
+            sender_id?: string;
+            content?: string;
+            created_at?: string;
+            message_kind?: string;
+            payload?: { silent?: boolean };
+            mention_user_ids?: string[];
+            scheduled_for?: string | null;
+            published_at?: string | null;
+          };
+          if (!row?.id || !row.conversation_id || row.sender_id === user.id) return;
+          if (row.scheduled_for && !row.published_at) return;
+          if (openRef.current && activeConvIdRef.current === row.conversation_id) return;
+
+          const conv = conversationsRef.current.find((c) => c.id === row.conversation_id);
+          const muted = Boolean(
+            conv?.mutedUntil && new Date(conv.mutedUntil).getTime() > Date.now(),
+          );
+          const silent = Boolean(row.payload?.silent);
+          const mentionHit = (row.mention_user_ids ?? []).includes(user.id);
+
+          setConversations((items) =>
+            items
+              .map((item) =>
+                item.id === row.conversation_id
+                  ? {
+                      ...item,
+                      unreadCount: item.unreadCount + 1,
+                      mentionUnread: item.mentionUnread || mentionHit,
+                      updatedAt: row.created_at ?? new Date().toISOString(),
+                      lastMessage: {
+                        id: row.id!,
+                        conversation_id: row.conversation_id!,
+                        content: row.content ?? "",
+                        created_at: row.created_at ?? new Date().toISOString(),
+                        sender_id: row.sender_id!,
+                        message_kind: row.message_kind,
+                      },
+                    }
+                  : item,
+              )
+              .sort(
+                (a, b) =>
+                  (b.pinnedAt ? 1 : 0) - (a.pinnedAt ? 1 : 0) ||
+                  b.updatedAt.localeCompare(a.updatedAt),
+              ),
+          );
+
+          roomCacheRef.current.delete(row.conversation_id);
+
+          if (!muted && !silent) {
+            if (!soundMutedRef.current) playChatChime();
+            if (!openRef.current && conv) {
+              setIncomingToast({
+                conversationId: conv.id,
+                title: conv.title,
+                body: row.content?.trim() || "새 메시지가 도착했어요.",
+              });
+              window.setTimeout(() => {
+                setIncomingToast((cur) =>
+                  cur?.conversationId === conv.id ? null : cur,
+                );
+              }, 5200);
+            }
+          }
+        },
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [inboxWatchIdsKey, user.id]);
 
   const panelTitle =
     view === "thread"
@@ -3534,9 +4757,6 @@ export function ChatWidget({
             : "1:1 대화"
       : null;
 
-  const timerMm = String(Math.floor(activeTimerLeftSec / 60)).padStart(2, "0");
-  const timerSs = String(activeTimerLeftSec % 60).padStart(2, "0");
-
   const hubOverflowItems = [
     { key: "search", label: "전체 검색 (⌘K)", icon: "search" as const, onClick: () => setView("global-search") },
     { key: "calendar", label: "스터디 일정", icon: "timer" as const, onClick: () => setView("calendar") },
@@ -3549,6 +4769,12 @@ export function ChatWidget({
         void loadBookmarks();
       },
     },
+    {
+      key: "sound",
+      label: soundMuted ? "알림음 켜기" : "알림음 끄기",
+      icon: (soundMuted ? "volumeOff" : "volume") as "volume" | "volumeOff",
+      onClick: toggleSoundMute,
+    },
     { key: "settings", label: "채팅 설정", icon: "bell" as const, onClick: () => setView("settings") },
     { key: "profile", label: "내 프로필", icon: "friends" as const, onClick: () => setProfileId(user.id) },
     { key: "self", label: "나와의 채팅", icon: "note" as const, onClick: () => void openSelfChat() },
@@ -3556,7 +4782,27 @@ export function ChatWidget({
   ];
 
   const threadOverflowItems = [
-    { key: "search", label: "대화 검색", icon: "search" as const, onClick: () => setView("search") },
+    {
+      key: "inline-search",
+      label: "대화 내 검색 (⌘F)",
+      icon: "search" as const,
+      onClick: () => setInlineSearchOpen(true),
+    },
+    {
+      key: "select-mode",
+      label: "메시지 다중 선택",
+      icon: "checkSquare" as const,
+      onClick: () => {
+        setSelectMode(true);
+        setSelectedMsgIds([]);
+      },
+    },
+    {
+      key: "info-panel",
+      label: infoPanelOpen ? "방 정보 닫기" : "방 정보 · 미디어",
+      icon: "info" as const,
+      onClick: () => setInfoPanelOpen((v) => !v),
+    },
     { key: "vault", label: "서랍 보관함", icon: "archive" as const, onClick: () => setView("vault") },
     { key: "gallery", label: "미디어", icon: "image" as const, onClick: () => setView("gallery") },
     { key: "calendar", label: "일정", icon: "timer" as const, onClick: () => setView("calendar") },
@@ -3573,6 +4819,12 @@ export function ChatWidget({
       icon: "book" as const,
       onClick: () => void exportConversation("exam"),
     },
+    {
+      key: "sound",
+      label: soundMuted ? "알림음 켜기" : "알림음 끄기",
+      icon: (soundMuted ? "volumeOff" : "volume") as "volume" | "volumeOff",
+      onClick: toggleSoundMute,
+    },
     ...(activeConversation
       ? [
           {
@@ -3586,7 +4838,7 @@ export function ChatWidget({
     { key: "manage", label: "방 관리", icon: "friends" as const, onClick: () => setView("manage") },
   ];
 
-  const expandToggleButton = (
+  const expandToggleButton = !isFullscreen ? (
     <button
       type="button"
       onClick={toggleExpanded}
@@ -3596,6 +4848,27 @@ export function ChatWidget({
     >
       <ChatGlyph name={expanded ? "collapse" : "expand"} />
     </button>
+  ) : null;
+
+  const fullscreenLinkButton = !isFullscreen ? (
+    <Link
+      href="/chat"
+      onClick={() => setOpen(false)}
+      aria-label="전체 화면 메신저로 열기"
+      title="전체 화면 메신저 (/chat)"
+      className="chat-icon-button chat-focus"
+    >
+      <ChatGlyph name="fullscreen" />
+    </Link>
+  ) : (
+    <Link
+      href="/"
+      aria-label="봄기출 홈으로 돌아가기"
+      title="봄기출 홈으로"
+      className="chat-pill-btn chat-pill-btn--ghost chat-focus"
+    >
+      홈
+    </Link>
   );
 
   const hubTopChrome = (
@@ -3635,8 +4908,9 @@ export function ChatWidget({
               </button>
             ) : null}
             <OverflowMenu items={hubOverflowItems} />
+            {!splitMode ? fullscreenLinkButton : null}
             {!splitMode ? expandToggleButton : null}
-            {!splitMode ? (
+            {!splitMode && !isFullscreen ? (
               <button
                 type="button"
                 onClick={() => setOpen(false)}
@@ -3683,10 +4957,12 @@ export function ChatWidget({
 
   const inboxBody = (
     <div className="chat-inbox flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="chat-list-filters" role="group" aria-label="대화 필터">
+      <div className="chat-list-filters" role="group" aria-label="대화 폴더 필터">
         {(
           [
             ["all", "전체"],
+            ["dm", "1:1"],
+            ["topic", "스터디방"],
             ["unread", "안 읽음"],
             ["mention", "멘션"],
             ["archived", "보관"],
@@ -3716,6 +4992,7 @@ export function ChatWidget({
               conversation.otherUser && onlineById.has(conversation.otherUser.id),
             );
             const isSelected = splitMode && activeConversation?.id === conversation.id && view === "thread";
+            const savedDraft = draftsByRoom[conversation.id];
             return (
               <button
                 key={conversation.id}
@@ -3768,7 +5045,14 @@ export function ChatWidget({
                     ) : null}
                   </div>
                   <p className="chat-conversation-preview truncate font-display">
-                    {messagePreview(conversation.lastMessage)}
+                    {savedDraft ? (
+                      <>
+                        <span className="mr-1 font-bold text-[var(--chat-danger)]">[임시저장]</span>
+                        {savedDraft}
+                      </>
+                    ) : (
+                      messagePreview(conversation.lastMessage)
+                    )}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
@@ -3962,6 +5246,79 @@ export function ChatWidget({
 
       {!searchQuery.trim() ? (
         <>
+          <section aria-label="내 프로필" className="chat-my-profile-card">
+            <Avatar
+              nickname={user.nickname}
+              url={user.avatar_url}
+              size="lg"
+              online
+              onOpen={() => setProfileId(user.id)}
+            />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <p className="truncate font-display text-[14.5px] font-bold text-ink">
+                  {user.nickname}
+                </p>
+                <span className="chat-inline-tag">나</span>
+              </div>
+              {editingMyStatus ? (
+                <form
+                  className="mt-1.5 flex items-center gap-1.5"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void saveMyStatusMessage();
+                  }}
+                >
+                  <input
+                    autoFocus
+                    value={myStatusDraft}
+                    onChange={(e) => setMyStatusDraft(e.target.value)}
+                    maxLength={80}
+                    placeholder="오늘의 공부 다짐이나 상태…"
+                    className="min-w-0 flex-1 px-2.5 py-1 text-[12px]"
+                  />
+                  <button type="submit" className="chat-pill-btn chat-pill-btn--primary">
+                    저장
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingMyStatus(false);
+                      setMyStatusDraft(myStatusMessage);
+                    }}
+                    className="chat-pill-btn chat-pill-btn--ghost"
+                  >
+                    취소
+                  </button>
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMyStatusDraft(myStatusMessage);
+                    setEditingMyStatus(true);
+                  }}
+                  className="mt-0.5 block max-w-full truncate text-left text-[12px] text-fog hover:text-[var(--chat-accent-strong)]"
+                >
+                  {myStatusMessage || "상태 메시지 입력하기 · 오늘의 목표를 적어보세요"}
+                </button>
+              )}
+            </div>
+            {!editingMyStatus ? (
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => void openSelfChat()}
+                  className="chat-pill-btn chat-pill-btn--soft chat-focus"
+                  title="나와의 채팅 열기"
+                >
+                  <ChatGlyph name="note" />
+                  메모
+                </button>
+              </div>
+            ) : null}
+          </section>
+
           <section aria-label="지금 접속 중">
             <div className="chat-section-head">
               <span className="chat-section-head__title">
@@ -4034,7 +5391,13 @@ export function ChatWidget({
                       />
                       <div className="min-w-0 flex-1">
                         <p className="chat-person-card__name">{profile.nickname}</p>
-                        {online ? <p className="chat-person-card__status">접속 중</p> : null}
+                        {profile.status_message ? (
+                          <p className="truncate text-[11.5px] text-fog">
+                            {profile.status_message}
+                          </p>
+                        ) : online ? (
+                          <p className="chat-person-card__status">접속 중</p>
+                        ) : null}
                       </div>
                       <button
                         type="button"
@@ -4237,6 +5600,26 @@ export function ChatWidget({
           <div className="chat-header__utilities">
             {view === "thread" ? (
               <>
+                <button
+                  type="button"
+                  onClick={() => setInlineSearchOpen((v) => !v)}
+                  aria-label="대화 내 검색"
+                  title="대화 내 검색 (⌘F)"
+                  className={`chat-icon-button chat-focus ${inlineSearchOpen ? "is-on" : ""}`}
+                >
+                  <ChatGlyph name="search" />
+                </button>
+                {splitMode ? (
+                  <button
+                    type="button"
+                    onClick={() => setInfoPanelOpen((v) => !v)}
+                    aria-label="방 정보 패널 열기/닫기"
+                    title="방 정보 · 미디어 · 서랍"
+                    className={`chat-icon-button chat-focus ${infoPanelOpen ? "is-on" : ""}`}
+                  >
+                    <ChatGlyph name="info" />
+                  </button>
+                ) : null}
                 <ChatHeaderAction onClick={() => void doCheckin()} primary>
                   <ChatGlyph name="check" className="h-3.5 w-3.5" />
                   인증
@@ -4244,15 +5627,18 @@ export function ChatWidget({
                 <OverflowMenu items={threadOverflowItems} />
               </>
             ) : null}
+            {fullscreenLinkButton}
             {expandToggleButton}
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="chat-icon-button chat-close chat-focus"
-              aria-label="닫기"
-            >
-              <ChatGlyph name="close" />
-            </button>
+            {!isFullscreen ? (
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="chat-icon-button chat-close chat-focus"
+                aria-label="닫기"
+              >
+                <ChatGlyph name="close" />
+              </button>
+            ) : null}
           </div>
         </div>
       </div>
@@ -4758,11 +6144,22 @@ export function ChatWidget({
           </div>
           <button
             type="button"
+            onClick={toggleSoundMute}
+            className="chat-card chat-focus flex w-full items-center justify-between px-4 py-3.5 text-[13.5px] font-semibold text-ink hover:border-[var(--chat-accent-ring)]"
+          >
+            <span className="flex items-center gap-2">
+              <ChatGlyph name={soundMuted ? "volumeOff" : "volume"} className="h-4 w-4 text-[var(--chat-accent)]" />
+              새 메시지 알림음
+            </span>
+            <span className="chat-inline-tag">{soundMuted ? "꺼짐" : "켜짐"}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => void requestDesktopNotifications()}
             className="chat-card chat-focus flex w-full items-center justify-center gap-2 py-3.5 text-[13.5px] font-semibold text-ink hover:border-[var(--chat-accent-ring)]"
           >
             <ChatGlyph name="bell" className="h-4 w-4 text-[var(--chat-accent)]" />
-            새 메시지 알림 켜기
+            브라우저 알림 켜기
           </button>
         </div>
       ) : null}
@@ -4898,6 +6295,30 @@ export function ChatWidget({
             </div>
           ) : null}
 
+          {inlineSearchOpen ? (
+            <ChatThreadSearchBar
+              query={inlineSearchQuery}
+              onChange={(val) => {
+                setInlineSearchQuery(val);
+                setInlineSearchIdx(0);
+              }}
+              matchCount={inlineSearchMatches.length}
+              activeIndex={
+                inlineSearchMatches.length > 0
+                  ? ((inlineSearchIdx % inlineSearchMatches.length) + inlineSearchMatches.length) %
+                    inlineSearchMatches.length
+                  : 0
+              }
+              onPrev={() => setInlineSearchIdx((i) => i - 1)}
+              onNext={() => setInlineSearchIdx((i) => i + 1)}
+              onClose={() => {
+                setInlineSearchOpen(false);
+                setInlineSearchQuery("");
+                setInlineSearchIdx(0);
+              }}
+            />
+          ) : null}
+
           <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
             <div
               ref={threadScrollRef}
@@ -4907,9 +6328,25 @@ export function ChatWidget({
                 isNearBottomRef.current = nearBottom;
                 setShowScrollDown(!nearBottom);
                 if (nearBottom && incomingWhileScrolled > 0) setIncomingWhileScrolled(0);
+                if (el.scrollTop < 120 && hasOlderMessages && !loadingOlderRef.current) {
+                  void loadOlderMessages();
+                }
               }}
               className="chat-scroll-body flex-1 overflow-y-auto px-4 py-4"
             >
+              {loadingOlder ? (
+                <p className="mb-3 text-center text-[11.5px] text-fog">이전 메시지 불러오는 중…</p>
+              ) : hasOlderMessages && !loading ? (
+                <div className="mb-3 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => void loadOlderMessages()}
+                    className="chat-pill-btn chat-pill-btn--ghost text-[11px]"
+                  >
+                    이전 메시지 더 보기
+                  </button>
+                </div>
+              ) : null}
               {activeConversation?.isGroup ? (
                 <p className="mb-2 text-center text-[11px] text-fog">
                   {activeConversation.members.map((member) => member.nickname).join(" · ")}
@@ -4942,6 +6379,26 @@ export function ChatWidget({
                     !showDateDivider && !showUnreadDivider && isGroupable(prev, message, curDay === prevDay);
                   const groupedWithNext = isGroupable(message, next, curDay === nextDay);
 
+                  const otherMembersCount = Math.max(
+                    0,
+                    (activeConversation?.members.length ?? 1) - 1,
+                  );
+                  const readCount =
+                    message.sender_id === user.id
+                      ? (activeConversation?.members.filter(
+                          (member) =>
+                            member.id !== user.id &&
+                            Boolean(
+                              member.last_read_at &&
+                                member.last_read_at >= message.created_at,
+                            ),
+                        ).length ?? 0)
+                      : 0;
+                  const unreadByCount =
+                    message.sender_id === user.id && !activeConversation?.isSelf
+                      ? Math.max(0, otherMembersCount - readCount)
+                      : 0;
+
                   return (
                     <div key={message.id}>
                       {showDateDivider ? (
@@ -4957,22 +6414,23 @@ export function ChatWidget({
                       <MessageBubble
                         message={message}
                         isMine={message.sender_id === user.id}
-                        nowMs={nowMs}
                         groupedWithPrev={groupedWithPrev}
                         groupedWithNext={groupedWithNext}
-                        onPreviewImage={(src, name) => setLightbox({ src, name })}
-                        readCount={
-                          message.sender_id === user.id
-                            ? (activeConversation?.members.filter(
-                                (member) =>
-                                  member.id !== user.id &&
-                                  Boolean(
-                                    member.last_read_at &&
-                                      member.last_read_at >= message.created_at,
-                                  ),
-                              ).length ?? 0)
-                            : 0
-                        }
+                        onPreviewImage={openLightboxForSrc}
+                        readCount={readCount}
+                        unreadByCount={unreadByCount}
+                        highlighted={highlightedMsgId === message.id}
+                        searchQuery={inlineSearchOpen ? inlineSearchQuery : ""}
+                        selectMode={selectMode}
+                        selected={selectedMsgIds.includes(message.id)}
+                        onToggleSelect={() => toggleSelectMessage(message.id)}
+                        onJumpToMessage={jumpToMessage}
+                        onRetry={() => void retryOptimisticMessage(message)}
+                        onRemoveFailed={() => removeFailedMessage(message.id)}
+                        onOpenContextMenu={(event) => {
+                          event.preventDefault();
+                          setContextMenu({ x: event.clientX, y: event.clientY, message });
+                        }}
                         readMembers={
                           message.sender_id === user.id && activeConversation?.isGroup
                             ? activeConversation.members
@@ -5088,27 +6546,83 @@ export function ChatWidget({
             ) : null}
           </div>
 
-          <form
-            className="chat-glass-composer"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void sendMessage();
-            }}
-          >
-            {activeTypingNames.length > 0 ? (
-              <div className="mb-2 flex items-center">
-                <span className="chat-typing-indicator">
-                  <span className="chat-typing-dots" aria-hidden="true">
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                  <span>
-                    {activeTypingNames.slice(0, 2).join(", ")}님이 입력 중
-                  </span>
-                </span>
+          {selectMode ? (
+            <div className="chat-select-bar" role="toolbar" aria-label="선택된 메시지 작업">
+              <span className="text-[12.5px] font-bold text-ink">
+                {selectedMsgIds.length}개 선택
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={selectedMsgIds.length === 0}
+                  onClick={() => void copySelectedMessages()}
+                  className="chat-pill-btn chat-pill-btn--ghost chat-focus"
+                >
+                  <ChatGlyph name="copy" />
+                  복사
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedMsgIds.length === 0}
+                  onClick={forwardSelectedMessages}
+                  className="chat-pill-btn chat-pill-btn--soft chat-focus"
+                >
+                  <ChatGlyph name="forward" />
+                  전달
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedMsgIds.length === 0}
+                  onClick={() => void bookmarkSelectedMessages()}
+                  className="chat-pill-btn chat-pill-btn--ghost chat-focus"
+                >
+                  <ChatGlyph name="bookmark" />
+                  북마크
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedMsgIds.length === 0}
+                  onClick={() => void deleteSelectedMessages()}
+                  className="chat-pill-btn chat-pill-btn--ghost text-[var(--chat-danger)] chat-focus"
+                >
+                  삭제
+                </button>
+                <button
+                  type="button"
+                  onClick={exitSelectMode}
+                  className="chat-pill-btn chat-pill-btn--primary chat-focus"
+                >
+                  완료
+                </button>
               </div>
-            ) : null}
+            </div>
+          ) : (
+            <form
+              className="chat-glass-composer relative"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void sendMessage();
+              }}
+            >
+              <TypingIndicatorPill typingUsers={typingUsers} />
+
+              {uploadProgress ? (
+                <div className="chat-upload-bar">
+                  <span>
+                    파일 업로드 중 {uploadProgress.current} / {uploadProgress.total}
+                  </span>
+                  <div className="chat-upload-bar__track">
+                    <div
+                      className="chat-upload-bar__fill"
+                      style={{
+                        width: `${Math.round(
+                          (uploadProgress.current / Math.max(1, uploadProgress.total)) * 100,
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              ) : null}
 
             {currentExamContext && shareMode === "none" && !channelPostBlocked ? (
               <button
@@ -5144,7 +6658,7 @@ export function ChatWidget({
                     key={member.id}
                     type="button"
                     onClick={() => {
-                      setDraft((prev) =>
+                      updateDraftForActiveRoom((prev) =>
                         prev.replace(/(^|\s)@[^\s@]*$/u, `$1@${member.nickname} `),
                       );
                       composerTextareaRef.current?.focus();
@@ -5382,7 +6896,9 @@ export function ChatWidget({
                           setShareExamId(hit.examId);
                           setShareStem(hit.stem);
                           setShareMeta(`${subjectLabel}|${hit.year}|${hit.questionNo}`);
-                          setDraft((prev) => prev.replace(/^@기출(?:\s+.*)?$/u, "").trimStart());
+                          updateDraftForActiveRoom((prev) =>
+                            prev.replace(/^@기출(?:\s+.*)?$/u, "").trimStart(),
+                          );
                           setGichulHits([]);
                           notify(
                             `${subjectLabel} ${hit.year}년 ${hit.questionNo}번 선택`,
@@ -5450,6 +6966,59 @@ export function ChatWidget({
               </div>
             ) : null}
 
+            {emojiPickerOpen ? (
+              <ChatEmojiPicker
+                onInsertEmoji={(emoji) => {
+                  updateDraftForActiveRoom((prev) => `${prev}${emoji}`);
+                  composerTextareaRef.current?.focus();
+                }}
+                onSendSticker={(text) => {
+                  void sendMessage({ overrideContent: text });
+                }}
+                onClose={() => setEmojiPickerOpen(false)}
+              />
+            ) : null}
+
+            {sendMenuOpen ? (
+              <div className="chat-send-menu" role="dialog" aria-label="전송 옵션">
+                <button
+                  type="button"
+                  disabled={!draft.trim() && !selectedFiles.length && shareMode === "none"}
+                  onClick={() => void sendMessage({ silent: true })}
+                  className="chat-menu-item disabled:opacity-45"
+                >
+                  <ChatGlyph name="mute" className="h-4 w-4 text-[var(--chat-accent)]" />
+                  <span>
+                    <b className="block text-[12.5px] font-semibold">조용히 보내기</b>
+                    <small className="text-[11px] text-fog">상대 알림음 없이 전송</small>
+                  </span>
+                </button>
+                <div className="mt-1.5 border-t border-[var(--chat-border)] px-2 pt-2">
+                  <p className="mb-1.5 flex items-center gap-1 text-[11px] font-semibold text-smoke">
+                    <ChatGlyph name="clock" className="h-3.5 w-3.5 text-[var(--chat-accent)]" />
+                    예약 전송
+                  </p>
+                  <input
+                    type="datetime-local"
+                    value={scheduledForInput}
+                    onChange={(e) => setScheduledForInput(e.target.value)}
+                    className="w-full px-2.5 py-1.5 text-[12px]"
+                  />
+                  <button
+                    type="button"
+                    disabled={
+                      !scheduledForInput ||
+                      (!draft.trim() && !selectedFiles.length && shareMode === "none")
+                    }
+                    onClick={() => void sendMessage({ scheduledFor: scheduledForInput })}
+                    className="chat-primary chat-focus mt-2 min-h-[34px] w-full text-[12px]"
+                  >
+                    예약 등록하기
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
             <div className="chat-compose-capsule">
               <button
                 type="button"
@@ -5474,7 +7043,7 @@ export function ChatWidget({
               <textarea
                 ref={composerTextareaRef}
                 value={draft}
-                onChange={(event) => setDraft(event.target.value)}
+                onChange={(event) => updateDraftForActiveRoom(event.target.value)}
                 onPaste={handleComposerPaste}
                 rows={1}
                 placeholder={
@@ -5494,6 +7063,34 @@ export function ChatWidget({
                   }
                 }}
               />
+              {!channelPostBlocked && !recording ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSendMenuOpen(false);
+                      setEmojiPickerOpen((v) => !v);
+                    }}
+                    aria-label="이모지 및 학습 스티커"
+                    title="이모지 · 학습 스티커"
+                    className={`chat-compose-tool chat-focus ${emojiPickerOpen ? "is-on" : ""}`}
+                  >
+                    <ChatGlyph name="smile" className="h-[18px] w-[18px]" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmojiPickerOpen(false);
+                      setSendMenuOpen((v) => !v);
+                    }}
+                    aria-label="예약·무음 전송 옵션"
+                    title="예약 · 조용히 보내기"
+                    className={`chat-compose-tool chat-focus ${sendMenuOpen ? "is-on" : ""}`}
+                  >
+                    <ChatGlyph name="clock" className="h-[17px] w-[17px]" />
+                  </button>
+                </>
+              ) : null}
               <button
                 type="submit"
                 aria-label={preparingFiles ? "준비 중" : sending ? "전송 중" : "전송"}
@@ -5510,6 +7107,7 @@ export function ChatWidget({
               </button>
             </div>
           </form>
+          )}
         </div>
       ) : null}
     </>
@@ -5517,50 +7115,65 @@ export function ChatWidget({
 
   return (
     <>
-      {!open && activeTimer && activeTimerLeftSec > 0 ? (
-        <div className="chat-mini-timer" role="status" aria-label="진행 중인 스터디 타이머">
+      {!isFullscreen && !open && activeTimer ? (
+        <MiniTimerPill
+          timer={activeTimer}
+          onOpen={() => {
+            setOpen(true);
+            const existing = conversations.find((c) => c.id === activeTimer.conversationId);
+            if (existing) void openThread(existing);
+          }}
+          onDismiss={() => persistActiveTimer(null)}
+        />
+      ) : null}
+
+      {!isFullscreen && !open && incomingToast ? (
+        <div className="chat-incoming-toast" role="status">
           <button
             type="button"
             onClick={() => {
+              const target = conversations.find((c) => c.id === incomingToast.conversationId);
+              setIncomingToast(null);
               setOpen(true);
-              const existing = conversations.find((c) => c.id === activeTimer.conversationId);
-              if (existing) void openThread(existing);
+              if (target) void openThread(target);
             }}
-            className="chat-focus flex items-center gap-2 rounded-full pr-1"
+            className="min-w-0 flex-1 text-left"
           >
-            <i className="chat-live-dot" aria-hidden="true" />
-            <ChatGlyph name="timer" className="h-4 w-4 text-[var(--chat-accent)]" />
-            <span className="chat-mini-timer__time">
-              {timerMm}:{timerSs}
-            </span>
-            <span className="chat-mini-timer__label">{activeTimer.label}</span>
+            <p className="truncate text-[12px] font-bold text-ink">{incomingToast.title}</p>
+            <p className="truncate text-[11.5px] text-smoke">{incomingToast.body}</p>
           </button>
           <button
             type="button"
-            onClick={() => persistActiveTimer(null)}
-            aria-label="미니 타이머 닫기"
-            className="chat-focus flex h-6 w-6 items-center justify-center rounded-full text-fog hover:bg-[var(--chat-surface-soft)] hover:text-ink"
+            onClick={() => setIncomingToast(null)}
+            aria-label="알림 닫기"
+            className="chat-focus flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-fog hover:bg-[var(--chat-surface-soft)] hover:text-ink"
           >
             <ChatGlyph name="close" className="h-3.5 w-3.5" />
           </button>
         </div>
       ) : null}
 
-      <BrandChatFab
-        onClick={() => setOpen((value) => !value)}
-        badge={
-          unreadTotal > 0 ? (
-            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#ef4444] px-1 font-display text-[10px] font-bold text-paper shadow-sm">
-              {unreadTotal > 9 ? "9+" : unreadTotal}
-            </span>
-          ) : null
-        }
-      />
+      {!isFullscreen ? (
+        <BrandChatFab
+          onClick={() => setOpen((value) => !value)}
+          badge={
+            unreadTotal > 0 ? (
+              <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#ef4444] px-1 font-display text-[10px] font-bold text-paper shadow-sm">
+                {unreadTotal > 9 ? "9+" : unreadTotal}
+              </span>
+            ) : null
+          }
+        />
+      ) : null}
 
       {open ? (
         <div
-          className={`chat-panel chat-panel-enter fixed inset-0 z-[60] flex flex-col overflow-hidden sm:inset-auto sm:bottom-24 sm:right-5 sm:h-[min(84dvh,780px)] sm:w-[min(94vw,720px)] sm:rounded-[28px] ${
-            splitMode ? "is-expanded" : ""
+          className={`chat-panel flex flex-col overflow-hidden ${
+            isFullscreen
+              ? "is-fullscreen relative h-full w-full"
+              : `chat-panel-enter fixed inset-0 z-[60] sm:inset-auto sm:bottom-24 sm:right-5 sm:h-[min(84dvh,780px)] sm:w-[min(94vw,720px)] sm:rounded-[28px] ${
+                  splitMode ? "is-expanded" : ""
+                }`
           }`}
           data-chat-view={view}
           role="region"
@@ -5570,10 +7183,12 @@ export function ChatWidget({
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           onTouchStart={(event) => {
+            if (isFullscreen) return;
             const touch = event.touches[0];
             swipeStartRef.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
           }}
           onTouchEnd={(event) => {
+            if (isFullscreen) return;
             const start = swipeStartRef.current;
             const touch = event.changedTouches[0];
             swipeStartRef.current = null;
@@ -5629,15 +7244,18 @@ export function ChatWidget({
                             <h2 className="truncate font-display">봄기출 라운지</h2>
                           </div>
                           <div className="chat-header__utilities">
+                            {fullscreenLinkButton}
                             {expandToggleButton}
-                            <button
-                              type="button"
-                              onClick={() => setOpen(false)}
-                              className="chat-icon-button chat-close chat-focus"
-                              aria-label="닫기"
-                            >
-                              <ChatGlyph name="close" />
-                            </button>
+                            {!isFullscreen ? (
+                              <button
+                                type="button"
+                                onClick={() => setOpen(false)}
+                                className="chat-icon-button chat-close chat-focus"
+                                aria-label="닫기"
+                              >
+                                <ChatGlyph name="close" />
+                              </button>
+                            ) : null}
                           </div>
                         </div>
                       </div>
@@ -5658,6 +7276,22 @@ export function ChatWidget({
                   </>
                 )}
               </main>
+              {infoPanelOpen &&
+              activeConversation &&
+              (view === "thread" || view === "thread-detail") ? (
+                <ChatRightInfoPanel
+                  conversation={activeConversation}
+                  onlineIds={onlineIdsSet}
+                  pinnedList={pinnedList}
+                  onClose={() => setInfoPanelOpen(false)}
+                  onOpenProfile={(id) => setProfileId(id)}
+                  onJumpMessage={(id) => jumpToMessage(id)}
+                  onToggleMute={() => void toggleMute(activeConversation)}
+                  onToggleArchive={() => void toggleArchive(activeConversation)}
+                  onOpenStudy={() => setView("study")}
+                  onOpenManage={() => setView("manage")}
+                />
+              ) : null}
             </div>
           ) : (
             <>
@@ -5671,7 +7305,131 @@ export function ChatWidget({
         </div>
       ) : null}
 
-      {lightbox ? (
+      {contextMenu ? (
+        <div
+          className="chat-context-menu"
+          style={{
+            left: Math.min(contextMenu.x, typeof window !== "undefined" ? window.innerWidth - 196 : contextMenu.x),
+            top: Math.min(contextMenu.y, typeof window !== "undefined" ? window.innerHeight - 280 : contextMenu.y),
+          }}
+          role="menu"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            className="chat-menu-item"
+            onClick={() => {
+              void navigator.clipboard
+                ?.writeText(contextMenu.message.content || "")
+                .then(() => notify("메시지를 복사했어요.", "success"));
+              setContextMenu(null);
+            }}
+          >
+            <ChatGlyph name="copy" className="h-4 w-4 text-smoke" />
+            복사
+          </button>
+          <button
+            type="button"
+            className="chat-menu-item"
+            onClick={() => {
+              const m = contextMenu.message;
+              setReplyTo(m);
+              setThreadRoot(
+                m.thread_root_id ? messages.find((x) => x.id === m.thread_root_id) ?? m : m,
+              );
+              setContextMenu(null);
+            }}
+          >
+            <ChatGlyph name="reply" className="h-4 w-4 text-smoke" />
+            답장
+          </button>
+          <button
+            type="button"
+            className="chat-menu-item"
+            onClick={() => {
+              setSheet({ type: "forward", message: contextMenu.message });
+              setContextMenu(null);
+            }}
+          >
+            <ChatGlyph name="forward" className="h-4 w-4 text-smoke" />
+            전달
+          </button>
+          <button
+            type="button"
+            className="chat-menu-item"
+            onClick={() => {
+              void toggleBookmark(contextMenu.message);
+              setContextMenu(null);
+            }}
+          >
+            <ChatGlyph name="bookmark" className="h-4 w-4 text-smoke" />
+            {contextMenu.message.bookmarked ? "북마크 해제" : "북마크"}
+          </button>
+          <button
+            type="button"
+            className="chat-menu-item"
+            onClick={() => {
+              void pinMessage(contextMenu.message);
+              setContextMenu(null);
+            }}
+          >
+            <ChatGlyph name="pin" className="h-4 w-4 text-smoke" />
+            고정 / 해제
+          </button>
+          <button
+            type="button"
+            className="chat-menu-item"
+            onClick={() => {
+              setSelectMode(true);
+              setSelectedMsgIds([contextMenu.message.id]);
+              setContextMenu(null);
+            }}
+          >
+            <ChatGlyph name="checkSquare" className="h-4 w-4 text-smoke" />
+            다중 선택
+          </button>
+          {contextMenu.message.sender_id === user.id ? (
+            <>
+              <button
+                type="button"
+                className="chat-menu-item"
+                onClick={() => {
+                  void editMessage(contextMenu.message);
+                  setContextMenu(null);
+                }}
+              >
+                <ChatGlyph name="note" className="h-4 w-4 text-smoke" />
+                수정
+              </button>
+              <button
+                type="button"
+                className="chat-menu-item text-[var(--chat-danger)]"
+                onClick={() => {
+                  void deleteMessage(contextMenu.message);
+                  setContextMenu(null);
+                }}
+              >
+                <ChatGlyph name="close" className="h-4 w-4" />
+                삭제
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="chat-menu-item text-[var(--chat-danger)]"
+              onClick={() => {
+                void reportMessage(contextMenu.message);
+                setContextMenu(null);
+              }}
+            >
+              <ChatGlyph name="mute" className="h-4 w-4" />
+              신고
+            </button>
+          )}
+        </div>
+      ) : null}
+
+      {lightbox && lightbox.items[lightbox.index] ? (
         <div
           className="chat-lightbox"
           role="dialog"
@@ -5679,19 +7437,61 @@ export function ChatWidget({
           aria-label="이미지 확대 보기"
           onClick={() => setLightbox(null)}
         >
+          {lightbox.items.length > 1 ? (
+            <>
+              <button
+                type="button"
+                aria-label="이전 이미지"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightbox((cur) =>
+                    cur
+                      ? {
+                          ...cur,
+                          index: (cur.index - 1 + cur.items.length) % cur.items.length,
+                        }
+                      : null,
+                  );
+                }}
+                className="chat-lightbox__nav is-prev chat-focus"
+              >
+                <ChatGlyph name="back" className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                aria-label="다음 이미지"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightbox((cur) =>
+                    cur ? { ...cur, index: (cur.index + 1) % cur.items.length } : null,
+                  );
+                }}
+                className="chat-lightbox__nav is-next chat-focus"
+              >
+                <ChatGlyph name="arrowRight" className="h-5 w-5" />
+              </button>
+            </>
+          ) : null}
           <img
-            src={lightbox.src}
-            alt={lightbox.name || "첨부 이미지"}
+            src={lightbox.items[lightbox.index].src}
+            alt={lightbox.items[lightbox.index].name || "첨부 이미지"}
             className="chat-lightbox__img"
             onClick={(event) => event.stopPropagation()}
           />
           <div className="chat-lightbox__bar" onClick={(event) => event.stopPropagation()}>
-            <span className="max-w-[220px] truncate">{lightbox.name || "이미지"}</span>
+            {lightbox.items.length > 1 ? (
+              <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-bold tabular-nums">
+                {lightbox.index + 1} / {lightbox.items.length}
+              </span>
+            ) : null}
+            <span className="max-w-[200px] truncate">
+              {lightbox.items[lightbox.index].name || "이미지"}
+            </span>
             <a
-              href={lightbox.src}
+              href={lightbox.items[lightbox.index].src}
               target="_blank"
               rel="noreferrer"
-              download={lightbox.name}
+              download={lightbox.items[lightbox.index].name}
               className="chat-focus inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-[12px] font-semibold text-white hover:bg-white/25"
             >
               <ChatGlyph name="download" className="h-3.5 w-3.5" />
@@ -5892,6 +7692,27 @@ export function ChatWidget({
                   key={c.id}
                   type="button"
                   onClick={() => void forwardMessage(sheet.message, c.id)}
+                  className="flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left hover:bg-[var(--chat-accent-soft)]"
+                >
+                  <Avatar nickname={c.title} url={c.avatar_url} size="sm" />
+                  <span className="truncate text-[13.5px] font-semibold text-ink">{c.title}</span>
+                </button>
+              ))}
+          </div>
+        </ChatSheet>
+      ) : null}
+      {sheet?.type === "bulk-forward" ? (
+        <ChatSheet title={`메시지 ${sheet.messages.length}개 전달`} onClose={() => setSheet(null)}>
+          <p className="chat-meta mb-2.5">전달할 대화를 고르세요.</p>
+          <div className="max-h-72 space-y-1.5 overflow-y-auto">
+            {conversations
+              .filter((c) => c.id !== activeConversation?.id)
+              .slice(0, 40)
+              .map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => void executeBulkForward(sheet.messages, c.id)}
                   className="flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left hover:bg-[var(--chat-accent-soft)]"
                 >
                   <Avatar nickname={c.title} url={c.avatar_url} size="sm" />

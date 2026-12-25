@@ -232,15 +232,31 @@ export function WrongShareBubble({
   );
 }
 
+function useCountdownNow(endsAt?: string | null, stopped?: boolean) {
+  const [tick, setTick] = useState(() => Date.now());
+  const endsMs = endsAt ? new Date(endsAt).getTime() : 0;
+  const active = Boolean(!stopped && endsMs > tick);
+
+  useEffect(() => {
+    if (!active) return;
+    const id = window.setInterval(() => setTick(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [active]);
+
+  return tick;
+}
+
 export function TimerBubble({
   payload,
   nowMs,
 }: {
   payload: TimerPayload;
-  nowMs: number;
+  nowMs?: number;
 }) {
+  const liveNow = useCountdownNow(payload.endsAt, payload.ended);
+  const currentMs = nowMs ?? liveNow;
   const ends = new Date(payload.endsAt).getTime();
-  const left = Math.max(0, Math.floor((ends - nowMs) / 1000));
+  const left = Math.max(0, Math.floor((ends - currentMs) / 1000));
   const mm = String(Math.floor(left / 60)).padStart(2, "0");
   const ss = String(left % 60).padStart(2, "0");
   const done = payload.ended || left <= 0;
@@ -272,18 +288,20 @@ export function PollBubble({
   disabled?: boolean;
   nowMs?: number;
 }) {
+  const liveNow = useCountdownNow(payload.dueAt, payload.closed);
+  const currentMs = nowMs ?? liveNow;
   const total = Object.values(tallies).reduce((a, b) => a + b, 0) || 0;
   const dueMs = payload.dueAt ? new Date(payload.dueAt).getTime() : null;
-  const closed = payload.closed || (dueMs != null && nowMs != null && dueMs <= nowMs);
+  const closed = payload.closed || (dueMs != null && dueMs <= currentMs);
   const reveal =
     Boolean(payload.correctKey) &&
     (closed ||
       (payload.revealMode === "on_vote" && Boolean(myVote)) ||
       (payload.isQuiz && closed));
   const leftLabel =
-    dueMs && nowMs && !closed
+    dueMs && !closed
       ? (() => {
-          const s = Math.max(0, Math.floor((dueMs - nowMs) / 1000));
+          const s = Math.max(0, Math.floor((dueMs - currentMs) / 1000));
           const m = Math.floor(s / 60);
           return m >= 60
             ? `${Math.floor(m / 60)}시간 ${m % 60}분 남음`
@@ -637,12 +655,14 @@ export function LiveSessionBubble({
   onJoin,
 }: {
   payload: LiveSessionPayload;
-  nowMs: number;
+  nowMs?: number;
   mine?: boolean;
   onJoin?: () => void;
 }) {
+  const liveNow = useCountdownNow(payload.endsAt, payload.status === "ended");
+  const currentMs = nowMs ?? liveNow;
   const ends = new Date(payload.endsAt).getTime();
-  const left = Math.max(0, Math.floor((ends - nowMs) / 1000));
+  const left = Math.max(0, Math.floor((ends - currentMs) / 1000));
   const done = payload.status === "ended" || left <= 0;
   const mm = String(Math.floor(left / 60)).padStart(2, "0");
   const ss = String(left % 60).padStart(2, "0");

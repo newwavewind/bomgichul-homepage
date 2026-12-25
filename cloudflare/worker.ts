@@ -420,6 +420,15 @@ function mark(response: Response, cacheState: string): Response {
   marked.headers.set("X-Bomgichul-Cache", cacheState);
   // Next 내부 머리(미들웨어가 넘긴 쿠키 사본). Vercel 은 밖으로 내지 않는다.
   marked.headers.delete("x-middleware-set-cookie");
+  const contentType = marked.headers.get("content-type") ?? "";
+  const cacheControl = marked.headers.get("cache-control") ?? "";
+  if (
+    contentType.includes("text/html") &&
+    /\bs-maxage=/.test(cacheControl) &&
+    !/\b(?:no-cache|no-store|private)\b/i.test(cacheControl)
+  ) {
+    marked.headers.set("cache-control", "public, max-age=0, must-revalidate");
+  }
   return marked;
 }
 

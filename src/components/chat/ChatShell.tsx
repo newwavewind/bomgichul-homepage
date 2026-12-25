@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ComponentProps } from "react";
+import { usePathname } from "next/navigation";
 import { ChatWidget } from "@/components/chat/ChatWidget";
 import { GuestChatWidget } from "@/components/chat/GuestChatWidget";
 import { ChatGlyph } from "@/components/chat/ChatUiKit";
@@ -29,6 +30,7 @@ function ChatFabPlaceholder() {
  * 응답 전에는 FAB 자리만 먼저 두어 구석이 텅 비었다가 뜨는 느낌을 줄인다.
  */
 export function ChatShell() {
+  const pathname = usePathname();
   const [state, setState] = useState<
     | { status: "pending" }
     | { status: "guest" }
@@ -76,6 +78,7 @@ export function ChatShell() {
     return () => window.removeEventListener("bomgichul:open-chat", onOpen);
   }, []);
 
+  if (pathname === "/chat" || pathname?.startsWith("/chat/")) return null;
   if (state.status === "pending") return <ChatFabPlaceholder />;
   if (state.status === "guest")
     return <GuestChatWidget forceOpen={forceOpen} openNonce={openNonce} />;

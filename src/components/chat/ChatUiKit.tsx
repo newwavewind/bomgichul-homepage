@@ -37,7 +37,17 @@ export type ChatGlyphName =
   | "expand"
   | "collapse"
   | "arrowDown"
-  | "download";
+  | "download"
+  | "smile"
+  | "fullscreen"
+  | "info"
+  | "clock"
+  | "copy"
+  | "checkSquare"
+  | "volume"
+  | "volumeOff"
+  | "externalLink"
+  | "forward";
 
 export function ChatGlyph({
   name,
@@ -221,6 +231,67 @@ export function ChatGlyph({
       <>
         <path d="M10 3.5v9m0 0-3.5-3.5M10 12.5l3.5-3.5" />
         <path d="M4 15.5h12" />
+      </>
+    ),
+    smile: (
+      <>
+        <circle cx="10" cy="10" r="7" />
+        <circle cx="7.5" cy="8.5" r=".7" fill="currentColor" stroke="none" />
+        <circle cx="12.5" cy="8.5" r=".7" fill="currentColor" stroke="none" />
+        <path d="M7.2 12.2a3.4 3.4 0 0 0 5.6 0" />
+      </>
+    ),
+    fullscreen: (
+      <>
+        <path d="M4 8V4h4M12 4h4v4M16 12v4h-4M8 16H4v-4" />
+      </>
+    ),
+    info: (
+      <>
+        <circle cx="10" cy="10" r="7" />
+        <path d="M10 9v4.5M10 6.5h.01" />
+      </>
+    ),
+    clock: (
+      <>
+        <circle cx="10" cy="10" r="7" />
+        <path d="M10 6.5V10l2.5 1.8" />
+      </>
+    ),
+    copy: (
+      <>
+        <rect x="7" y="7" width="9" height="9" rx="2" />
+        <path d="M13 7V5.5A1.5 1.5 0 0 0 11.5 4h-6A1.5 1.5 0 0 0 4 5.5v6A1.5 1.5 0 0 0 5.5 13H7" />
+      </>
+    ),
+    checkSquare: (
+      <>
+        <rect x="3.5" y="3.5" width="13" height="13" rx="3" />
+        <path d="m7 10 2.2 2.2 4-4.4" />
+      </>
+    ),
+    volume: (
+      <>
+        <path d="M4 8.2h2.8L10.5 5v10l-3.7-3.2H4V8.2Z" />
+        <path d="M13.3 7.5a3.5 3.5 0 0 1 0 5M15.4 5.6a6 6 0 0 1 0 8.8" />
+      </>
+    ),
+    volumeOff: (
+      <>
+        <path d="M4 8.2h2.8L10.5 5v10l-3.7-3.2H4V8.2Z" />
+        <path d="m13 8 4 4m0-4-4 4" />
+      </>
+    ),
+    externalLink: (
+      <>
+        <path d="M11 4h5v5M16 4l-6.5 6.5" />
+        <path d="M14 11.5v3a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 4 14.5v-7A1.5 1.5 0 0 1 5.5 6h3" />
+      </>
+    ),
+    forward: (
+      <>
+        <path d="M11.5 5 16 9.5 11.5 14" />
+        <path d="M16 9.5H8.5A4.5 4.5 0 0 0 4 14v1" />
       </>
     ),
   };

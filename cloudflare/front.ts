@@ -56,15 +56,17 @@ function mark(response: Response, cacheState: string): Response {
   // Next 내부 머리(미들웨어가 넘긴 쿠키 사본). Vercel 은 밖으로 내지 않는다.
   marked.headers.delete("x-middleware-set-cookie");
   marked.headers.set("X-Bomgichul-Edge", "front");
-  // 공유 HTML(s-maxage)에 브라우저 재검증(max-age=0)을 명시해, iOS Safari 가 배포 전 옛 HTML 을 재사용하지 않게 한다.
+  // 공유 HTML(s-maxage)은 이미 Worker 캐시·KV가 엣지 보관을 맡는다.
+  // 브라우저·통신사 프록시에 s-maxage=1년 / stale-while-revalidate=30일이 그대로 내려가면
+  // iOS Safari 가 배포 전 옛 HTML 을 재사용해 깨진 CSS 를 부른다. 최종 응답은 항상 max-age=0 으로 재검증시킨다.
   const contentType = marked.headers.get("content-type") ?? "";
   const cacheControl = marked.headers.get("cache-control") ?? "";
   if (
     contentType.includes("text/html") &&
     /\bs-maxage=/.test(cacheControl) &&
-    !/\b(?:max-age|no-cache|no-store|private)\b/i.test(cacheControl)
+    !/\b(?:no-cache|no-store|private)\b/i.test(cacheControl)
   ) {
-    marked.headers.set("cache-control", `public, max-age=0, must-revalidate, ${cacheControl}`);
+    marked.headers.set("cache-control", "public, max-age=0, must-revalidate");
   }
   return marked;
 }

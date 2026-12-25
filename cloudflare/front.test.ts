@@ -71,7 +71,7 @@ describe("앞단 지역 캐시와 전역 페이지 사본", () => {
     expect(env.PAGE_KV.put).not.toHaveBeenCalled();
   });
 
-  it("공유 HTML 응답에는 브라우저 재검증(max-age=0, must-revalidate)을 붙여 옛 HTML 고착을 막는다", async () => {
+  it("공유 HTML 응답은 엣지 캐시 후 브라우저에는 max-age=0, must-revalidate 만 내려 옛 HTML 고착을 막는다", async () => {
     const { env, ctx, finish } = setup();
     env.BACKEND.fetch.mockResolvedValueOnce(
       new Response("<html>ok</html>", {
@@ -82,15 +82,11 @@ describe("앞단 지역 캐시와 전역 페이지 사본", () => {
       }),
     );
     const first = await front.fetch(request(), env, ctx);
-    expect(first.headers.get("cache-control")).toBe(
-      "public, max-age=0, must-revalidate, s-maxage=31536000, stale-while-revalidate=2592000",
-    );
+    expect(first.headers.get("cache-control")).toBe("public, max-age=0, must-revalidate");
     await finish();
     const cached = await front.fetch(request(), env, ctx);
     expect(cached.headers.get("x-bomgichul-cache")).toBe("HIT");
-    expect(cached.headers.get("cache-control")).toBe(
-      "public, max-age=0, must-revalidate, s-maxage=31536000, stale-while-revalidate=2592000",
-    );
+    expect(cached.headers.get("cache-control")).toBe("public, max-age=0, must-revalidate");
   });
 });
 
