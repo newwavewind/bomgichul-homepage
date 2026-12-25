@@ -20,29 +20,29 @@ import { examHref } from "@/lib/chat/features";
 function metaLine(parts: Array<string | number | undefined | null>) {
   return parts.filter(Boolean).join(" · ");
 }
+
 function ViewRibbon({ count }: { count: number }) {
   if (count <= 0) return null;
   return (
-    <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#007AFF]/10 px-2 py-0.5 text-[10px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]">
-      <span aria-hidden>👁</span>
+    <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[var(--chat-accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--chat-accent-strong)]">
       {count}명 열람
-    </p>
+    </span>
   );
 }
+
 function RepostRibbon({ count }: { count: number }) {
   if (count <= 0) return null;
   return (
-    <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-      <span aria-hidden>↻</span>
-      {count}
-    </p>
+    <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[var(--chat-surface-soft)] px-2 py-0.5 text-[10px] font-semibold text-smoke">
+      ↻ {count}
+    </span>
   );
 }
 
 function ExamCardInner({ payload }: { payload: ExamCardPayload }) {
   return (
     <>
-      <p className="font-display text-[12px] font-semibold text-ink">
+      <p className="font-display text-[12.5px] font-bold text-ink">
         {metaLine([
           payload.subjectLabel || payload.subject,
           payload.year && `${payload.year}년`,
@@ -73,9 +73,7 @@ export function ExamCardBubble({
   onRecordView?: () => void;
 }) {
   const source = payload.quoted && payload.quotedExam ? payload.quotedExam : payload;
-  const href =
-    source.href ||
-    examHref(source.subject, source.year, source.questionNo);
+  const href = source.href || examHref(source.subject, source.year, source.questionNo);
   const seenRef = useRef(false);
 
   useEffect(() => {
@@ -86,32 +84,26 @@ export function ExamCardBubble({
 
   const body = (
     <>
-      {payload.quoted ? (
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-[color:light-dark(#0066D6,var(--color-carbon))]">
-          인용한 기출
-        </p>
-      ) : (
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-[color:light-dark(#0066D6,var(--color-carbon))]">
-          기출 카드
-        </p>
-      )}
+      <span className="chat-inline-tag">
+        {payload.quoted ? "인용한 기출" : "기출 카드"}
+      </span>
       {payload.quoted && payload.quoteComment ? (
-        <p className="mt-1 whitespace-pre-wrap font-display text-[13px] leading-relaxed text-ink">
+        <p className="mt-2 whitespace-pre-wrap font-display text-[13px] leading-relaxed text-ink">
           {payload.quoteComment}
         </p>
       ) : null}
       {payload.quoted && payload.quotedExam ? (
-        <div className="mt-2 rounded-xl border border-[#007AFF]/20 bg-white/70 px-2.5 py-2">
+        <div className="mt-2 rounded-xl border border-[var(--chat-border-strong)] bg-[var(--chat-canvas)] px-3 py-2">
           <p className="text-[10px] font-semibold text-fog">원문</p>
           <ExamCardInner payload={payload.quotedExam} />
         </div>
       ) : (
-        <div className="mt-1">
+        <div className="mt-2">
           <ExamCardInner payload={payload} />
         </div>
       )}
       {href ? (
-        <p className="mt-2 text-[11px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]">
+        <p className="mt-2.5 text-[11.5px] font-semibold text-[var(--chat-accent-strong)]">
           해설 보기 →
         </p>
       ) : null}
@@ -121,18 +113,16 @@ export function ExamCardBubble({
       </div>
     </>
   );
-  const className = `max-w-[85%] rounded-2xl border px-3 py-2.5 transition ${
+
+  const className = `rounded-2xl border p-3 transition ${
     mine
-      ? "border-[#007AFF]/30 bg-[#007AFF]/10"
-      : "border-mist bg-white/90"
-  } ${href ? "hover:border-[#007AFF]/50" : ""}`;
+      ? "border-[var(--chat-accent-ring)] bg-[var(--chat-accent-soft)]"
+      : "border-[var(--chat-border)] bg-[var(--chat-canvas)]"
+  } ${href ? "hover:border-[var(--chat-accent)]" : ""}`;
+
   if (href) {
     return (
-      <Link
-        href={href}
-        className={`block ${className}`}
-        onClick={() => onRecordView?.()}
-      >
+      <Link href={href} className={`block ${className}`} onClick={() => onRecordView?.()}>
         {body}
       </Link>
     );
@@ -153,9 +143,7 @@ export function WrongShareBubble({
   repostCount?: number;
   onRecordView?: () => void;
 }) {
-  const href =
-    payload.href ||
-    examHref(payload.subject, payload.year, payload.questionNo);
+  const href = payload.href || examHref(payload.subject, payload.year, payload.questionNo);
   const items = payload.items?.length ? payload.items : null;
   const seenRef = useRef(false);
 
@@ -167,38 +155,31 @@ export function WrongShareBubble({
 
   return (
     <div
-      className={`max-w-[90%] rounded-2xl border px-3 py-2.5 ${
-        mine ? "border-rose-200 bg-rose-50/80" : "border-mist bg-white/90"
+      className={`rounded-2xl border p-3 ${
+        mine
+          ? "border-rose-300/60 bg-rose-50/75 dark:border-rose-500/30 dark:bg-rose-950/35"
+          : "border-[var(--chat-border)] bg-[var(--chat-canvas)]"
       }`}
     >
-      <p className="text-[10px] font-semibold text-rose-600">
+      <span className="inline-flex rounded-full bg-[var(--chat-danger-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--chat-danger)]">
         오답 같이 보기{items ? ` · ${items.length}문항` : ""}
-      </p>
+      </span>
       {items ? (
-        <ul className="mt-2 space-y-2">
+        <ul className="mt-2 space-y-1.5">
           {items.slice(0, 8).map((item) => {
-            const itemHref =
-              item.href ||
-              examHref(item.subject, item.year, item.questionNo);
+            const itemHref = item.href || examHref(item.subject, item.year, item.questionNo);
             const row = (
               <>
-                <p className="font-display text-[12px] font-semibold text-ink">
-                  {metaLine([
-                    item.year && `${item.year}년`,
-                    item.questionNo && `${item.questionNo}번`,
-                  ])}
+                <p className="font-display text-[12px] font-bold text-ink">
+                  {metaLine([item.year && `${item.year}년`, item.questionNo && `${item.questionNo}번`])}
                 </p>
                 <p className="line-clamp-2 text-[12px] text-smoke">{item.stem}</p>
               </>
             );
             return (
-              <li key={item.examId} className="rounded-xl bg-white/70 p-2">
+              <li key={item.examId} className="rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)] p-2.5">
                 {itemHref ? (
-                  <Link
-                    href={itemHref}
-                    className="block hover:opacity-90"
-                    onClick={() => onRecordView?.()}
-                  >
+                  <Link href={itemHref} className="block hover:opacity-85" onClick={() => onRecordView?.()}>
                     {row}
                   </Link>
                 ) : (
@@ -210,7 +191,7 @@ export function WrongShareBubble({
         </ul>
       ) : (
         <>
-          <p className="mt-1 font-display text-[12px] font-semibold text-ink">
+          <p className="mt-2 font-display text-[12.5px] font-bold text-ink">
             {metaLine([
               payload.subjectLabel || payload.subject,
               payload.year && `${payload.year}년`,
@@ -220,14 +201,14 @@ export function WrongShareBubble({
           <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-[13px] text-smoke">
             {payload.stem}
           </p>
-          <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
+          <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
             {payload.myPick ? (
-              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-rose-700">
+              <span className="rounded-full bg-[var(--chat-danger-soft)] px-2.5 py-0.5 font-semibold text-[var(--chat-danger)]">
                 내 답 {payload.myPick}
               </span>
             ) : null}
             {payload.correctLabel ? (
-              <span className="rounded-full bg-[#007AFF]/10 px-2 py-0.5 text-[color:light-dark(#0066D6,var(--color-carbon))]">
+              <span className="rounded-full bg-[var(--chat-accent-soft)] px-2.5 py-0.5 font-semibold text-[var(--chat-accent-strong)]">
                 정답 {payload.correctLabel}
               </span>
             ) : null}
@@ -235,7 +216,7 @@ export function WrongShareBubble({
           {href ? (
             <Link
               href={href}
-              className="mt-2 inline-block text-[11px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]"
+              className="mt-2.5 inline-block text-[11.5px] font-semibold text-[var(--chat-accent-strong)]"
               onClick={() => onRecordView?.()}
             >
               해설 보기 →
@@ -264,10 +245,10 @@ export function TimerBubble({
   const ss = String(left % 60).padStart(2, "0");
   const done = payload.ended || left <= 0;
   return (
-    <div className="max-w-[85%] rounded-2xl border border-[#007AFF]/25 bg-[#007AFF]/8 px-3 py-2.5">
-      <p className="text-[10px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]">스터디 타이머</p>
-      <p className="mt-1 font-display text-lg font-bold tabular-nums text-ink">
-        {done ? "끝!" : `${mm}:${ss}`}
+    <div className="rounded-2xl border border-[var(--chat-accent-ring)] bg-[var(--chat-accent-soft)] px-3.5 py-3">
+      <span className="chat-inline-tag">스터디 타이머</span>
+      <p className="mt-1.5 font-display text-[22px] font-bold tabular-nums tracking-tight text-ink">
+        {done ? "완료!" : `${mm}:${ss}`}
       </p>
       <p className="text-[12px] text-smoke">
         {payload.label || `${payload.minutes}분 집중`}
@@ -293,9 +274,7 @@ export function PollBubble({
 }) {
   const total = Object.values(tallies).reduce((a, b) => a + b, 0) || 0;
   const dueMs = payload.dueAt ? new Date(payload.dueAt).getTime() : null;
-  const closed =
-    payload.closed ||
-    (dueMs != null && nowMs != null && dueMs <= nowMs);
+  const closed = payload.closed || (dueMs != null && nowMs != null && dueMs <= nowMs);
   const reveal =
     Boolean(payload.correctKey) &&
     (closed ||
@@ -313,23 +292,23 @@ export function PollBubble({
       : null;
 
   return (
-    <div className="max-w-[90%] min-w-[200px] rounded-2xl border border-mist bg-white/95 px-3 py-2.5">
+    <div className="min-w-[220px] rounded-2xl border border-[var(--chat-border)] bg-[var(--chat-canvas)] p-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[10px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]">
+        <span className="chat-inline-tag">
           {payload.isQuiz || payload.correctKey ? "퀴즈 폴" : "OX 폴"}
-        </p>
+        </span>
         {closed ? (
-          <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-white">
+          <span className="rounded-full bg-[var(--chat-surface-muted)] px-2 py-0.5 text-[10px] font-bold text-smoke">
             마감
           </span>
         ) : leftLabel ? (
-          <span className="text-[10px] text-fog">{leftLabel}</span>
+          <span className="text-[10.5px] text-fog">{leftLabel}</span>
         ) : null}
       </div>
-      <p className="mt-1 font-display text-[13px] font-semibold text-ink">
+      <p className="mt-2 font-display text-[13.5px] font-bold text-ink">
         {payload.question}
       </p>
-      <div className="mt-2 space-y-1.5">
+      <div className="mt-2.5 space-y-1.5">
         {payload.options.map((opt) => {
           const count = tallies[opt.key] ?? 0;
           const pct = total ? Math.round((count / total) * 100) : 0;
@@ -341,28 +320,31 @@ export function PollBubble({
               type="button"
               disabled={disabled || closed}
               onClick={() => onVote(opt.key)}
-              className={`relative w-full overflow-hidden rounded-xl border px-3 py-2 text-left text-[13px] ${
+              className={`relative w-full overflow-hidden rounded-xl border px-3 py-2 text-left text-[13px] transition ${
                 isCorrect
-                  ? "border-[#007AFF] bg-[#007AFF]/15 font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]"
+                  ? "border-[var(--chat-accent)] bg-[var(--chat-accent-soft)] font-semibold text-[var(--chat-accent-strong)]"
                   : selected
-                    ? "border-[#007AFF] bg-[#007AFF]/10 font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]"
-                    : "border-mist bg-ice/60 text-ink"
+                    ? "border-[var(--chat-accent)] bg-[var(--chat-accent-soft)] font-semibold text-[var(--chat-accent-strong)]"
+                    : "border-[var(--chat-border-strong)] bg-[var(--chat-surface)] text-ink hover:border-[var(--chat-accent-ring)]"
               } ${closed || disabled ? "opacity-90" : ""}`}
             >
               <span
-                className="absolute inset-y-0 left-0 bg-[#007AFF]/15"
+                className="absolute inset-y-0 left-0 bg-[var(--chat-accent-soft)] transition-all duration-300"
                 style={{ width: `${pct}%` }}
               />
               <span className="relative flex justify-between gap-2">
                 <span>
                   {opt.label}
                   {isCorrect ? (
-                    <span className="ml-1.5 rounded-full bg-[#007AFF] px-1.5 py-0.5 text-[9px] font-bold text-white">
+                    <span
+                      className="ml-1.5 rounded-full px-1.5 py-0.5 text-[9.5px] font-bold text-white"
+                      style={{ background: "var(--chat-accent-grad)" }}
+                    >
                       정답
                     </span>
                   ) : null}
                 </span>
-                <span className="tabular-nums text-fog">
+                <span className="tabular-nums text-[11.5px] text-fog">
                   {count} · {pct}%
                 </span>
               </span>
@@ -374,7 +356,7 @@ export function PollBubble({
         <p className="mt-2 text-[11px] text-fog">총 {total}표</p>
       ) : null}
       {reveal && payload.correctKey ? (
-        <p className="mt-1.5 text-[11px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]">
+        <p className="mt-1.5 text-[11.5px] font-semibold text-[var(--chat-accent-strong)]">
           정답 · {payload.correctKey}
         </p>
       ) : null}
@@ -393,31 +375,27 @@ export function MockInviteBubble({
 }) {
   return (
     <div
-      className={`max-w-[85%] rounded-2xl border px-3 py-2.5 ${
+      className={`rounded-2xl border p-3 ${
         mine
-          ? "border-[#007AFF]/30 bg-[#007AFF]/10"
-          : "border-mist bg-white/90"
+          ? "border-[var(--chat-accent-ring)] bg-[var(--chat-accent-soft)]"
+          : "border-[var(--chat-border)] bg-[var(--chat-canvas)]"
       }`}
     >
-      <p className="text-[10px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]">모의고사 같이 풀기</p>
-      <p className="mt-1 font-display text-[13px] font-semibold text-ink">
-        {payload.label ||
-          `${payload.subjectLabel || payload.subject} ${payload.year}년`}
+      <span className="chat-inline-tag">모의고사 같이 풀기</span>
+      <p className="mt-2 font-display text-[13.5px] font-bold text-ink">
+        {payload.label || `${payload.subjectLabel || payload.subject} ${payload.year}년`}
       </p>
-      <div className="mt-2 flex flex-wrap gap-2">
+      <div className="mt-2.5 flex flex-wrap gap-2">
         {onOpenMini ? (
           <button
             type="button"
             onClick={onOpenMini}
-            className="rounded-full bg-[#007AFF] px-3 py-1 text-[11px] font-semibold text-white"
+            className="chat-pill-btn chat-pill-btn--primary"
           >
             채팅에서 열기
           </button>
         ) : null}
-        <Link
-          href={payload.href}
-          className="rounded-full border border-[#007AFF]/30 px-3 py-1 text-[11px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]"
-        >
+        <Link href={payload.href} className="chat-pill-btn chat-pill-btn--soft">
           전체 화면 →
         </Link>
       </div>
@@ -432,33 +410,32 @@ export function MockResultBubble({
   payload: MockResultPayload;
   mine?: boolean;
 }) {
-  const pct =
-    payload.total > 0 ? Math.round((payload.correct / payload.total) * 100) : 0;
+  const pct = payload.total > 0 ? Math.round((payload.correct / payload.total) * 100) : 0;
   const elapsed =
     payload.elapsedSec != null
       ? `${Math.floor(payload.elapsedSec / 60)}분 ${payload.elapsedSec % 60}초`
       : null;
   return (
     <div
-      className={`max-w-[85%] rounded-2xl border px-3 py-2.5 ${
+      className={`rounded-2xl border p-3 ${
         mine
-          ? "border-[#007AFF]/30 bg-[#007AFF]/10"
-          : "border-mist bg-white/90"
+          ? "border-[var(--chat-accent-ring)] bg-[var(--chat-accent-soft)]"
+          : "border-[var(--chat-border)] bg-[var(--chat-canvas)]"
       }`}
     >
-      <p className="text-[10px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]">모의고사 결과</p>
-      <p className="mt-1 font-display text-[13px] font-semibold text-ink">
+      <span className="chat-inline-tag">모의고사 결과</span>
+      <p className="mt-2 font-display text-[13px] font-bold text-ink">
         {payload.subjectLabel || payload.subject} {payload.year}년
       </p>
-      <p className="mt-1 text-[20px] font-bold tabular-nums text-[color:light-dark(#0066D6,var(--color-carbon))]">
+      <p className="mt-1 text-[22px] font-bold tabular-nums text-[var(--chat-accent-strong)]">
         {payload.correct}/{payload.total}
-        <span className="ml-1 text-[13px] font-semibold text-smoke">({pct}%)</span>
+        <span className="ml-1.5 text-[13px] font-semibold text-smoke">({pct}%)</span>
       </p>
       {elapsed ? <p className="mt-0.5 text-[11px] text-fog">소요 {elapsed}</p> : null}
       {payload.href ? (
         <Link
           href={payload.href}
-          className="mt-2 inline-block text-[11px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]"
+          className="mt-2 inline-block text-[11.5px] font-semibold text-[var(--chat-accent-strong)]"
         >
           다시 풀기 →
         </Link>
@@ -473,10 +450,10 @@ export function SpoilerChip({ text }: { text: string }) {
     <button
       type="button"
       onClick={() => setOpen((v) => !v)}
-      className={`mx-0.5 inline rounded px-1.5 py-0.5 align-baseline text-[12px] font-medium transition ${
+      className={`mx-0.5 inline rounded-md px-1.5 py-0.5 align-baseline text-[12px] font-medium transition ${
         open
-          ? "bg-[#007AFF]/10 text-ink"
-          : "bg-slate-800 text-transparent select-none"
+          ? "bg-[var(--chat-accent-soft)] text-ink"
+          : "select-none bg-slate-800 text-transparent dark:bg-slate-200"
       }`}
       title={open ? "가리기" : "탭해서 보기"}
       aria-label={open ? "스포일러 가리기" : "스포일러 보기"}
@@ -497,17 +474,19 @@ export function CheckinBubble({
 }) {
   return (
     <div
-      className={`max-w-[85%] rounded-2xl border px-3 py-2.5 ${
+      className={`rounded-2xl border p-3 ${
         mine
-          ? "border-[#007AFF]/30 bg-[#007AFF]/10"
-          : "border-mist bg-white/90"
+          ? "border-[var(--chat-accent-ring)] bg-[var(--chat-accent-soft)]"
+          : "border-[var(--chat-border)] bg-[var(--chat-canvas)]"
       }`}
     >
-      <p className="text-[10px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]">학습 인증</p>
-      <p className="mt-1 font-display text-[13px] text-ink">{content}</p>
+      <span className="inline-flex rounded-full bg-[var(--chat-online-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--chat-online-text)]">
+        학습 인증
+      </span>
+      <p className="mt-2 font-display text-[13px] font-medium text-ink">{content}</p>
       {payload.streak ? (
-        <p className="mt-1.5 text-[11px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]">
-          🔥 {payload.streak}일 연속
+        <p className="mt-1.5 text-[11.5px] font-bold text-[var(--chat-accent-strong)]">
+          🔥 {payload.streak}일 연속 달성
         </p>
       ) : null}
     </div>
@@ -540,7 +519,7 @@ export function SystemBubble({
     );
   }
   return (
-    <div className="mx-auto max-w-[92%] rounded-full bg-slate-100/90 px-3 py-1.5 text-center text-[11px] text-smoke">
+    <div className="mx-auto max-w-[90%] rounded-full border border-[var(--chat-border)] bg-[var(--chat-surface-soft)] px-3.5 py-1 text-center text-[11px] font-medium text-smoke">
       {content}
     </div>
   );
@@ -549,21 +528,21 @@ export function SystemBubble({
 export function ReminderBubble({ payload }: { payload: ReminderPayload }) {
   const tone =
     payload.kind === "dday"
-      ? "border-[#007AFF]/30 bg-[#007AFF]/10"
+      ? "border-[var(--chat-accent-ring)] bg-[var(--chat-accent-soft)]"
       : payload.kind === "goal"
-        ? "border-amber-200 bg-amber-50"
-        : "border-mist bg-white/90";
+        ? "border-amber-300/60 bg-amber-50/80 dark:border-amber-500/30 dark:bg-amber-950/35"
+        : "border-[var(--chat-border)] bg-[var(--chat-surface)]";
   const eyebrow =
     payload.kind === "dday" ? "D-DAY 알림" : payload.kind === "goal" ? "목표 리마인더" : "주간 리마인더";
   return (
-    <div className={`mx-auto w-full max-w-[92%] rounded-2xl border px-3 py-2.5 ${tone}`}>
-      <p className="text-[10px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]">{eyebrow}</p>
-      <p className="mt-1 font-display text-[13px] font-semibold text-ink">{payload.title}</p>
-      {payload.body ? (
-        <p className="mt-1 text-[12px] text-smoke">{payload.body}</p>
-      ) : null}
+    <div className={`mx-auto w-full max-w-[92%] rounded-2xl border px-3.5 py-2.5 ${tone}`}>
+      <span className="chat-inline-tag">{eyebrow}</span>
+      <p className="mt-1.5 font-display text-[13px] font-bold text-ink">{payload.title}</p>
+      {payload.body ? <p className="mt-1 text-[12px] text-smoke">{payload.body}</p> : null}
       {payload.dday ? (
-        <p className="mt-1.5 text-[11px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]">시험일 {payload.dday}</p>
+        <p className="mt-1.5 text-[11px] font-semibold text-[var(--chat-accent-strong)]">
+          시험일 {payload.dday}
+        </p>
       ) : null}
     </div>
   );
@@ -586,19 +565,17 @@ export function ScheduleShareBubble({
       }).format(due);
   return (
     <div
-      className={`max-w-[85%] rounded-2xl border px-3 py-2.5 ${
-        mine ? "border-[#007AFF]/30 bg-[#007AFF]/10" : "border-mist bg-white/90"
+      className={`rounded-2xl border p-3 ${
+        mine
+          ? "border-[var(--chat-accent-ring)] bg-[var(--chat-accent-soft)]"
+          : "border-[var(--chat-border)] bg-[var(--chat-canvas)]"
       }`}
     >
-      <p className="text-[10px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]">스터디 일정</p>
-      <p className="mt-1 font-display text-[13px] font-semibold text-ink">{payload.title}</p>
+      <span className="chat-inline-tag">스터디 일정</span>
+      <p className="mt-2 font-display text-[13.5px] font-bold text-ink">{payload.title}</p>
       <p className="mt-1 text-[12px] text-smoke">{when}</p>
-      {payload.place ? (
-        <p className="mt-1 text-[11px] text-fog">장소 · {payload.place}</p>
-      ) : null}
-      {payload.note ? (
-        <p className="mt-1 line-clamp-2 text-[12px] text-smoke">{payload.note}</p>
-      ) : null}
+      {payload.place ? <p className="mt-0.5 text-[11px] text-fog">장소 · {payload.place}</p> : null}
+      {payload.note ? <p className="mt-1 line-clamp-2 text-[12px] text-smoke">{payload.note}</p> : null}
     </div>
   );
 }
@@ -614,18 +591,16 @@ export function NoteCardBubble({
   const long = (payload.body || "").length > 160;
   return (
     <div
-      className={`max-w-[90%] rounded-2xl border px-3 py-2.5 ${
-        mine ? "border-[#007AFF]/30 bg-[#007AFF]/10" : "border-mist bg-white/90"
+      className={`rounded-2xl border p-3 ${
+        mine
+          ? "border-[var(--chat-accent-ring)] bg-[var(--chat-accent-soft)]"
+          : "border-[var(--chat-border)] bg-[var(--chat-canvas)]"
       }`}
     >
-      <p className="text-[10px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]">노트 카드</p>
-      <p className="mt-1 font-display text-[13px] font-semibold text-ink">
-        {payload.title}
-      </p>
+      <span className="chat-inline-tag">노트 카드</span>
+      <p className="mt-2 font-display text-[13.5px] font-bold text-ink">{payload.title}</p>
       {payload.subjectLabel || payload.subject ? (
-        <p className="mt-0.5 text-[11px] text-fog">
-          {payload.subjectLabel || payload.subject}
-        </p>
+        <p className="mt-0.5 text-[11px] text-fog">{payload.subjectLabel || payload.subject}</p>
       ) : null}
       <p
         className={`mt-1.5 whitespace-pre-wrap text-[13px] leading-relaxed text-smoke ${
@@ -638,7 +613,7 @@ export function NoteCardBubble({
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className="mt-2 text-[11px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]"
+          className="mt-2 text-[11.5px] font-semibold text-[var(--chat-accent-strong)]"
         >
           {open ? "접기" : "더 보기"}
         </button>
@@ -646,7 +621,7 @@ export function NoteCardBubble({
       {payload.sourceHref ? (
         <Link
           href={payload.sourceHref}
-          className="mt-2 block text-[11px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]"
+          className="mt-2 block text-[11.5px] font-semibold text-[var(--chat-accent-strong)]"
         >
           원문 보기 →
         </Link>
@@ -673,30 +648,31 @@ export function LiveSessionBubble({
   const ss = String(left % 60).padStart(2, "0");
   return (
     <div
-      className={`max-w-[90%] rounded-2xl border px-3 py-2.5 ${
-        mine ? "border-[#007AFF]/30 bg-[#007AFF]/10" : "border-mist bg-white/90"
+      className={`rounded-2xl border p-3 ${
+        mine
+          ? "border-[var(--chat-accent-ring)] bg-[var(--chat-accent-soft)]"
+          : "border-[var(--chat-border)] bg-[var(--chat-canvas)]"
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[10px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]">라이브 스터디</p>
+        <span className="chat-inline-tag">라이브 스터디</span>
         <span
-          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-            done ? "bg-slate-200 text-slate-600" : "bg-[#007AFF] text-white"
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+            done
+              ? "bg-[var(--chat-surface-muted)] text-smoke"
+              : "bg-[var(--chat-online-soft)] text-[var(--chat-online-text)]"
           }`}
         >
+          {!done ? <i className="chat-live-dot" aria-hidden="true" /> : null}
           {done ? "종료" : "LIVE"}
         </span>
       </div>
-      <p className="mt-1 font-display text-[13px] font-semibold text-ink">
-        {payload.title}
-      </p>
+      <p className="mt-2 font-display text-[13.5px] font-bold text-ink">{payload.title}</p>
       {payload.subjectLabel || payload.subject ? (
-        <p className="mt-0.5 text-[11px] text-fog">
-          {payload.subjectLabel || payload.subject}
-        </p>
+        <p className="mt-0.5 text-[11px] text-fog">{payload.subjectLabel || payload.subject}</p>
       ) : null}
-      <p className="mt-1 font-display text-lg font-bold tabular-nums text-ink">
-        {done ? "끝!" : `${mm}:${ss}`}
+      <p className="mt-1 font-display text-[20px] font-bold tabular-nums text-ink">
+        {done ? "종료됨" : `${mm}:${ss}`}
       </p>
       {payload.hostNickname ? (
         <p className="text-[11px] text-fog">호스트 · {payload.hostNickname}</p>
@@ -705,9 +681,9 @@ export function LiveSessionBubble({
         <button
           type="button"
           onClick={onJoin}
-          className="mt-2 rounded-full bg-[#007AFF] px-3 py-1 text-[11px] font-semibold text-white"
+          className="chat-pill-btn chat-pill-btn--primary mt-2.5"
         >
-          참가
+          참가하기
         </button>
       ) : null}
     </div>

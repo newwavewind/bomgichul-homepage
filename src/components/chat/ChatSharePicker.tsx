@@ -52,8 +52,7 @@ export function ChatSharePicker({
   const error = currentQuestions?.error ?? currentCatalog?.error ?? subjectError;
   const loading = Boolean((subject && !currentCatalog) || (questionKey && !currentQuestions));
 
-  const subjectLabel =
-    subjects.find((s) => s.value === subject)?.label ?? subject;
+  const subjectLabel = subjects.find((s) => s.value === subject)?.label ?? subject;
 
   useEffect(() => {
     void fetch("/api/chat/share-catalog?kind=subjects")
@@ -105,17 +104,15 @@ export function ChatSharePicker({
   }, [questionKey, subject, year]);
 
   return (
-    <div className="mb-2 space-y-2 rounded-xl border border-mist bg-white/90 p-2.5">
+    <div className="chat-card mb-2 space-y-2 p-3">
       <div className="flex flex-wrap gap-1.5">
         {subjects.map((s) => (
           <button
             key={s.value}
             type="button"
             onClick={() => setSubject(s.value)}
-            className={`rounded-lg px-2.5 py-1.5 font-display text-[11px] font-medium transition-colors ${
-              subject === s.value
-                ? "bg-[#007AFF] text-white"
-                : "bg-surface text-smoke hover:text-ink"
+            className={`chat-pill-btn ${
+              subject === s.value ? "chat-pill-btn--primary" : "chat-pill-btn--ghost"
             }`}
           >
             {s.label}
@@ -143,10 +140,8 @@ export function ChatSharePicker({
                   });
                 }
               }}
-              className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ${
-                year === y
-                  ? "bg-[#007AFF] text-white"
-                  : "bg-white text-smoke ring-1 ring-mist hover:text-ink"
+              className={`chat-pill-btn ${
+                year === y ? "chat-pill-btn--primary" : "chat-pill-btn--ghost"
               }`}
             >
               {y}
@@ -155,7 +150,7 @@ export function ChatSharePicker({
         </div>
       ) : null}
 
-      {error ? <p className="chat-meta text-rose-600">{error}</p> : null}
+      {error ? <p className="chat-meta text-[var(--chat-danger)]">{error}</p> : null}
       {loading ? <p className="chat-meta">불러오는 중...</p> : null}
 
       {mode === "exam" && year ? (
@@ -176,9 +171,9 @@ export function ChatSharePicker({
                   href: `/exam/${q.subject}/${q.year}/${q.questionNo}`,
                 })
               }
-              className="flex w-full flex-col rounded-lg px-2.5 py-2 text-left hover:bg-[#007AFF]/8"
+              className="flex w-full flex-col rounded-xl px-2.5 py-2 text-left hover:bg-[var(--chat-accent-soft)]"
             >
-              <span className="text-[11px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]">
+              <span className="text-[11px] font-semibold text-[var(--chat-accent-strong)]">
                 {q.year}년 {q.questionNo}번
               </span>
               <span className="line-clamp-2 text-[12px] text-ink">{q.stem}</span>
@@ -206,9 +201,9 @@ export function ChatSharePicker({
                     href: q.href,
                   })
                 }
-                className="flex w-full flex-col rounded-lg px-2.5 py-2 text-left hover:bg-[#007AFF]/8"
+                className="flex w-full flex-col rounded-xl px-2.5 py-2 text-left hover:bg-[var(--chat-accent-soft)]"
               >
-                <span className="text-[11px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]">
+                <span className="text-[11px] font-semibold text-[var(--chat-accent-strong)]">
                   {q.year}년 {q.questionNo}번
                 </span>
                 <span className="line-clamp-2 text-[12px] text-ink">{q.stem}</span>

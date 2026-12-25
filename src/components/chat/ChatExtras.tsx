@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { formatKstChatTime } from "@/lib/datetime";
+import { ChatGlyph } from "@/components/chat/ChatUiKit";
 
 export type SearchHit = {
   id: string;
@@ -79,49 +80,44 @@ export function ChatGlobalSearch({
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <div className="border-b border-mist/70 p-3">
-        <input
-          autoFocus
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="모든 대화에서 검색"
-          className="w-full rounded-xl border border-mist bg-white px-3 py-2.5 text-[13px] outline-none focus:border-[#007AFF]"
-        />
+      <div className="border-b border-[var(--chat-border)] px-5 py-3.5">
+        <div className="relative">
+          <ChatGlyph name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fog" />
+          <input
+            autoFocus
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="모든 대화에서 검색"
+            className="w-full py-2.5 pl-10 pr-4 text-[13.5px]"
+          />
+        </div>
       </div>
-      <div className="flex-1 space-y-2 overflow-y-auto p-3">
-        {error ? (
-          <p className="text-[12px] text-rose-600">{error}</p>
-        ) : null}
+      <div className="chat-scroll-body flex-1 space-y-2 overflow-y-auto px-5 py-4">
+        {error ? <p className="text-[12px] text-[var(--chat-danger)]">{error}</p> : null}
         {loading ? (
-          <p className="py-8 text-center text-[13px] text-fog">검색 중…</p>
+          <p className="py-10 text-center text-[13px] text-fog">검색 중…</p>
         ) : hits.length ? (
           hits.map((hit) => (
             <button
               key={hit.id}
               type="button"
               onClick={() => onOpenConversation(hit.conversation_id)}
-              className="block w-full rounded-2xl border border-white bg-white/80 p-3 text-left shadow-sm"
+              className="chat-card block w-full p-3.5 text-left transition-all hover:border-[var(--chat-accent-ring)]"
             >
               <div className="flex items-center justify-between gap-2">
-                <b className="truncate text-[12px] text-ink">
-                  {hit.conversation_title}
-                </b>
-                <small className="shrink-0 text-[10px] text-fog">
+                <b className="truncate text-[13px] text-ink">{hit.conversation_title}</b>
+                <small className="chat-msg-meta shrink-0">
                   {formatKstChatTime(hit.created_at)}
                 </small>
               </div>
-              <p className="mt-1 text-[11px] text-fog">{hit.sender_nickname}</p>
-              <p className="mt-1 line-clamp-2 text-[12px] text-smoke">
-                {hit.content}
-              </p>
+              <p className="mt-1 text-[11px] font-medium text-fog">{hit.sender_nickname}</p>
+              <p className="mt-0.5 line-clamp-2 text-[12.5px] text-smoke">{hit.content}</p>
             </button>
           ))
         ) : q.trim().length >= 2 ? (
-          <p className="py-8 text-center text-[13px] text-fog">검색 결과가 없어요.</p>
+          <p className="py-10 text-center text-[13px] text-fog">검색 결과가 없어요.</p>
         ) : (
-          <p className="py-8 text-center text-[13px] text-fog">
-            두 글자 이상 입력하세요.
-          </p>
+          <p className="py-10 text-center text-[13px] text-fog">두 글자 이상 입력하세요.</p>
         )}
       </div>
     </div>
@@ -149,9 +145,7 @@ export function ChatMediaGallery({ conversationId }: { conversationId: string })
             list.map((r) => r.file_path),
             3600,
           );
-        const urls = Object.fromEntries(
-          (signed ?? []).map((s) => [s.path, s.signedUrl]),
-        );
+        const urls = Object.fromEntries((signed ?? []).map((s) => [s.path, s.signedUrl]));
         for (const row of list) row.signed_url = urls[row.file_path];
       }
       if (alive) {
@@ -165,52 +159,55 @@ export function ChatMediaGallery({ conversationId }: { conversationId: string })
   }, [conversationId]);
 
   if (loading) {
-    return <p className="py-10 text-center text-[13px] text-fog">불러오는 중…</p>;
+    return <p className="py-12 text-center text-[13px] text-fog">불러오는 중…</p>;
   }
   if (!rows.length) {
     return (
-      <p className="py-10 text-center text-[13px] text-fog">
+      <p className="py-12 text-center text-[13px] text-fog">
         사진·동영상·음성이 아직 없어요.
       </p>
     );
   }
 
   return (
-    <div className="grid grid-cols-3 gap-1.5 overflow-y-auto p-3">
+    <div className="chat-scroll-body grid grid-cols-3 gap-2 overflow-y-auto p-4">
       {rows.map((row) =>
-        row.kind === "image" ? (
+        row.kind === "image" && row.signed_url ? (
           <a
             key={row.id}
             href={row.signed_url}
             target="_blank"
             rel="noreferrer"
-            className="aspect-square overflow-hidden rounded-xl bg-ice"
+            className="aspect-square overflow-hidden rounded-2xl border border-[var(--chat-border)] bg-[var(--chat-surface-soft)]"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={row.signed_url}
               alt={row.file_name}
-              className="h-full w-full object-cover"
+              className="h-full w-full object-cover transition duration-200 hover:scale-105"
               loading="lazy"
+              onError={(event) => {
+                event.currentTarget.style.display = "none";
+              }}
             />
           </a>
-        ) : row.kind === "video" ? (
+        ) : row.kind === "video" && row.signed_url ? (
           <video
             key={row.id}
             src={row.signed_url}
             controls
             playsInline
-            className="aspect-square w-full rounded-xl bg-black object-cover"
+            className="aspect-square w-full rounded-2xl bg-black object-cover"
           />
-        ) : (
+        ) : row.signed_url ? (
           <div
             key={row.id}
-            className="flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border border-mist bg-white p-2"
+            className="chat-card flex aspect-square flex-col items-center justify-center gap-1.5 p-2"
           >
-            <span className="text-lg">🎙</span>
+            <ChatGlyph name="mic" className="h-5 w-5 text-[var(--chat-accent)]" />
             <audio src={row.signed_url} controls preload="metadata" className="w-full" />
           </div>
-        ),
+        ) : null,
       )}
     </div>
   );
@@ -261,11 +258,7 @@ export function ChatStudyCalendar({
   }, [conversationId]);
 
   const monthLabel = `${cursor.getFullYear()}.${String(cursor.getMonth() + 1).padStart(2, "0")}`;
-  const daysInMonth = new Date(
-    cursor.getFullYear(),
-    cursor.getMonth() + 1,
-    0,
-  ).getDate();
+  const daysInMonth = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0).getDate();
   const startPad = new Date(cursor.getFullYear(), cursor.getMonth(), 1).getDay();
 
   const byDay = useMemo(() => {
@@ -298,58 +291,54 @@ export function ChatStudyCalendar({
   ];
 
   return (
-    <div className="flex flex-1 flex-col overflow-y-auto p-4">
+    <div className="chat-scroll-body flex flex-1 flex-col overflow-y-auto p-5">
       <div className="mb-3 flex items-center justify-between">
         <button
           type="button"
-          className="rounded-full bg-white px-3 py-1 text-[12px] shadow-sm"
-          onClick={() =>
-            setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1))
-          }
+          className="chat-icon-button chat-focus"
+          aria-label="이전 달"
+          onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1))}
         >
-          ←
+          <ChatGlyph name="back" />
         </button>
-        <h3 className="font-display text-[14px] font-semibold text-ink">
+        <h3 className="font-display text-[15px] font-bold tracking-tight text-ink">
           {monthLabel} 스터디 일정
         </h3>
         <button
           type="button"
-          className="rounded-full bg-white px-3 py-1 text-[12px] shadow-sm"
-          onClick={() =>
-            setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1))
-          }
+          className="chat-icon-button chat-focus"
+          aria-label="다음 달"
+          onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1))}
         >
-          →
+          <ChatGlyph name="arrowRight" />
         </button>
       </div>
-      <div className="grid grid-cols-7 gap-1 text-center text-[10px] text-fog">
+      <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-fog">
         {["일", "월", "화", "수", "목", "금", "토"].map((d) => (
           <div key={d} className="py-1">
             {d}
           </div>
         ))}
       </div>
-      <div className="mt-1 grid grid-cols-7 gap-1">
+      <div className="mt-1 grid grid-cols-7 gap-1.5">
         {cells.map((day, idx) => {
           if (!day) return <div key={`e-${idx}`} />;
-          const key = kstYmd(
-            new Date(cursor.getFullYear(), cursor.getMonth(), day),
-          );
+          const key = kstYmd(new Date(cursor.getFullYear(), cursor.getMonth(), day));
           const list = byDay.get(key) ?? [];
           return (
             <div
               key={key}
-              className={`min-h-[64px] rounded-xl border p-1 ${
+              className={`min-h-[62px] rounded-xl border p-1.5 ${
                 list.length
-                  ? "border-[#007AFF]/25 bg-[#007AFF]/5"
-                  : "border-mist/60 bg-white/50"
+                  ? "border-[var(--chat-accent-ring)] bg-[var(--chat-accent-soft)]"
+                  : "border-[var(--chat-border)] bg-[var(--chat-surface)]"
               }`}
             >
-              <p className="text-[10px] font-semibold text-ink">{day}</p>
+              <p className="text-[10.5px] font-bold text-ink">{day}</p>
               {list.slice(0, 2).map((ev) => (
                 <p
                   key={ev.id}
-                  className="mt-0.5 truncate text-[9px] text-[color:light-dark(#0066D6,var(--color-carbon))]"
+                  className="mt-0.5 truncate text-[9.5px] font-semibold text-[var(--chat-accent-strong)]"
                   title={ev.title}
                 >
                   {ev.title}
@@ -359,18 +348,15 @@ export function ChatStudyCalendar({
           );
         })}
       </div>
-      <div className="mt-4 space-y-2">
-        <p className="text-[11px] font-semibold text-smoke">다가오는 일정</p>
+      <div className="mt-5 space-y-2">
+        <p className="chat-label">다가오는 일정</p>
         {events
           .filter((e) => e.due_at && new Date(e.due_at).getTime() >= now)
           .slice(0, 8)
           .map((ev) => (
-            <div
-              key={ev.id}
-              className="rounded-xl border border-mist bg-white/80 px-3 py-2"
-            >
-              <p className="text-[12px] font-semibold text-ink">{ev.title}</p>
-              <p className="text-[10px] text-fog">
+            <div key={ev.id} className="chat-card px-3.5 py-2.5">
+              <p className="text-[12.5px] font-bold text-ink">{ev.title}</p>
+              <p className="mt-0.5 text-[11px] text-fog">
                 {ev.kind} · {ev.due_at ? formatKstChatTime(ev.due_at) : ""}
               </p>
             </div>
@@ -401,7 +387,7 @@ const VAULT_TABS = [
   ["file", "파일"],
   ["exam", "기출"],
   ["link", "링크"],
-  ["bookmark", "★"],
+  ["bookmark", "북마크"],
 ] as const;
 
 export function ChatRoomVault({
@@ -433,9 +419,7 @@ export function ChatRoomVault({
         const { data: signed } = await supabase.storage
           .from("chat-media")
           .createSignedUrls(paths, 3600);
-        const urls = Object.fromEntries(
-          (signed ?? []).map((s) => [s.path, s.signedUrl]),
-        );
+        const urls = Object.fromEntries((signed ?? []).map((s) => [s.path, s.signedUrl]));
         for (const row of list) {
           if (row.file_path) row.signed_url = urls[row.file_path];
         }
@@ -452,27 +436,23 @@ export function ChatRoomVault({
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <div className="flex flex-wrap gap-1 border-b border-mist/70 px-3 py-2">
+      <div className="flex flex-wrap gap-1.5 border-b border-[var(--chat-border)] px-4 py-2.5">
         {VAULT_TABS.map(([key, label]) => (
           <button
             key={key}
             type="button"
             onClick={() => setTab(key)}
-            className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ${
-              tab === key
-                ? "bg-[#007AFF] text-white"
-                : "bg-white text-fog ring-1 ring-mist"
-            }`}
+            className={`chat-filter ${tab === key ? "is-active" : ""}`}
           >
             {label}
           </button>
         ))}
       </div>
-      <div className="flex-1 overflow-y-auto p-3">
+      <div className="chat-scroll-body flex-1 overflow-y-auto p-4">
         {loading ? (
-          <p className="py-10 text-center text-[13px] text-fog">불러오는 중…</p>
+          <p className="py-12 text-center text-[13px] text-fog">불러오는 중…</p>
         ) : !rows.length ? (
-          <p className="py-10 text-center text-[13px] text-fog">
+          <p className="py-12 text-center text-[13px] text-fog">
             서랍에 아직 항목이 없어요.
           </p>
         ) : (
@@ -485,7 +465,7 @@ export function ChatRoomVault({
                     href={row.signed_url}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex items-center gap-3 rounded-2xl border border-mist bg-white/80 p-2"
+                    className="chat-card flex items-center gap-3 p-2.5 transition-all hover:border-[var(--chat-accent-ring)]"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -494,10 +474,10 @@ export function ChatRoomVault({
                       className="h-14 w-14 rounded-xl object-cover"
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[12px] font-semibold">{row.file_name}</p>
-                      <p className="text-[10px] text-fog">
-                        {formatKstChatTime(row.created_at)}
+                      <p className="truncate text-[12.5px] font-semibold text-ink">
+                        {row.file_name}
                       </p>
+                      <p className="chat-msg-meta mt-0.5">{formatKstChatTime(row.created_at)}</p>
                     </div>
                   </a>
                 );
@@ -507,27 +487,25 @@ export function ChatRoomVault({
                   key={`${row.vault_kind}-${row.id}`}
                   type="button"
                   onClick={() => onOpenMessage?.(row.message_id)}
-                  className="flex w-full items-start gap-3 rounded-2xl border border-mist bg-white/80 p-3 text-left"
+                  className="chat-card flex w-full items-center gap-3 p-3 text-left transition-all hover:border-[var(--chat-accent-ring)]"
                 >
-                  <span className="text-lg">
-                    {row.vault_kind === "exam"
-                      ? "📘"
-                      : row.vault_kind === "link"
-                        ? "🔗"
-                        : row.vault_kind === "bookmark"
-                          ? "★"
-                          : row.kind === "file"
-                            ? "📄"
-                            : "📎"}
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--chat-accent-soft)] text-[var(--chat-accent-strong)]">
+                    <ChatGlyph
+                      name={
+                        row.vault_kind === "exam"
+                          ? "book"
+                          : row.vault_kind === "bookmark"
+                            ? "bookmark"
+                            : "note"
+                      }
+                      className="h-4 w-4"
+                    />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[12px] font-semibold text-ink">
-                      {row.file_name ||
-                        row.content ||
-                        row.message_kind ||
-                        "항목"}
+                    <p className="truncate text-[12.5px] font-semibold text-ink">
+                      {row.file_name || row.content || row.message_kind || "항목"}
                     </p>
-                    <p className="mt-0.5 text-[10px] text-fog">
+                    <p className="chat-msg-meta mt-0.5">
                       {row.vault_kind} · {formatKstChatTime(row.created_at)}
                     </p>
                   </div>

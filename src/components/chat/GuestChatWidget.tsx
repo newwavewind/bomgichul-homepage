@@ -44,7 +44,6 @@ export function GuestChatWidget({
     };
   }, []);
 
-  // 로그인한 뒤 홈으로 돌아와 채팅 창이 바로 열리게 chat=1 은 next 안에 넣는다
   const loginHref = `/login?next=${encodeURIComponent("/?chat=1")}`;
 
   return (
@@ -61,7 +60,7 @@ export function GuestChatWidget({
       {open ? (
         <section
           aria-label="봄기출 채팅"
-          className="chat-panel chat-panel--guest chat-panel-enter fixed inset-0 z-[60] flex flex-col overflow-hidden sm:inset-auto sm:bottom-24 sm:right-5 sm:h-[min(82dvh,720px)] sm:w-[min(92vw,420px)] sm:rounded-[32px]"
+          className="chat-panel chat-panel--guest chat-panel-enter fixed inset-0 z-[60] flex flex-col overflow-hidden sm:inset-auto sm:bottom-24 sm:right-5 sm:h-[min(82dvh,720px)] sm:w-[min(92vw,440px)] sm:rounded-[28px]"
           onTouchStart={(event) => {
             const touch = event.touches[0];
             swipeStartRef.current = touch
@@ -80,38 +79,44 @@ export function GuestChatWidget({
               setOpen(false);
           }}
         >
-          <header className="chat-header chat-header--hub flex items-start gap-3 px-6 py-6">
-            <div className="min-w-0 flex-1">
-              <p className="chat-eyebrow">봄기출 · 함께 공부하는 공간</p>
-              <h2 className="chat-title mt-2 font-display text-2xl font-semibold">
-                함께 공부해요
-              </h2>
-              <p className="chat-subtitle mt-2">
-                지금 {onlineUsers.length}명이 같이 공부 중
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label="닫기"
-              className="chat-icon-button chat-focus flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
-            >
-              <ChatGlyph name="close" />
-            </button>
-          </header>
+          <div className="chat-chrome-top chat-chrome-top--hub">
+            <header className="flex items-start gap-3 px-6 py-5">
+              <div className="min-w-0 flex-1">
+                <p className="chat-eyebrow">
+                  <ChatGlyph name="spark" className="h-3.5 w-3.5" />
+                  봄기출 스터디 라운지
+                </p>
+                <h2 className="chat-title mt-1.5 font-display">
+                  함께 공부해요
+                </h2>
+                <p className="chat-subtitle mt-1 flex items-center gap-1.5">
+                  <i className="chat-live-dot" aria-hidden="true" />
+                  지금 {onlineUsers.length}명이 같이 공부 중
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="닫기"
+                className="chat-icon-button chat-focus"
+              >
+                <ChatGlyph name="close" />
+              </button>
+            </header>
+          </div>
 
-          <div className="chat-guest-body min-h-0 flex-1 overflow-y-auto px-5 pb-5">
-            <div className="chat-guest-card rounded-[24px] p-5">
-              <p className="chat-section-heading flex items-center gap-2 font-display text-sm font-semibold">
-                <ChatGlyph name="friends" />
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+            <div className="chat-guest-card rounded-[22px] p-4">
+              <p className="chat-section-heading flex items-center gap-2 font-display text-[13px] font-bold">
+                <ChatGlyph name="friends" className="h-4 w-4 text-[var(--chat-accent)]" />
                 지금 함께 공부 중인 사람
               </p>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3 flex flex-wrap gap-1.5">
                 {onlineUsers.length ? (
                   onlineUsers.map((online) => (
                     <span
                       key={online.user_id}
-                      className="chat-presence-chip inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs"
+                      className="chat-presence-chip inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium"
                     >
                       <i className="chat-presence-dot h-1.5 w-1.5 rounded-full" aria-hidden="true" />
                       {online.nickname}
@@ -124,39 +129,51 @@ export function GuestChatWidget({
             </div>
 
             <div className="mt-4">
-              <p className="chat-section-heading mb-3 font-display text-[12px] font-semibold">
+              <p className="chat-section-head__title mb-2.5 px-0.5">
                 로그인하면 바로 들어갈 수 있는 스터디방
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="chat-room-grid">
                 {TOPIC_TEASERS.map((topic) => (
                   <Link
                     key={topic.key}
                     href={loginHref}
-                    className="chat-room-card chat-focus rounded-[24px] px-4 py-4 text-left"
+                    className="chat-room-card chat-focus"
                   >
-                    <span className="chat-room-icon mb-3 inline-flex"><ChatGlyph name="study" /></span>
-                    <b className="block font-display text-[13px]">
-                      {topic.label}
-                    </b>
-                    <small className="chat-meta mt-1 block">{topic.blurb}</small>
+                    <div className="chat-room-card__top">
+                      <span className="chat-room-icon">
+                        <ChatGlyph name="study" />
+                      </span>
+                      <span className="chat-room-action">
+                        입장
+                        <ChatGlyph name="arrowRight" className="h-3 w-3" />
+                      </span>
+                    </div>
+                    <div>
+                      <b className="block font-display text-[13.5px]">
+                        {topic.label}
+                      </b>
+                      <small>{topic.blurb}</small>
+                    </div>
                   </Link>
                 ))}
               </div>
             </div>
 
-            <div className="chat-guest-invite mt-4 rounded-[28px] p-6 text-center">
-              <span className="chat-guest-invite-icon inline-flex" aria-hidden="true"><ChatGlyph name="spark" /></span>
-              <h3 className="mt-3 font-display text-base font-semibold">
+            <div className="chat-guest-invite mt-4 rounded-[24px] p-6 text-center">
+              <span className="chat-guest-invite-icon mx-auto" aria-hidden="true">
+                <ChatGlyph name="spark" />
+              </span>
+              <h3 className="mt-3 font-display text-[16px] font-bold text-ink">
                 로그인하고 바로 대화하기
               </h3>
-              <p className="mt-2 chat-meta leading-relaxed">
+              <p className="mt-1.5 chat-meta leading-relaxed">
                 과목 스터디방 · 기출/오답 공유 · 타이머 · OX 폴 · @멘션
                 <br />
                 개인 대화와 기록은 로그인 후에만 볼 수 있어요.
               </p>
               <Link
                 href={loginHref}
-                className="chat-primary chat-focus mt-5 inline-flex items-center justify-center rounded-full px-5 py-3 font-display text-sm font-semibold"
+                className="chat-primary chat-focus mt-5 text-[13.5px]"
               >
                 로그인하고 채팅하기
               </Link>

@@ -75,6 +75,11 @@ import {
   ChatGlyph,
 } from "@/components/chat/ChatUiKit";
 import { ChatSharePicker, type PickedShare } from "@/components/chat/ChatSharePicker";
+import {
+  isBrokenAvatarUrl,
+  markBrokenAvatarUrl,
+  normalizeAvatarUrl,
+} from "@/lib/chat/avatar-cache";
 
 type ChatUser = {
   id: string;
@@ -151,38 +156,177 @@ async function optimizeChatImage(file: File): Promise<File> {
   }
 }
 
+type ActiveTimerState = {
+  conversationId: string;
+  title: string;
+  label: string;
+  endsAt: string;
+};
+
+type CurrentExamContext = {
+  examId: string;
+  subject: string;
+  subjectLabel: string;
+  year: string;
+  questionNo: string;
+  stem: string;
+  href: string;
+};
+
+const ACTIVE_TIMER_STORAGE_KEY = "bomgichul.activeChatTimer";
+const EXPANDED_STORAGE_KEY = "bomgichul.chatExpanded";
+
+function kstDayKey(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+function formatKstDateDivider(iso: string): string {
+  const targetKey = kstDayKey(iso);
+  const todayKey = kstDayKey(new Date().toISOString());
+  const yesterdayKey = kstDayKey(new Date(Date.now() - 86_400_000).toISOString());
+  if (targetKey === todayKey) return "오늘";
+  if (targetKey === yesterdayKey) return "어제";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return targetKey;
+  return new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    weekday: "short",
+  }).format(date);
+}
+
+function classifyTopicRoom(room: {
+  topic_key: string;
+  posting_mode?: string | null;
+}): "channel" | "public" | "license" {
+  if (
+    room.posting_mode === "admin_only" ||
+    room.topic_key.startsWith("channel-") ||
+    room.topic_key === "official"
+  ) {
+    return "channel";
+  }
+  if (
+    ["admin-law", "police", "firefighter", "english", "gugeo", "history", "public"].some(
+      (key) => room.topic_key.includes(key),
+    )
+  ) {
+    return "public";
+  }
+  return "license";
+}
+
+function detectCurrentExamContext(): CurrentExamContext | null {
+  if (typeof window === "undefined") return null;
+  const path = window.location.pathname;
+  const match = path.match(/^\/(?:([a-z0-9-]+)\/)?exam\/([^/]+)\/(\d{4})\/(\d+)(?:\/|$)/i);
+  if (!match) return null;
+  const [, trackSlug, subjectSlug, year, questionNo] = match;
+  const matchedSubject = EXAM_SUBJECTS.find(
+    (s) => s.value === subjectSlug || s.value === trackSlug,
+  );
+  const subjectLabel = matchedSubject?.label ?? decodeURIComponent(subjectSlug);
+  const stemNode =
+    document.querySelector("main fieldset legend, main fieldset p, main h1, main article p") ??
+    document.querySelector("h1");
+  const rawStem = (stemNode?.textContent ?? document.title ?? "").replace(/\s+/g, " ").trim();
+  const stem = rawStem.slice(0, 180) || `${subjectLabel} ${year}년 ${questionNo}번`;
+  return {
+    examId: path,
+    subject: subjectSlug,
+    subjectLabel,
+    year,
+    questionNo,
+    stem,
+    href: path,
+  };
+}
+
 function Avatar({
   nickname,
   url,
   size = "md",
+  online = false,
   onOpen,
 }: {
   nickname: string;
   url?: string | null;
-  size?: "sm" | "md" | "lg";
+  size?: "xs" | "sm" | "md" | "lg";
+  online?: boolean;
   onOpen?: () => void;
 }) {
+  const safeUrl = normalizeAvatarUrl(url);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const showImage = Boolean(
+    safeUrl && !isBrokenAvatarUrl(safeUrl) && failedUrl !== safeUrl,
+  );
+
   const sizeClass =
     size === "lg"
-      ? "h-12 w-12 text-base"
+      ? "h-12 w-12 text-[16px]"
       : size === "sm"
-        ? "h-7 w-7 text-[11px]"
-        : "h-9 w-9 text-body-sm";
+        ? "h-8 w-8 text-[12px]"
+        : size === "xs"
+          ? "h-5 w-5 text-[9px]"
+          : "h-10 w-10 text-[14px]";
+
   return (
-    <span
-      onClick={(event) => { if (onOpen) { event.stopPropagation(); onOpen(); } }}
-      onKeyDown={(event) => { if (onOpen && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); event.stopPropagation(); onOpen(); } }}
-      role={onOpen ? "button" : undefined}
-      aria-label={onOpen ? `${nickname} 프로필 보기` : undefined}
-      tabIndex={onOpen ? 0 : undefined}
-      className={`chat-avatar flex shrink-0 items-center justify-center overflow-hidden rounded-full font-display font-semibold text-ink ${sizeClass}`}
-      data-tone={(nickname.codePointAt(0) ?? 0) % 4}
-    >
-      {url ? (
-        <img src={url} alt="" className="h-full w-full object-cover" />
-      ) : (
-        (nickname || "?").slice(0, 1).toUpperCase()
-      )}
+    <span className="relative inline-flex shrink-0">
+      <span
+        onClick={(event) => {
+          if (onOpen) {
+            event.stopPropagation();
+            onOpen();
+          }
+        }}
+        onKeyDown={(event) => {
+          if (onOpen && (event.key === "Enter" || event.key === " ")) {
+            event.preventDefault();
+            event.stopPropagation();
+            onOpen();
+          }
+        }}
+        role={onOpen ? "button" : undefined}
+        aria-label={onOpen ? `${nickname} 프로필 보기` : undefined}
+        tabIndex={onOpen ? 0 : undefined}
+        title={onOpen ? `${nickname} 프로필` : undefined}
+        className={`chat-avatar flex shrink-0 items-center justify-center overflow-hidden rounded-full font-display font-bold ${onOpen ? "cursor-pointer transition-transform hover:scale-105" : ""} ${sizeClass}`}
+        data-tone={(nickname.codePointAt(0) ?? 0) % 8}
+      >
+        {showImage ? (
+          <img
+            src={safeUrl!}
+            alt=""
+            referrerPolicy="no-referrer"
+            loading="lazy"
+            onError={() => {
+              markBrokenAvatarUrl(safeUrl);
+              setFailedUrl(safeUrl);
+            }}
+            onLoad={(event) => {
+              if (event.currentTarget.naturalWidth === 0) {
+                markBrokenAvatarUrl(safeUrl);
+                setFailedUrl(safeUrl);
+              }
+            }}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          (nickname || "?").slice(0, 1).toUpperCase()
+        )}
+      </span>
+      {online ? (
+        <span className="chat-avatar-online" aria-hidden="true" />
+      ) : null}
     </span>
   );
 }
@@ -198,6 +342,8 @@ function MessageBubble({
   readCount,
   readMembers,
   nowMs,
+  groupedWithPrev = false,
+  groupedWithNext = false,
   onReply,
   onEdit,
   onDelete,
@@ -213,12 +359,15 @@ function MessageBubble({
   onHashtag,
   onOpenMockMini,
   onJoinLive,
+  onPreviewImage,
 }: {
   message: DmMessage;
   isMine: boolean;
   readCount: number;
   readMembers?: Array<{ nickname: string; avatar_url?: string | null }>;
   nowMs: number;
+  groupedWithPrev?: boolean;
+  groupedWithNext?: boolean;
   onReply: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -234,6 +383,7 @@ function MessageBubble({
   onHashtag?: (tag: string) => void;
   onOpenMockMini?: (payload: MockInvitePayload) => void;
   onJoinLive?: () => void;
+  onPreviewImage?: (src: string, name?: string) => void;
 }) {
   const [actionsOpen, setActionsOpen] = useState(false);
   const [stickerOpen, setStickerOpen] = useState(false);
@@ -268,445 +418,537 @@ function MessageBubble({
     action();
   };
 
+  if (!message.deleted_at && message.message_kind === "system") {
+    return (
+      <div id={`dm-msg-${message.id}`} className="flex justify-center py-1">
+        <SystemBubble content={message.content} payload={message.payload} />
+      </div>
+    );
+  }
+
+  const isRichCard =
+    !message.deleted_at &&
+    Boolean(
+      (message.message_kind === "exam_card" && message.payload) ||
+        (message.message_kind === "wrong_share" && message.payload) ||
+        (message.message_kind === "timer" && message.payload) ||
+        (message.message_kind === "poll" && message.payload) ||
+        (message.message_kind === "mock_invite" && message.payload) ||
+        (message.message_kind === "mock_result" && message.payload) ||
+        message.message_kind === "checkin" ||
+        (message.message_kind === "schedule_share" && message.payload) ||
+        (message.message_kind === "reminder" && message.payload) ||
+        (message.message_kind === "note_card" && message.payload) ||
+        (message.message_kind === "live_session" && message.payload),
+    );
+
+  const groupCornerClass = !isRichCard
+    ? `${groupedWithPrev ? "is-grouped-prev" : ""} ${groupedWithNext ? "is-grouped-next" : ""}`
+    : "";
+
+  const bubbleToneClass = isRichCard
+    ? `chat-bubble--rich ${isMine ? "is-mine" : ""}`
+    : isMine
+      ? `chat-bubble--mine ${groupCornerClass}`
+      : `chat-bubble--theirs ${groupCornerClass}`;
+
+  const showFooterMeta =
+    !groupedWithNext ||
+    Boolean(onOpenThread) ||
+    Boolean(isMine && readMembers && readMembers.length > 0);
+
   return (
     <div
       id={`dm-msg-${message.id}`}
-      className={`flex items-end gap-2 ${isMine ? "justify-end" : "justify-start"}`}
+      className={`group flex items-end gap-2 ${isMine ? "justify-end" : "justify-start"} ${
+        groupedWithPrev ? "mt-1" : "mt-3.5 first:mt-0"
+      }`}
     >
       {!isMine ? (
-        <Avatar
-          nickname={message.author.nickname}
-          url={message.author.avatar_url}
-          size="sm"
-        />
+        groupedWithNext ? (
+          <div className="w-8 shrink-0" aria-hidden="true" />
+        ) : (
+          <div className={showFooterMeta ? "mb-5 shrink-0" : "shrink-0"}>
+            <Avatar
+              nickname={message.author.nickname}
+              url={message.author.avatar_url}
+              size="sm"
+            />
+          </div>
+        )
       ) : null}
-      <div
-        className={`chat-bubble-enter max-w-[84%] overflow-hidden rounded-[18px] font-display chat-body text-ink ${isMine ? "rounded-br-md bg-[var(--chat-mine)] ring-1 ring-inset ring-[var(--chat-mine-ring)]" : "rounded-bl-md border border-mist bg-paper"}`}
-      >
-        {message.payload &&
-        typeof message.payload === "object" &&
-        (message.payload as { forwarded?: boolean }).forwarded ? (
-          <p className="mx-2 mt-2 text-[10px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]">↪ 전달된 메시지</p>
+      <div className={`flex max-w-[82%] flex-col ${isMine ? "items-end" : "items-start"}`}>
+        {!isMine && !groupedWithPrev ? (
+          <span className="mb-1 ml-1 text-[11.5px] font-semibold text-smoke">
+            {message.author.nickname}
+          </span>
         ) : null}
-        {message.payload &&
-        typeof message.payload === "object" &&
-        (message.payload as { quoted?: boolean }).quoted &&
-        !(message.payload as { forwarded?: boolean }).forwarded ? (
-          <p className="mx-2 mt-2 text-[10px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]">❝ 인용</p>
-        ) : null}
-        {message.reply_to ? (
+        <div className="flex items-end gap-1.5">
           <div
-            className={`mx-2 mt-2 rounded-xl border-l-2 px-2.5 py-1.5 chat-meta ${isMine ? "border-[#007AFF]/40 bg-white/50 text-smoke" : "border-[#007AFF] bg-[#007AFF]/5 text-smoke"}`}
+            onDoubleClick={(event) => {
+              if (message.deleted_at) return;
+              const target = event.target as HTMLElement | null;
+              if (target?.closest("a, button, input, textarea, video, audio")) return;
+              onReact("❤️");
+            }}
+            className={`chat-bubble-enter overflow-hidden font-display chat-body ${bubbleToneClass}`}
           >
-            ↩ {message.reply_to.content || "첨부 메시지"}
-          </div>
-        ) : null}
-        {!message.deleted_at && message.message_kind === "exam_card" && message.payload ? (
-          <div className="p-2">
-            <ExamCardBubble
-              payload={message.payload as unknown as ExamCardPayload}
-              mine={isMine}
-              viewCount={viewCount}
-              repostCount={message.repostCount ?? 0}
-              onRecordView={onRecordView}
-            />
-          </div>
-        ) : null}
-        {!message.deleted_at && message.message_kind === "wrong_share" && message.payload ? (
-          <div className="p-2">
-            <WrongShareBubble
-              payload={message.payload as unknown as WrongSharePayload}
-              mine={isMine}
-              viewCount={viewCount}
-              repostCount={message.repostCount ?? 0}
-              onRecordView={onRecordView}
-            />
-          </div>
-        ) : null}
-        {!message.deleted_at && message.message_kind === "timer" && message.payload ? (
-          <div className="p-2">
-            <TimerBubble payload={message.payload as unknown as TimerPayload} nowMs={nowMs} />
-          </div>
-        ) : null}
-        {!message.deleted_at && message.message_kind === "poll" && message.payload ? (
-          <div className="p-2">
-            <PollBubble
-              payload={message.payload as unknown as PollPayload}
-              myVote={(message.payload as { myVote?: string }).myVote ?? null}
-              tallies={(message.payload as { tallies?: Record<string, number> }).tallies ?? {}}
-              onVote={(key) => onPollVote?.(key)}
-              disabled={!onPollVote}
-              nowMs={nowMs}
-            />
-          </div>
-        ) : null}
-        {!message.deleted_at && message.message_kind === "mock_invite" && message.payload ? (
-          <div className="p-2">
-            <MockInviteBubble
-              payload={message.payload as unknown as MockInvitePayload}
-              mine={isMine}
-              onOpenMini={
-                onOpenMockMini
-                  ? () =>
-                      onOpenMockMini(
-                        message.payload as unknown as MockInvitePayload,
-                      )
-                  : undefined
-              }
-            />
-          </div>
-        ) : null}
-        {!message.deleted_at && message.message_kind === "mock_result" && message.payload ? (
-          <div className="p-2">
-            <MockResultBubble
-              payload={message.payload as unknown as MockResultPayload}
-              mine={isMine}
-            />
-          </div>
-        ) : null}
-        {!message.deleted_at && message.message_kind === "checkin" ? (
-          <div className="p-2">
-            <CheckinBubble
-              payload={(message.payload ?? {}) as CheckinPayload}
-              content={message.content}
-              mine={isMine}
-            />
-          </div>
-        ) : null}
-        {!message.deleted_at && message.message_kind === "system" ? (
-          <SystemBubble content={message.content} payload={message.payload} />
-        ) : null}
-        {!message.deleted_at && message.message_kind === "schedule_share" && message.payload ? (
-          <div className="p-2">
-            <ScheduleShareBubble
-              payload={message.payload as unknown as ScheduleSharePayload}
-              mine={isMine}
-            />
-          </div>
-        ) : null}
-        {!message.deleted_at && message.message_kind === "reminder" && message.payload ? (
-          <div className="p-2">
-            <ReminderBubble payload={message.payload as unknown as ReminderPayload} />
-          </div>
-        ) : null}
-        {!message.deleted_at && message.message_kind === "note_card" && message.payload ? (
-          <div className="p-2">
-            <NoteCardBubble
-              payload={message.payload as unknown as NoteCardPayload}
-              mine={isMine}
-            />
-          </div>
-        ) : null}
-        {!message.deleted_at && message.message_kind === "live_session" && message.payload ? (
-          <div className="p-2">
-            <LiveSessionBubble
-              payload={message.payload as unknown as LiveSessionPayload}
-              nowMs={nowMs}
-              mine={isMine}
-              onJoin={onJoinLive}
-            />
-          </div>
-        ) : null}
-        {message.deleted_at ? (
-          <p className="px-4 py-3 italic opacity-65">삭제된 메시지입니다.</p>
-        ) : message.attachments.length > 0 ? (
-          <div
-            className={`grid gap-1 ${message.attachments.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}
-          >
-            {message.attachments.map((attachment) =>
-              attachment.kind === "image" ? (
-                <a
-                  key={attachment.id}
-                  href={attachment.signed_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex min-h-20 items-center justify-center overflow-hidden bg-black/5"
-                >
-                  <img
-                    src={attachment.signed_url}
-                    alt={attachment.file_name}
-                    className="h-auto max-h-72 max-w-full object-contain"
-                    loading="lazy"
-                  />
-                </a>
-              ) : attachment.kind === "video" ? (
-                <video
-                  key={attachment.id}
-                  src={attachment.signed_url}
-                  controls
-                  playsInline
-                  preload="metadata"
-                  className="max-h-72 w-full bg-black"
+            {message.payload &&
+            typeof message.payload === "object" &&
+            (message.payload as { forwarded?: boolean }).forwarded ? (
+              <p className={`mx-3 mt-2 text-[10.5px] font-semibold ${isMine && !isRichCard ? "text-white/80" : "text-[var(--chat-accent-strong)]"}`}>
+                ↪ 전달된 메시지
+              </p>
+            ) : null}
+            {message.payload &&
+            typeof message.payload === "object" &&
+            (message.payload as { quoted?: boolean }).quoted &&
+            !(message.payload as { forwarded?: boolean }).forwarded ? (
+              <p className={`mx-3 mt-2 text-[10.5px] font-semibold ${isMine && !isRichCard ? "text-white/80" : "text-[var(--chat-accent-strong)]"}`}>
+                ❝ 인용
+              </p>
+            ) : null}
+            {message.reply_to ? (
+              <div className="chat-bubble-reply mx-2.5 mt-2.5 rounded-xl px-2.5 py-1.5 text-[12px]">
+                ↩ {message.reply_to.content || "첨부 메시지"}
+              </div>
+            ) : null}
+            {!message.deleted_at && message.message_kind === "exam_card" && message.payload ? (
+              <div className="p-2">
+                <ExamCardBubble
+                  payload={message.payload as unknown as ExamCardPayload}
+                  mine={isMine}
+                  viewCount={viewCount}
+                  repostCount={message.repostCount ?? 0}
+                  onRecordView={onRecordView}
                 />
-              ) : attachment.kind === "audio" ? (
-                <div key={attachment.id} className="m-2 rounded-xl bg-white/20 p-3">
-                  <p className="mb-1 text-[11px] opacity-70">음성 메시지</p>
-                  <audio src={attachment.signed_url} controls preload="metadata" className="w-full" />
-                </div>
-              ) : (
-                <a
-                  key={attachment.id}
-                  href={attachment.signed_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="m-2 flex items-center gap-2 rounded-xl border border-current/15 bg-white/10 p-3"
-                >
-                  <span className="text-xl">📄</span>
-                  <span className="min-w-0">
-                    <b className="block truncate text-[12px]">
-                      {attachment.file_name}
-                    </b>
-                    <small>
-                      {(attachment.file_size / 1024 / 1024).toFixed(1)}MB
-                    </small>
-                  </span>
-                </a>
-              ),
-            )}
-          </div>
-        ) : null}
-        <div className={message.content ? "px-3.5 py-2.5" : "px-3.5 py-1.5"}>
-          {!message.deleted_at && message.content ? (
-            <p className="whitespace-pre-wrap break-words">
-              {tokenizeChatText(message.content).map((part, i) => {
-                if (part.type === "mention") {
-                  return (
-                    <span key={i} className="font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]">
-                      {part.value}
-                    </span>
-                  );
-                }
-                if (part.type === "hashtag") {
-                  return (
+              </div>
+            ) : null}
+            {!message.deleted_at && message.message_kind === "wrong_share" && message.payload ? (
+              <div className="p-2">
+                <WrongShareBubble
+                  payload={message.payload as unknown as WrongSharePayload}
+                  mine={isMine}
+                  viewCount={viewCount}
+                  repostCount={message.repostCount ?? 0}
+                  onRecordView={onRecordView}
+                />
+              </div>
+            ) : null}
+            {!message.deleted_at && message.message_kind === "timer" && message.payload ? (
+              <div className="p-2">
+                <TimerBubble payload={message.payload as unknown as TimerPayload} nowMs={nowMs} />
+              </div>
+            ) : null}
+            {!message.deleted_at && message.message_kind === "poll" && message.payload ? (
+              <div className="p-2">
+                <PollBubble
+                  payload={message.payload as unknown as PollPayload}
+                  myVote={(message.payload as { myVote?: string }).myVote ?? null}
+                  tallies={(message.payload as { tallies?: Record<string, number> }).tallies ?? {}}
+                  onVote={(key) => onPollVote?.(key)}
+                  disabled={!onPollVote}
+                  nowMs={nowMs}
+                />
+              </div>
+            ) : null}
+            {!message.deleted_at && message.message_kind === "mock_invite" && message.payload ? (
+              <div className="p-2">
+                <MockInviteBubble
+                  payload={message.payload as unknown as MockInvitePayload}
+                  mine={isMine}
+                  onOpenMini={
+                    onOpenMockMini
+                      ? () =>
+                          onOpenMockMini(
+                            message.payload as unknown as MockInvitePayload,
+                          )
+                      : undefined
+                  }
+                />
+              </div>
+            ) : null}
+            {!message.deleted_at && message.message_kind === "mock_result" && message.payload ? (
+              <div className="p-2">
+                <MockResultBubble
+                  payload={message.payload as unknown as MockResultPayload}
+                  mine={isMine}
+                />
+              </div>
+            ) : null}
+            {!message.deleted_at && message.message_kind === "checkin" ? (
+              <div className="p-2">
+                <CheckinBubble
+                  payload={(message.payload ?? {}) as CheckinPayload}
+                  content={message.content}
+                  mine={isMine}
+                />
+              </div>
+            ) : null}
+            {!message.deleted_at && message.message_kind === "schedule_share" && message.payload ? (
+              <div className="p-2">
+                <ScheduleShareBubble
+                  payload={message.payload as unknown as ScheduleSharePayload}
+                  mine={isMine}
+                />
+              </div>
+            ) : null}
+            {!message.deleted_at && message.message_kind === "reminder" && message.payload ? (
+              <div className="p-2">
+                <ReminderBubble payload={message.payload as unknown as ReminderPayload} />
+              </div>
+            ) : null}
+            {!message.deleted_at && message.message_kind === "note_card" && message.payload ? (
+              <div className="p-2">
+                <NoteCardBubble
+                  payload={message.payload as unknown as NoteCardPayload}
+                  mine={isMine}
+                />
+              </div>
+            ) : null}
+            {!message.deleted_at && message.message_kind === "live_session" && message.payload ? (
+              <div className="p-2">
+                <LiveSessionBubble
+                  payload={message.payload as unknown as LiveSessionPayload}
+                  nowMs={nowMs}
+                  mine={isMine}
+                  onJoin={onJoinLive}
+                />
+              </div>
+            ) : null}
+            {message.deleted_at ? (
+              <p className="px-4 py-2.5 text-[13px] italic opacity-70">삭제된 메시지입니다.</p>
+            ) : message.attachments.length > 0 ? (
+              <div
+                className={`grid gap-1 ${message.attachments.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}
+              >
+                {message.attachments.map((attachment) =>
+                  attachment.kind === "image" && attachment.signed_url ? (
                     <button
-                      key={i}
+                      key={attachment.id}
                       type="button"
-                      onClick={() => onHashtag?.(part.value)}
-                      className="mx-0.5 font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))] underline-offset-2 hover:underline"
+                      onClick={() =>
+                        onPreviewImage?.(attachment.signed_url!, attachment.file_name)
+                      }
+                      className="flex min-h-20 cursor-zoom-in items-center justify-center overflow-hidden bg-black/5"
                     >
-                      {part.value}
+                      <img
+                        src={attachment.signed_url}
+                        alt={attachment.file_name}
+                        className="h-auto max-h-72 max-w-full object-contain transition duration-200 hover:scale-[1.02]"
+                        loading="lazy"
+                        onError={(event) => {
+                          event.currentTarget.style.display = "none";
+                        }}
+                      />
                     </button>
-                  );
-                }
-                if (part.type === "spoiler") {
-                  return <SpoilerChip key={i} text={part.value} />;
-                }
-                return <span key={i}>{part.value}</span>;
-              })}
-            </p>
-          ) : null}
-          <p
-            className="mt-1 chat-meta"
-          >
-            {!isMine ? `${message.author.nickname} · ` : ""}
-            {formatKstChatTime(message.created_at)}
-            {message.edited_at ? " · 수정됨" : ""}
-            {isMine && readCount > 0 ? ` · ${readCount}명 읽음` : ""}
-          </p>
-          {isMine && readMembers && readMembers.length > 0 ? (
-            <div className="mt-1 flex -space-x-1.5">
-              {readMembers.slice(0, 5).map((m, i) => (
-                <span
-                  key={`${m.nickname}-${i}`}
-                  title={m.nickname}
-                  className="flex h-5 w-5 items-center justify-center overflow-hidden rounded-full border border-white bg-ice text-[9px] font-bold"
-                >
-                  {m.avatar_url ? (
-                    <img src={m.avatar_url} alt="" className="h-full w-full object-cover" />
+                  ) : attachment.kind === "video" && attachment.signed_url ? (
+                    <video
+                      key={attachment.id}
+                      src={attachment.signed_url}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      className="max-h-72 w-full bg-black"
+                    />
+                  ) : attachment.kind === "audio" && attachment.signed_url ? (
+                    <div key={attachment.id} className="m-2 rounded-xl bg-black/10 p-3">
+                      <p className="mb-1 text-[11px] opacity-80">음성 메시지</p>
+                      <audio src={attachment.signed_url} controls preload="metadata" className="w-full" />
+                    </div>
+                  ) : attachment.signed_url ? (
+                    <a
+                      key={attachment.id}
+                      href={attachment.signed_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="m-2 flex items-center gap-2.5 rounded-xl border border-current/15 bg-black/10 p-3"
+                    >
+                      <ChatGlyph name="note" className="h-5 w-5 shrink-0 opacity-85" />
+                      <span className="min-w-0">
+                        <b className="block truncate text-[12px]">
+                          {attachment.file_name}
+                        </b>
+                        <small className="opacity-75">
+                          {(attachment.file_size / 1024 / 1024).toFixed(1)}MB
+                        </small>
+                      </span>
+                    </a>
                   ) : (
-                    m.nickname.slice(0, 1)
-                  )}
-                </span>
-              ))}
-            </div>
-          ) : null}
-          {onOpenThread ? (
-            <button
-              type="button"
-              onClick={onOpenThread}
-              className="mt-1 text-[10px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]"
+                    <div
+                      key={attachment.id}
+                      className="m-2 flex items-center gap-2 rounded-xl border border-current/15 bg-black/5 px-3 py-2 text-[12px] opacity-75"
+                    >
+                      <ChatGlyph name="image" className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{attachment.file_name || "첨부 파일을 불러올 수 없어요"}</span>
+                    </div>
+                  ),
+                )}
+              </div>
+            ) : null}
+            {!message.deleted_at && message.content && message.message_kind !== "checkin" ? (
+              <div className="px-3.5 py-2.5">
+                <p className="whitespace-pre-wrap break-words leading-relaxed">
+                  {tokenizeChatText(message.content).map((part, i) => {
+                    if (part.type === "mention") {
+                      return (
+                        <span key={i} className="chat-bubble-mention font-semibold">
+                          {part.value}
+                        </span>
+                      );
+                    }
+                    if (part.type === "hashtag") {
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => onHashtag?.(part.value)}
+                          className="chat-bubble-mention mx-0.5 font-semibold underline-offset-2 hover:underline"
+                        >
+                          {part.value}
+                        </button>
+                      );
+                    }
+                    if (part.type === "spoiler") {
+                      return <SpoilerChip key={i} text={part.value} />;
+                    }
+                    return <span key={i}>{part.value}</span>;
+                  })}
+                </p>
+              </div>
+            ) : null}
+          </div>
+
+          {!message.deleted_at ? (
+            <div
+              ref={actionMenuRef}
+              className={`relative shrink-0 self-center ${isMine ? "order-first" : ""}`}
             >
-              스레드 보기
-            </button>
-          ) : null}
-          {grouped.length ? (
-            <div className="mt-1.5 flex flex-wrap gap-1">
-              {grouped.map(([emoji, count]) => {
-                const label = stickerLabel(emoji);
-                return (
+              <div className={`chat-quick-bar ${actionsOpen || stickerOpen ? "is-open" : ""}`}>
+                {(["👍", "🔥", "❤️"] as const).map((emoji) => (
                   <button
                     key={emoji}
                     type="button"
                     onClick={() => onReact(emoji)}
-                    className="rounded-full bg-white/70 px-1.5 py-0.5 text-[10px] font-semibold text-ink ring-1 ring-mist"
-                    title={label ?? emoji}
+                    aria-label={`${emoji} 공감`}
+                    className="chat-quick-btn chat-quick-emoji chat-focus"
                   >
                     {emoji}
-                    {label ? ` ${label}` : ""} {count}
                   </button>
-                );
-              })}
+                ))}
+                <button
+                  type="button"
+                  onClick={onReply}
+                  aria-label="답장"
+                  title="답장"
+                  className="chat-quick-btn chat-quick-emoji chat-focus"
+                >
+                  <ChatGlyph name="reply" className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActionsOpen((current) => !current)}
+                  aria-label="메시지 메뉴"
+                  aria-expanded={actionsOpen}
+                  className="chat-quick-btn chat-focus"
+                >
+                  <ChatGlyph name="more" className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              {actionsOpen ? (
+                <div
+                  className={`chat-action-popover absolute bottom-10 z-50 flex w-max max-w-[calc(100vw-2rem)] items-center gap-0.5 whitespace-nowrap rounded-full p-1 ${isMine ? "right-0 sm:left-0 sm:right-auto" : "left-0 sm:right-0 sm:left-auto"}`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => runAction(onReply)}
+                    className="rounded-full px-2.5 py-1 text-[11px] font-medium text-smoke hover:bg-[var(--chat-surface-soft)] hover:text-ink"
+                  >
+                    답장
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => runAction(onBookmark)}
+                    className="rounded-full px-2 py-1 text-[11px] font-medium text-smoke hover:bg-[var(--chat-surface-soft)] hover:text-ink"
+                    title="북마크"
+                  >
+                    {message.bookmarked ? "★" : "☆"}
+                  </button>
+                  {onForward ? (
+                    <button
+                      type="button"
+                      onClick={() => runAction(onForward)}
+                      className="rounded-full px-2 py-1 text-[11px] font-medium text-smoke hover:bg-[var(--chat-surface-soft)] hover:text-ink"
+                      title="전달"
+                    >
+                      전달
+                    </button>
+                  ) : null}
+                  {onQuote ? (
+                    <button
+                      type="button"
+                      onClick={() => runAction(onQuote)}
+                      className="rounded-full px-2 py-1 text-[11px] font-medium text-smoke hover:bg-[var(--chat-surface-soft)] hover:text-ink"
+                      title="인용"
+                    >
+                      인용
+                    </button>
+                  ) : null}
+                  {onPin ? (
+                    <button
+                      type="button"
+                      onClick={() => runAction(onPin)}
+                      className="rounded-full px-2 py-1 text-[11px] font-medium text-smoke hover:bg-[var(--chat-surface-soft)] hover:text-ink"
+                      title="고정"
+                    >
+                      고정
+                    </button>
+                  ) : null}
+                  {STUDY_STICKERS.slice(0, 3).map((sticker) => (
+                    <button
+                      type="button"
+                      key={sticker.emoji}
+                      onClick={() => runAction(() => onReact(sticker.emoji))}
+                      className="rounded-full px-1.5 py-1 text-xs hover:bg-[var(--chat-surface-soft)]"
+                      aria-label={`${sticker.label} 스티커`}
+                      title={sticker.label}
+                    >
+                      {sticker.emoji}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStickerOpen(true);
+                      setActionsOpen(false);
+                    }}
+                    className="rounded-full px-2 py-1 text-[11px] font-semibold text-[var(--chat-accent-strong)] hover:bg-[var(--chat-accent-soft)]"
+                  >
+                    스티커
+                  </button>
+                  {!isMine ? (
+                    <button
+                      type="button"
+                      onClick={() => runAction(onReport)}
+                      className="rounded-full px-2 py-1 text-[11px] font-medium text-[var(--chat-danger)] hover:bg-[var(--chat-danger-soft)]"
+                    >
+                      신고
+                    </button>
+                  ) : null}
+                  {isMine ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => runAction(onEdit)}
+                        className="rounded-full px-2 py-1 text-[11px] font-medium text-smoke hover:bg-[var(--chat-surface-soft)] hover:text-ink"
+                      >
+                        수정
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => runAction(onDelete)}
+                        className="rounded-full px-2 py-1 text-[11px] font-medium text-[var(--chat-danger)] hover:bg-[var(--chat-danger-soft)]"
+                      >
+                        삭제
+                      </button>
+                    </>
+                  ) : null}
+                </div>
+              ) : null}
+              {stickerOpen ? (
+                <div
+                  className={`chat-action-popover absolute bottom-10 z-50 w-[228px] rounded-2xl p-2.5 ${isMine ? "right-0 sm:left-0 sm:right-auto" : "left-0 sm:right-0 sm:left-auto"}`}
+                >
+                  <p className="mb-1.5 px-1 text-[10.5px] font-semibold text-fog">학습 스티커</p>
+                  <div className="grid grid-cols-3 gap-1">
+                    {STUDY_STICKERS.map((sticker) => (
+                      <button
+                        key={sticker.emoji}
+                        type="button"
+                        onClick={() => {
+                          setStickerOpen(false);
+                          onReact(sticker.emoji);
+                        }}
+                        className="flex flex-col items-center rounded-xl px-1 py-2 hover:bg-[var(--chat-accent-soft)]"
+                      >
+                        <span className="text-lg">{sticker.emoji}</span>
+                        <span className="mt-0.5 text-[10px] font-semibold text-smoke">
+                          {sticker.label}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mb-1 mt-2 px-1 text-[10.5px] font-semibold text-fog">일반</p>
+                  <div className="flex flex-wrap gap-1">
+                    {SOCIAL_REACTIONS.map((emoji) => (
+                      <button
+                        key={emoji}
+                        type="button"
+                        onClick={() => {
+                          setStickerOpen(false);
+                          onReact(emoji);
+                        }}
+                        className="rounded-full px-2 py-1 text-sm hover:bg-[var(--chat-surface-soft)]"
+                      >
+                        {emoji}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
             </div>
           ) : null}
         </div>
+
+        {grouped.length ? (
+          <div className={`mt-1.5 flex flex-wrap gap-1 ${isMine ? "justify-end" : "justify-start"}`}>
+            {grouped.map(([emoji, count]) => {
+              const label = stickerLabel(emoji);
+              return (
+                <button
+                  key={emoji}
+                  type="button"
+                  onClick={() => onReact(emoji)}
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--chat-border-strong)] bg-[var(--chat-surface)] px-2 py-0.5 text-[11px] font-semibold text-ink shadow-xs hover:border-[var(--chat-accent-ring)] hover:bg-[var(--chat-accent-soft)]"
+                  title={label ?? emoji}
+                >
+                  <span>{emoji}</span>
+                  {label ? <span className="text-smoke">{label}</span> : null}
+                  <span className="text-[var(--chat-accent-strong)]">{count}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+
+        {showFooterMeta ? (
+          <div className={`mt-1 flex flex-wrap items-center gap-2 px-1 ${isMine ? "justify-end" : "justify-start"}`}>
+            <span className="chat-msg-meta">
+              {formatKstChatTime(message.created_at)}
+              {message.edited_at ? " · 수정됨" : ""}
+              {isMine && readCount > 0 ? ` · ${readCount}명 읽음` : ""}
+            </span>
+            {onOpenThread ? (
+              <button
+                type="button"
+                onClick={onOpenThread}
+                className="text-[11px] font-semibold text-[var(--chat-accent-strong)] hover:underline"
+              >
+                스레드 보기
+              </button>
+            ) : null}
+            {isMine && readMembers && readMembers.length > 0 ? (
+              <div className="flex -space-x-1">
+                {readMembers.slice(0, 5).map((m, i) => (
+                  <span key={`${m.nickname}-${i}`} title={m.nickname} className="rounded-full ring-1 ring-[var(--chat-surface)]">
+                    <Avatar nickname={m.nickname} url={m.avatar_url} size="xs" />
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </div>
-      {!message.deleted_at ? (
-        <div
-          ref={actionMenuRef}
-          className={`relative shrink-0 self-center ${isMine ? "order-first" : ""}`}
-        >
-          <button
-            type="button"
-            onClick={() => setActionsOpen((current) => !current)}
-            aria-label="메시지 메뉴"
-            aria-expanded={actionsOpen}
-            className={`chat-hit chat-focus flex items-center justify-center rounded-full text-sm tracking-widest transition ${actionsOpen ? "bg-white text-ink shadow-sm" : "text-slate-300 hover:bg-white/70 hover:text-slate-500"}`}
-          >
-            ⋯
-          </button>
-          {actionsOpen ? (
-            <div
-              className={`absolute bottom-9 z-50 flex w-max max-w-[calc(100vw-2rem)] items-center gap-0.5 whitespace-nowrap rounded-full border border-mist bg-white p-1 shadow-xl ${isMine ? "left-0" : "right-0"}`}
-            >
-              <button
-                type="button"
-                onClick={() => runAction(onReply)}
-                className="rounded-full px-2 py-1 text-[11px] text-smoke hover:bg-ice"
-              >
-                ↩ 답장
-              </button>
-              <button
-                type="button"
-                onClick={() => runAction(onBookmark)}
-                className="rounded-full px-2 py-1 text-[11px] text-smoke hover:bg-ice"
-                title="북마크"
-              >
-                {message.bookmarked ? "★" : "☆"}
-              </button>
-              {onForward ? (
-                <button
-                  type="button"
-                  onClick={() => runAction(onForward)}
-                  className="rounded-full px-2 py-1 text-[11px] text-smoke hover:bg-ice"
-                  title="전달"
-                >
-                  전달
-                </button>
-              ) : null}
-              {onQuote ? (
-                <button
-                  type="button"
-                  onClick={() => runAction(onQuote)}
-                  className="rounded-full px-2 py-1 text-[11px] text-smoke hover:bg-ice"
-                  title="인용"
-                >
-                  인용
-                </button>
-              ) : null}
-              {onPin ? (
-                <button
-                  type="button"
-                  onClick={() => runAction(onPin)}
-                  className="rounded-full px-2 py-1 text-[11px] text-smoke hover:bg-ice"
-                  title="고정"
-                >
-                  📌
-                </button>
-              ) : null}
-              {STUDY_STICKERS.slice(0, 3).map((sticker) => (
-                <button
-                  type="button"
-                  key={sticker.emoji}
-                  onClick={() => runAction(() => onReact(sticker.emoji))}
-                  className="rounded-full px-1.5 py-1 text-xs hover:bg-ice"
-                  aria-label={`${sticker.label} 스티커`}
-                  title={sticker.label}
-                >
-                  {sticker.emoji}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => {
-                  setStickerOpen(true);
-                  setActionsOpen(false);
-                }}
-                className="rounded-full px-2 py-1 text-[11px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))] hover:bg-[#007AFF]/10"
-              >
-                스티커
-              </button>
-              {!isMine ? (
-                <button
-                  type="button"
-                  onClick={() => runAction(onReport)}
-                  className="rounded-full px-2 py-1 text-[11px] text-rose-600 hover:bg-rose-50"
-                >
-                  신고
-                </button>
-              ) : null}
-              {isMine ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => runAction(onEdit)}
-                    className="rounded-full px-2 py-1 text-[11px] text-smoke hover:bg-ice"
-                  >
-                    수정
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => runAction(onDelete)}
-                    className="rounded-full px-2 py-1 text-[11px] text-rose-600 hover:bg-rose-50"
-                  >
-                    삭제
-                  </button>
-                </>
-              ) : null}
-            </div>
-          ) : null}
-          {stickerOpen ? (
-            <div
-              className={`absolute bottom-9 z-50 w-[220px] rounded-2xl border border-mist bg-white p-2 shadow-xl ${isMine ? "left-0" : "right-0"}`}
-            >
-              <p className="mb-1.5 px-1 text-[10px] font-semibold text-fog">학습 스티커</p>
-              <div className="grid grid-cols-3 gap-1">
-                {STUDY_STICKERS.map((sticker) => (
-                  <button
-                    key={sticker.emoji}
-                    type="button"
-                    onClick={() => {
-                      setStickerOpen(false);
-                      onReact(sticker.emoji);
-                    }}
-                    className="flex flex-col items-center rounded-xl px-1 py-2 hover:bg-[#007AFF]/8"
-                  >
-                    <span className="text-lg">{sticker.emoji}</span>
-                    <span className="mt-0.5 text-[10px] font-semibold text-smoke">
-                      {sticker.label}
-                    </span>
-                  </button>
-                ))}
-              </div>
-              <p className="mb-1 mt-2 px-1 text-[10px] font-semibold text-fog">일반</p>
-              <div className="flex flex-wrap gap-1">
-                {SOCIAL_REACTIONS.map((emoji) => (
-                  <button
-                    key={emoji}
-                    type="button"
-                    onClick={() => {
-                      setStickerOpen(false);
-                      onReact(emoji);
-                    }}
-                    className="rounded-full px-2 py-1 text-sm hover:bg-ice"
-                  >
-                    {emoji}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -832,18 +1074,87 @@ export function ChatWidget({
   const [communityScope, setCommunityScope] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [recording, setRecording] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [isWideViewport, setIsWideViewport] = useState(false);
+  const [hubTab, setHubTab] = useState<"friends" | "list" | "topics">("friends");
+  const [memberTotalCount, setMemberTotalCount] = useState<number | null>(null);
+  const [memberLoadingMore, setMemberLoadingMore] = useState(false);
+  const memberLoadingRef = useRef(false);
+  const [topicFilter, setTopicFilter] = useState<"all" | "joined" | "channel" | "public" | "license">("all");
+  const [topicSearch, setTopicSearch] = useState("");
+  const [lightbox, setLightbox] = useState<{ src: string; name?: string } | null>(null);
+  const [showScrollDown, setShowScrollDown] = useState(false);
+  const [incomingWhileScrolled, setIncomingWhileScrolled] = useState(0);
+  const [unreadAnchorId, setUnreadAnchorId] = useState<string | null>(null);
+  const [typingUsers, setTypingUsers] = useState<Record<string, { nickname: string; expiresAt: number }>>({});
+  const [currentExamContext, setCurrentExamContext] = useState<CurrentExamContext | null>(null);
+  const [activeTimer, setActiveTimer] = useState<ActiveTimerState | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const presenceChannelRef = useRef<RealtimeChannel | null>(null);
+  const threadChannelRef = useRef<RealtimeChannel | null>(null);
+  const threadScrollRef = useRef<HTMLDivElement | null>(null);
+  const isNearBottomRef = useRef(true);
+  const composerTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const lastTypingSentRef = useRef(0);
+  const pendingUnreadInfoRef = useRef<{ conversationId: string; unreadCount: number; lastReadAt: string | null } | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dragDepthRef = useRef(0);
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const splitMode = expanded && isWideViewport;
   const { prefs, save: savePrefs, bumpDailyDone } = useChatPrefs(user.id);
   const notify = (message: string, tone: "info" | "success" | "error" = "info") => {
     setToastTone(tone);
     setError(message);
   };
+  const persistActiveTimer = useCallback((next: ActiveTimerState | null) => {
+    setActiveTimer(next);
+    try {
+      if (next) localStorage.setItem(ACTIVE_TIMER_STORAGE_KEY, JSON.stringify(next));
+      else localStorage.removeItem(ACTIVE_TIMER_STORAGE_KEY);
+    } catch {
+      /* ignore storage errors */
+    }
+  }, []);
+  const toggleExpanded = useCallback(() => {
+    setExpanded((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(EXPANDED_STORAGE_KEY, next ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 900px)");
+    const sync = () => setIsWideViewport(mq.matches);
+    const frame = window.requestAnimationFrame(() => {
+      sync();
+      try {
+        if (localStorage.getItem(EXPANDED_STORAGE_KEY) === "1") setExpanded(true);
+        const savedTimer = localStorage.getItem(ACTIVE_TIMER_STORAGE_KEY);
+        if (savedTimer) {
+          const parsed = JSON.parse(savedTimer) as ActiveTimerState;
+          if (parsed?.endsAt && new Date(parsed.endsAt).getTime() > Date.now()) {
+            setActiveTimer(parsed);
+          } else {
+            localStorage.removeItem(ACTIVE_TIMER_STORAGE_KEY);
+          }
+        }
+      } catch {
+        /* ignore */
+      }
+    });
+    mq.addEventListener("change", sync);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      mq.removeEventListener("change", sync);
+    };
+  }, []);
 
   useEffect(() => {
     if (!forceOpen && openNonce === 0) return;
@@ -896,7 +1207,7 @@ export function ChatWidget({
     return () => window.cancelAnimationFrame(frame);
   }, [forceOpen, openNonce]);
   const { rooms: topicRooms, loading: topicsLoading, join: joinTopic } = useTopicRooms(
-    open && (view === "topics" || view === "communities"),
+    open && (view === "topics" || view === "communities" || (splitMode && hubTab === "topics")),
   );
 
   const channelPostBlocked =
@@ -1050,10 +1361,92 @@ export function ChatWidget({
     () => new Map(onlineUsers.map((item) => [item.user_id, item])),
     [onlineUsers],
   );
-  const scrollToBottom = useCallback(
-    () => messagesEndRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }),
-    [],
+  const acceptedFriendIds = useMemo(
+    () => new Set(acceptedFriends.map((friend) => friendProfile(friend).id)),
+    [acceptedFriends, friendProfile],
   );
+  const nonFriendMembers = useMemo(
+    () =>
+      memberDirectory
+        .filter((profile) => !acceptedFriendIds.has(profile.id))
+        .sort((a, b) => {
+          const onlineDiff = (onlineById.has(b.id) ? 1 : 0) - (onlineById.has(a.id) ? 1 : 0);
+          if (onlineDiff !== 0) return onlineDiff;
+          return a.nickname.localeCompare(b.nickname, "ko");
+        }),
+    [memberDirectory, acceptedFriendIds, onlineById],
+  );
+  const allTopicRooms = useMemo(
+    () =>
+      topicRooms.length
+        ? topicRooms
+        : TOPIC_TEASERS.map((t) => ({
+            id: t.key,
+            title: `${t.label} 스터디방`,
+            topic_key: t.key,
+            topic_label: t.label,
+            gate_subject: null,
+            invite_code: null,
+            member_count: 0,
+            joined: false,
+            posting_mode: null as string | null,
+          })),
+    [topicRooms],
+  );
+  const filteredTopicRooms = useMemo(() => {
+    const q = topicSearch.trim().toLowerCase();
+    return allTopicRooms
+      .filter((room) => {
+        if (topicFilter === "joined" && !room.joined) return false;
+        if (
+          topicFilter !== "all" &&
+          topicFilter !== "joined" &&
+          classifyTopicRoom(room) !== topicFilter
+        ) {
+          return false;
+        }
+        if (q) {
+          const hay = `${room.topic_label ?? ""} ${room.title ?? ""} ${room.topic_key}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (Boolean(b.joined) !== Boolean(a.joined)) return b.joined ? 1 : -1;
+        return (b.member_count ?? 0) - (a.member_count ?? 0);
+      });
+  }, [allTopicRooms, topicFilter, topicSearch]);
+  const activeMentionMatch = useMemo(() => {
+    if (!activeConversation || draft.trimStart().startsWith("@기출")) return null;
+    const match = draft.match(/(?:^|\s)@([^\s@]{0,20})$/u);
+    if (!match) return null;
+    const query = match[1].toLowerCase();
+    const candidates = activeConversation.members
+      .filter((member) => member.id !== user.id)
+      .filter((member) => !query || member.nickname.toLowerCase().includes(query))
+      .slice(0, 6);
+    if (!candidates.length) return null;
+    return { token: match[1], candidates };
+  }, [activeConversation, draft, user.id]);
+  const activeTypingNames = useMemo(
+    () =>
+      Object.values(typingUsers)
+        .filter((entry) => entry.expiresAt > nowMs)
+        .map((entry) => entry.nickname),
+    [typingUsers, nowMs],
+  );
+  const activeTimerLeftSec = useMemo(() => {
+    if (!activeTimer) return 0;
+    return Math.max(0, Math.floor((new Date(activeTimer.endsAt).getTime() - nowMs) / 1000));
+  }, [activeTimer, nowMs]);
+  const scrollToBottom = useCallback(() => {
+    setIncomingWhileScrolled(0);
+    setShowScrollDown(false);
+    isNearBottomRef.current = true;
+    messagesEndRef.current?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
+  }, []);
 
   const refreshConversations = useCallback(async () => {
     if (!isSupabaseConfigured()) return;
@@ -1258,8 +1651,8 @@ export function ChatWidget({
   }, []);
 
   const loadMessages = useCallback(
-    async (conversationId: string) => {
-      setLoading(true);
+    async (conversationId: string, options?: { preserveScroll?: boolean }) => {
+      if (!options?.preserveScroll) setLoading(true);
       setError(null);
       const supabase = createClient();
       let { data, error: fetchError } = await supabase
@@ -1403,6 +1796,41 @@ export function ChatWidget({
           }));
       }
       setMessages(mapped);
+      const pendingUnread = pendingUnreadInfoRef.current;
+      if (pendingUnread && pendingUnread.conversationId === conversationId) {
+        pendingUnreadInfoRef.current = null;
+        if (pendingUnread.unreadCount > 0) {
+          const incoming = mapped.filter(
+            (m) => !m.deleted_at && m.sender_id !== user.id && m.message_kind !== "system",
+          );
+          const firstUnread = pendingUnread.lastReadAt
+            ? incoming.find((m) => m.created_at > pendingUnread.lastReadAt!)
+            : incoming[Math.max(0, incoming.length - pendingUnread.unreadCount)];
+          setUnreadAnchorId(firstUnread?.id ?? null);
+        } else {
+          setUnreadAnchorId(null);
+        }
+      }
+      const runningTimerMsg = [...mapped].reverse().find((m) => {
+        if (m.deleted_at) return false;
+        if (m.message_kind !== "timer" && m.message_kind !== "live_session") return false;
+        const p = m.payload as { endsAt?: string; ended?: boolean; status?: string } | undefined;
+        return Boolean(
+          p?.endsAt &&
+            !p.ended &&
+            p.status !== "ended" &&
+            new Date(p.endsAt).getTime() > Date.now(),
+        );
+      });
+      if (runningTimerMsg) {
+        const p = runningTimerMsg.payload as { endsAt: string; label?: string; title?: string; minutes?: number };
+        persistActiveTimer({
+          conversationId,
+          title: activeConversation?.title ?? "스터디방",
+          label: p.title || p.label || `${p.minutes ?? 25}분 집중`,
+          endsAt: p.endsAt,
+        });
+      }
       setActiveConversation((current) => {
         if (current?.id === conversationId && current.pinned_message_id) {
           const pinned = mapped.find((m) => m.id === current.pinned_message_id) ?? null;
@@ -1420,13 +1848,26 @@ export function ChatWidget({
           item.id === conversationId ? { ...item, unreadCount: 0 } : item,
         ),
       );
-      setTimeout(scrollToBottom, 40);
+      if (!options?.preserveScroll || isNearBottomRef.current) {
+        setTimeout(scrollToBottom, 40);
+      }
     },
-    [loadPinnedList, scrollToBottom, user.id],
+    [activeConversation?.title, loadPinnedList, persistActiveTimer, scrollToBottom, user.id],
   );
 
   const openThread = useCallback(
     async (conversation: DmConversationPreview) => {
+      const myMember = conversation.members.find((m) => m.id === user.id);
+      pendingUnreadInfoRef.current = {
+        conversationId: conversation.id,
+        unreadCount: conversation.unreadCount,
+        lastReadAt: myMember?.last_read_at ?? null,
+      };
+      setUnreadAnchorId(null);
+      setIncomingWhileScrolled(0);
+      setShowScrollDown(false);
+      setTypingUsers({});
+      isNearBottomRef.current = true;
       setActiveConversation(conversation);
       setView("thread");
       setPinnedBanner(null);
@@ -1925,6 +2366,18 @@ export function ChatWidget({
     void queueFiles(Array.from(event.dataTransfer.files));
   };
 
+  const handleComposerPaste = (event: React.ClipboardEvent) => {
+    const items = Array.from(event.clipboardData?.items ?? []);
+    const pastedFiles = items
+      .filter((item) => item.kind === "file")
+      .map((item) => item.getAsFile())
+      .filter((file): file is File => Boolean(file));
+    if (!pastedFiles.length) return;
+    event.preventDefault();
+    void queueFiles(pastedFiles);
+    notify("클립보드 이미지를 첨부했어요.", "success");
+  };
+
 
   const pinMessage = async (message: DmMessage | null) => {
     if (!activeConversation) return;
@@ -2026,8 +2479,9 @@ export function ChatWidget({
           questionNo: questionNo || idParts.at(-1) || undefined,
           stem: shareStem.trim() || draft.trim(),
           label: "같이 풀어봐요",
-          href:
-            subjectSlug && (year || idParts.at(-2)) && (questionNo || idParts.at(-1))
+          href: shareExamId?.startsWith("/")
+            ? shareExamId
+            : subjectSlug && (year || idParts.at(-2)) && (questionNo || idParts.at(-1))
               ? `/exam/${subjectSlug}/${year || idParts.at(-2)}/${questionNo || idParts.at(-1)}`
               : undefined,
         } satisfies ExamCardPayload,
@@ -2692,19 +3146,37 @@ export function ChatWidget({
   };
 
 
-  const loadMemberDirectory = async () => {
-    const { data, error: dirError } = await createClient()
-      .from("profiles")
-      .select("id,nickname,avatar_url")
-      .eq("username_set", true)
-      .neq("id", user.id)
-      .order("nickname", { ascending: true })
-      .limit(200);
-    if (dirError) {
-      notify(`회원 목록 실패: ${dirError.message}`, "error");
-      return;
+  const loadMemberDirectory = async (offset = 0) => {
+    if (offset > 0 && memberLoadingRef.current) return;
+    memberLoadingRef.current = true;
+    if (offset > 0) setMemberLoadingMore(true);
+    const pageSize = 200;
+    try {
+      const { data, count, error: dirError } = await createClient()
+        .from("profiles")
+        .select("id,nickname,avatar_url", { count: "exact" })
+        .eq("username_set", true)
+        .neq("id", user.id)
+        .order("nickname", { ascending: true })
+        .range(offset, offset + pageSize - 1);
+      if (dirError) {
+        notify(`회원 목록 실패: ${dirError.message}`, "error");
+        return;
+      }
+      if (typeof count === "number") setMemberTotalCount(count);
+      const rows = (data ?? []) as ProfileRow[];
+      if (offset === 0) {
+        setMemberDirectory(rows);
+      } else if (rows.length > 0) {
+        setMemberDirectory((prev) => {
+          const seen = new Set(prev.map((item) => item.id));
+          return [...prev, ...rows.filter((item) => !seen.has(item.id))];
+        });
+      }
+    } finally {
+      memberLoadingRef.current = false;
+      if (offset > 0) setMemberLoadingMore(false);
     }
-    setMemberDirectory((data ?? []) as ProfileRow[]);
   };
 
   const searchProfiles = async () => {
@@ -2788,15 +3260,82 @@ export function ChatWidget({
   }, [open, refreshConversations, refreshFriends]);
 
   useEffect(() => {
-    if (!open) return;
-    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    if (!open && !activeTimer) return;
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      setNowMs(now);
+      if (activeTimer && new Date(activeTimer.endsAt).getTime() <= now) {
+        persistActiveTimer(null);
+      }
+    }, 1000);
     return () => window.clearInterval(id);
-  }, [open]);
+  }, [open, activeTimer, persistActiveTimer]);
+
   useEffect(() => {
-    if (view !== "friends") return;
+    const el = composerTextareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 124)}px`;
+  }, [draft, view]);
+
+  useEffect(() => {
+    if (!open || (view !== "thread" && view !== "thread-detail") || !activeConversation) return;
+    const trimmed = draft.trim();
+    if (!trimmed) return;
+    const now = Date.now();
+    if (now - lastTypingSentRef.current < 1600) return;
+    lastTypingSentRef.current = now;
+    void threadChannelRef.current?.send({
+      type: "broadcast",
+      event: "typing",
+      payload: { userId: user.id, nickname: user.nickname },
+    });
+  }, [activeConversation, draft, open, user.id, user.nickname, view]);
+
+  useEffect(() => {
+    if (!open || view !== "thread") return;
+    const frame = window.requestAnimationFrame(() => {
+      setCurrentExamContext(detectCurrentExamContext());
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [open, view]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setView("global-search");
+        return;
+      }
+      if (event.key !== "Escape") return;
+      if (lightbox) {
+        setLightbox(null);
+        return;
+      }
+      if (sheet || plusOpen || profileId) return;
+      if (friendSearchOpen) {
+        setFriendSearchOpen(false);
+        setSearchQuery("");
+        return;
+      }
+      const isHubNow =
+        view === "list" || view === "friends" || view === "topics" || view === "communities";
+      if (!splitMode && !isHubNow) {
+        goBack();
+        return;
+      }
+      setOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [friendSearchOpen, lightbox, open, plusOpen, profileId, sheet, splitMode, view]);
+
+  useEffect(() => {
+    if (view !== "friends" && !(splitMode && hubTab === "friends")) return;
     const frame = window.requestAnimationFrame(() => void loadMemberDirectory());
     return () => window.cancelAnimationFrame(frame);
-  }, [view]);
+  }, [view, splitMode, hubTab]);
   useEffect(() => {
     if (view !== "bookmarks") return;
     const frame = window.requestAnimationFrame(() => void loadBookmarks());
@@ -2845,7 +3384,7 @@ export function ChatWidget({
   }, [user]);
 
   useEffect(() => {
-    if (!open || view !== "thread" || !activeConversation) return;
+    if (!open || (view !== "thread" && view !== "thread-detail") || !activeConversation) return;
     const supabase = createClient();
     const onMessageChange = (payload: {
       new: Record<string, unknown>;
@@ -2882,7 +3421,10 @@ export function ChatWidget({
           body: `${prefix}${row.content || "새 첨부파일이 도착했어요."}`,
         });
       }
-      void loadMessages(activeConversation.id);
+      if (row.sender_id !== user.id && !isNearBottomRef.current) {
+        setIncomingWhileScrolled((count) => count + 1);
+      }
+      void loadMessages(activeConversation.id, { preserveScroll: true });
       void refreshConversations();
     };
     const channel = supabase
@@ -2907,8 +3449,18 @@ export function ChatWidget({
         },
         onMessageChange,
       )
+      .on("broadcast", { event: "typing" }, ({ payload }) => {
+        const data = payload as { userId?: string; nickname?: string } | undefined;
+        if (!data?.userId || data.userId === user.id || !data.nickname) return;
+        setTypingUsers((prev) => ({
+          ...prev,
+          [data.userId!]: { nickname: data.nickname!, expiresAt: Date.now() + 3400 },
+        }));
+      })
       .subscribe();
+    threadChannelRef.current = channel;
     return () => {
+      threadChannelRef.current = null;
       void supabase.removeChannel(channel);
     };
   }, [
@@ -2948,27 +3500,2068 @@ export function ChatWidget({
                             ? "스레드"
                             : "메시지";
 
-  // 머리글이 목록과 함께 스크롤되므로, 탭을 바꾸면 맨 위에서 다시 보여 준다
+  // 탭 전환 시 스크롤 영역을 맨 위로 맞춘다
   useEffect(() => {
-    document.querySelector(".chat-panel")?.scrollTo(0, 0);
-  }, [view]);
+    document.querySelector(".chat-scroll-body")?.scrollTo(0, 0);
+  }, [view, hubTab]);
   const hubView = view === "list" || view === "friends" || view === "topics" || view === "communities";
+  const activeHubTab: "friends" | "list" | "topics" = splitMode
+    ? hubTab
+    : view === "friends" || view === "list" || view === "topics"
+      ? view
+      : hubTab;
+  const selectHubTab = (next: "friends" | "list" | "topics") => {
+    setHubTab(next);
+    if (!splitMode) setView(next);
+  };
+  const hubTitle =
+    activeHubTab === "friends"
+      ? "친구"
+      : activeHubTab === "topics"
+        ? "스터디방"
+        : "메시지";
+  const threadPartnerOnline = Boolean(
+    activeConversation?.otherUser && onlineById.has(activeConversation.otherUser.id),
+  );
+  const threadSubtitle =
+    view === "thread" && activeConversation
+      ? threadPartnerOnline
+        ? "지금 접속 중"
+        : activeConversation.kind === "topic"
+          ? `스터디방 · ${activeConversation.members.length || 1}명`
+          : activeConversation.isGroup
+            ? `그룹 대화 · ${activeConversation.members.length}명`
+            : "1:1 대화"
+      : null;
+
+  const timerMm = String(Math.floor(activeTimerLeftSec / 60)).padStart(2, "0");
+  const timerSs = String(activeTimerLeftSec % 60).padStart(2, "0");
+
+  const hubOverflowItems = [
+    { key: "search", label: "전체 검색 (⌘K)", icon: "search" as const, onClick: () => setView("global-search") },
+    { key: "calendar", label: "스터디 일정", icon: "timer" as const, onClick: () => setView("calendar") },
+    {
+      key: "bookmarks",
+      label: "북마크",
+      icon: "bookmark" as const,
+      onClick: () => {
+        setView("bookmarks");
+        void loadBookmarks();
+      },
+    },
+    { key: "settings", label: "채팅 설정", icon: "bell" as const, onClick: () => setView("settings") },
+    { key: "profile", label: "내 프로필", icon: "friends" as const, onClick: () => setProfileId(user.id) },
+    { key: "self", label: "나와의 채팅", icon: "note" as const, onClick: () => void openSelfChat() },
+    { key: "group", label: "새 그룹", icon: "userPlus" as const, onClick: () => setView("new-group") },
+  ];
+
+  const threadOverflowItems = [
+    { key: "search", label: "대화 검색", icon: "search" as const, onClick: () => setView("search") },
+    { key: "vault", label: "서랍 보관함", icon: "archive" as const, onClick: () => setView("vault") },
+    { key: "gallery", label: "미디어", icon: "image" as const, onClick: () => setView("gallery") },
+    { key: "calendar", label: "일정", icon: "timer" as const, onClick: () => setView("calendar") },
+    { key: "study", label: "스터디 도구", icon: "spark" as const, onClick: () => setView("study") },
+    {
+      key: "export",
+      label: "대화 내보내기",
+      icon: "note" as const,
+      onClick: () => void exportConversation("all"),
+    },
+    {
+      key: "export-exam",
+      label: "기출만 내보내기",
+      icon: "book" as const,
+      onClick: () => void exportConversation("exam"),
+    },
+    ...(activeConversation
+      ? [
+          {
+            key: "mute",
+            label: activeConversation.mutedUntil ? "알림 켜기" : "알림 끄기",
+            icon: (activeConversation.mutedUntil ? "bell" : "mute") as "bell" | "mute",
+            onClick: () => void toggleMute(activeConversation),
+          },
+        ]
+      : []),
+    { key: "manage", label: "방 관리", icon: "friends" as const, onClick: () => setView("manage") },
+  ];
+
+  const expandToggleButton = (
+    <button
+      type="button"
+      onClick={toggleExpanded}
+      aria-label={expanded ? "기본 크기로 축소" : "2단 분할로 확장"}
+      title={expanded ? "기본 크기" : "2단 분할 확장"}
+      className={`chat-icon-button chat-expand-btn chat-focus ${expanded ? "is-on" : ""}`}
+    >
+      <ChatGlyph name={expanded ? "collapse" : "expand"} />
+    </button>
+  );
+
+  const hubTopChrome = (
+    <div className="chat-chrome-top chat-chrome-top--hub">
+      <div className="chat-header chat-header--hub">
+        <div className="chat-header__row">
+          <div className="chat-header__title">
+            <div className="chat-header__title-line">
+              <h2 className="truncate font-display">{hubTitle}</h2>
+              {activeHubTab === "friends" && onlineUsers.length > 0 ? (
+                <span className="chat-header__pill chat-header__pill--live">
+                  <i className="chat-live-dot" aria-hidden="true" />
+                  접속 {onlineUsers.length}
+                </span>
+              ) : null}
+              {activeHubTab === "list" && unreadTotal > 0 ? (
+                <span className="chat-header__pill chat-header__pill--accent">
+                  안 읽음 {unreadTotal}
+                </span>
+              ) : null}
+              {activeHubTab === "topics" ? (
+                <span className="chat-header__pill">{allTopicRooms.length}개 방</span>
+              ) : null}
+            </div>
+          </div>
+          <div className="chat-header__utilities">
+            {activeHubTab === "friends" ? (
+              <button
+                type="button"
+                onClick={() => setFriendSearchOpen((v) => !v)}
+                aria-expanded={friendSearchOpen}
+                aria-label="친구 찾기"
+                title="친구 찾기"
+                className={`chat-icon-button chat-focus ${friendSearchOpen ? "is-on" : ""}`}
+              >
+                <ChatGlyph name="search" />
+              </button>
+            ) : null}
+            <OverflowMenu items={hubOverflowItems} />
+            {!splitMode ? expandToggleButton : null}
+            {!splitMode ? (
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="chat-icon-button chat-close chat-focus"
+                aria-label="닫기"
+              >
+                <ChatGlyph name="close" />
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </div>
+
+      <nav className="chat-hub-nav" aria-label="채팅 메뉴">
+        {(
+          [
+            ["friends", "친구", "friends"],
+            ["list", "대화", "message"],
+            ["topics", "스터디방", "study"],
+          ] as const
+        ).map(([key, label, icon]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => selectHubTab(key)}
+            aria-current={activeHubTab === key ? "page" : undefined}
+            className={`chat-hub-nav__item ${activeHubTab === key ? "is-active" : ""}`}
+          >
+            <ChatGlyph name={icon} />
+            <span>{label}</span>
+            {key === "friends" && incomingRequests.length > 0 ? (
+              <span className="chat-nav-badge">{incomingRequests.length}</span>
+            ) : null}
+            {key === "list" && unreadTotal > 0 ? (
+              <span className="chat-nav-badge">
+                {unreadTotal > 99 ? "99+" : unreadTotal}
+              </span>
+            ) : null}
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+
+  const inboxBody = (
+    <div className="chat-inbox flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="chat-list-filters" role="group" aria-label="대화 필터">
+        {(
+          [
+            ["all", "전체"],
+            ["unread", "안 읽음"],
+            ["mention", "멘션"],
+            ["archived", "보관"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setListFilter(key)}
+            aria-pressed={listFilter === key}
+            className={`chat-filter ${listFilter === key ? "is-active" : ""}`}
+          >
+            {label}
+          </button>
+        ))}
+        <ChatKeywordButton
+          keywords={prefs?.keyword_alerts ?? []}
+          onOpenKeywords={() =>
+            setSheet({ type: "keywords", value: (prefs?.keyword_alerts ?? []).join(", ") })
+          }
+        />
+      </div>
+      <div className="chat-scroll-body chat-conversation-list flex-1 overflow-y-auto">
+        {visibleConversations.length ? (
+          visibleConversations.map((conversation, index) => {
+            const isOnlinePartner = Boolean(
+              conversation.otherUser && onlineById.has(conversation.otherUser.id),
+            );
+            const isSelected = splitMode && activeConversation?.id === conversation.id && view === "thread";
+            return (
+              <button
+                key={conversation.id}
+                type="button"
+                onClick={() => void openThread(conversation)}
+                className={`chat-conversation-row ${conversation.unreadCount > 0 ? "is-unread" : ""} ${
+                  isSelected ? "is-selected" : ""
+                }`}
+                style={{ animationDelay: `${Math.min(index, 7) * 24}ms` }}
+              >
+                <Avatar
+                  nickname={conversation.title}
+                  url={conversation.avatar_url}
+                  size="lg"
+                  online={isOnlinePartner}
+                  onOpen={
+                    conversation.otherUser
+                      ? () => setProfileId(conversation.otherUser!.id)
+                      : undefined
+                  }
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <p className="chat-conversation-name truncate font-display">
+                        {conversation.title}
+                      </p>
+                      {conversation.kind === "topic" ? (
+                        <span className="chat-inline-tag shrink-0">스터디</span>
+                      ) : null}
+                      {conversation.isGroup ? (
+                        <span className="shrink-0 text-[11px] font-medium text-fog">
+                          {conversation.members.length}
+                        </span>
+                      ) : null}
+                      {conversation.mutedUntil ? (
+                        <ChatGlyph name="mute" className="h-3.5 w-3.5 shrink-0 text-fog" />
+                      ) : null}
+                      {conversation.archivedAt ? (
+                        <ChatGlyph name="archive" className="h-3.5 w-3.5 shrink-0 text-fog" />
+                      ) : null}
+                      {conversation.mentionUnread ? (
+                        <span className="chat-inline-tag shrink-0">@</span>
+                      ) : null}
+                    </div>
+                    {conversation.lastMessage ? (
+                      <span className="chat-conversation-time">
+                        {formatKstChatTime(conversation.lastMessage.created_at)}
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="chat-conversation-preview truncate font-display">
+                    {messagePreview(conversation.lastMessage)}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {conversation.unreadCount ? (
+                    <span className="chat-unread-badge">
+                      {conversation.unreadCount > 99 ? "99+" : conversation.unreadCount}
+                    </span>
+                  ) : null}
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    aria-label={conversation.pinnedAt ? "채팅방 고정 해제" : "채팅방 상단 고정"}
+                    title={conversation.pinnedAt ? "상단 고정 해제" : "상단 고정"}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      void toggleConversationPin(conversation);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        void toggleConversationPin(conversation);
+                      }
+                    }}
+                    className={`chat-row-pin chat-focus ${conversation.pinnedAt ? "is-pinned" : ""}`}
+                  >
+                    <ChatGlyph name="pin" className="h-3.5 w-3.5" />
+                  </span>
+                </div>
+              </button>
+            );
+          })
+        ) : listFilter === "archived" ? (
+          <ChatEmptyState
+            title="보관한 대화가 없어요"
+            body="방 관리 메뉴에서 조용히 보관한 대화가 여기에 모여요."
+          />
+        ) : (
+          <ChatEmptyState
+            title="아직 대화가 없어요"
+            body="스터디방에 들어가거나 친구와 가볍게 첫 인사를 나눠 보세요."
+            actionLabel="스터디방 둘러보기"
+            onAction={() => selectHubTab("topics")}
+          />
+        )}
+      </div>
+    </div>
+  );
+
+  const hasMoreMembers =
+    memberTotalCount != null && memberDirectory.length < memberTotalCount;
+
+  const friendsBody = (
+    <div
+      className="chat-scroll-body chat-directory flex-1 overflow-y-auto"
+      onScroll={(event) => {
+        if (!hasMoreMembers || memberLoadingRef.current || searchQuery.trim()) return;
+        const el = event.currentTarget;
+        if (el.scrollHeight - el.scrollTop - el.clientHeight < 900) {
+          void loadMemberDirectory(memberDirectory.length);
+        }
+      }}
+    >
+      {friendSearchOpen ? (
+        <form
+          className="chat-directory-search"
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void searchProfiles();
+          }}
+        >
+          <ChatGlyph name="search" className="chat-directory-search__icon" />
+          <input
+            autoFocus
+            type="search"
+            enterKeyHint="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="아이디로 친구 찾기"
+            aria-label="아이디로 친구 찾기"
+          />
+          {searchQuery ? (
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              aria-label="검색어 지우기"
+              className="chat-directory-search__clear chat-focus"
+            >
+              <ChatGlyph name="close" className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
+        </form>
+      ) : null}
+
+      {incomingRequests.length > 0 ? (
+        <section aria-label="친구 요청">
+          <div className="chat-section-head">
+            <span className="chat-section-head__title">
+              친구 요청
+              <span className="chat-section-count">{incomingRequests.length}</span>
+            </span>
+          </div>
+          <div className="space-y-2">
+            {incomingRequests.map((friend) => {
+              const profile = friend.requester;
+              return (
+                <div key={friend.id} className="chat-person-card chat-person-card--request">
+                  <Avatar
+                    nickname={profile.nickname}
+                    url={profile.avatar_url}
+                    onOpen={() => setProfileId(profile.id)}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="chat-person-card__name">{profile.nickname}</p>
+                    <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                      친구가 되고 싶어해요
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void respondFriend(friend.id, true)}
+                      className="chat-pill-btn chat-pill-btn--primary chat-focus"
+                    >
+                      수락
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void respondFriend(friend.id, false)}
+                      className="chat-pill-btn chat-pill-btn--ghost chat-focus"
+                    >
+                      거절
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+
+      {searchResults.length > 0 ? (
+        <section aria-label="검색 결과">
+          <div className="chat-section-head">
+            <span className="chat-section-head__title">
+              검색 결과
+              <span className="chat-section-count">{searchResults.length}</span>
+            </span>
+          </div>
+          <div className="chat-person-grid">
+            {searchResults.map((profile) => {
+              const isFriend = acceptedFriendIds.has(profile.id);
+              const online = onlineById.has(profile.id);
+              return (
+                <div key={profile.id} className="chat-person-card">
+                  <Avatar
+                    nickname={profile.nickname}
+                    url={profile.avatar_url}
+                    online={online}
+                    onOpen={() => setProfileId(profile.id)}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="chat-person-card__name">{profile.nickname}</p>
+                    {online ? <p className="chat-person-card__status">접속 중</p> : null}
+                  </div>
+                  {isFriend ? (
+                    <button
+                      type="button"
+                      onClick={() => void startDirectChat(profile)}
+                      className="chat-pill-btn chat-pill-btn--soft chat-focus"
+                    >
+                      메시지
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void sendFriendRequest(profile)}
+                      className="chat-pill-btn chat-pill-btn--primary chat-focus"
+                    >
+                      <ChatGlyph name="userPlus" />
+                      추가
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+
+      {!searchQuery.trim() ? (
+        <>
+          <section aria-label="지금 접속 중">
+            <div className="chat-section-head">
+              <span className="chat-section-head__title">
+                <i className="chat-live-dot" aria-hidden="true" />
+                지금 접속 중
+                <span className="chat-section-count">{onlineUsers.length}</span>
+              </span>
+              {onlineUsers.length > 0 ? (
+                <span className="chat-section-hint">눌러서 바로 대화</span>
+              ) : null}
+            </div>
+            {onlineUsers.length ? (
+              <div className="chat-presence-strip">
+                {onlineUsers.map((online) => (
+                  <button
+                    key={online.user_id}
+                    type="button"
+                    onClick={() =>
+                      void startDirectChat({
+                        id: online.user_id,
+                        nickname: online.nickname,
+                        avatar_url: online.avatar_url ?? null,
+                      })
+                    }
+                    className="chat-presence-card chat-focus"
+                  >
+                    <Avatar
+                      nickname={online.nickname}
+                      url={online.avatar_url}
+                      size="md"
+                      online
+                      onOpen={() => setProfileId(online.user_id)}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="chat-presence-card__name">{online.nickname}</span>
+                      <span className="chat-presence-card__status">접속 중</span>
+                    </span>
+                    <span className="chat-presence-card__tag" aria-hidden="true">
+                      <ChatGlyph name="message" />
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="chat-card px-4 py-4 text-center text-[12.5px] text-fog">
+                지금 접속 중인 사용자가 없어요.
+              </div>
+            )}
+          </section>
+
+          {acceptedFriends.length ? (
+            <section aria-label="내 친구">
+              <div className="chat-section-head">
+                <span className="chat-section-head__title">
+                  내 친구
+                  <span className="chat-section-count">{acceptedFriends.length}</span>
+                </span>
+              </div>
+              <div className="chat-person-grid">
+                {acceptedFriends.map((friend) => {
+                  const profile = friendProfile(friend);
+                  const online = onlineById.has(profile.id);
+                  return (
+                    <div key={friend.id} className="chat-person-card">
+                      <Avatar
+                        nickname={profile.nickname}
+                        url={profile.avatar_url}
+                        online={online}
+                        onOpen={() => setProfileId(profile.id)}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="chat-person-card__name">{profile.nickname}</p>
+                        {online ? <p className="chat-person-card__status">접속 중</p> : null}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void startDirectChat(profile)}
+                        className="chat-pill-btn chat-pill-btn--soft chat-focus"
+                      >
+                        <ChatGlyph name="message" />
+                        메시지
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
+
+          <section aria-label="전체 회원">
+            <div className="chat-section-head">
+              <span className="chat-section-head__title">
+                전체 회원
+                <span className="chat-section-count">
+                  {(memberTotalCount != null ? memberTotalCount + 1 : memberDirectory.length).toLocaleString("ko-KR")}
+                </span>
+              </span>
+              <span className="chat-section-hint">접속 중 우선 · 내 친구 제외</span>
+            </div>
+            {nonFriendMembers.length ? (
+              <>
+                <div className="chat-person-grid">
+                  {nonFriendMembers.map((profile) => {
+                    const online = onlineById.has(profile.id);
+                    return (
+                      <div key={profile.id} className="chat-person-card">
+                        <Avatar
+                          nickname={profile.nickname}
+                          url={profile.avatar_url}
+                          online={online}
+                          onOpen={() => setProfileId(profile.id)}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="chat-person-card__name">{profile.nickname}</p>
+                          {online ? <p className="chat-person-card__status">접속 중</p> : null}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void sendFriendRequest(profile)}
+                          className="chat-pill-btn chat-pill-btn--primary chat-focus"
+                        >
+                          <ChatGlyph name="userPlus" />
+                          친구
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+                {memberLoadingMore ? (
+                  <p className="py-4 text-center text-[12px] text-fog">
+                    회원 목록 이어서 불러오는 중…
+                  </p>
+                ) : null}
+              </>
+            ) : (
+              <div className="chat-card px-4 py-8 text-center text-[13px] text-fog">
+                표시할 새 회원이 없어요.
+              </div>
+            )}
+          </section>
+        </>
+      ) : null}
+    </div>
+  );
+
+  const topicsBody = (
+    <div className="chat-scroll-body chat-room-directory flex-1 overflow-y-auto">
+      <div className="chat-topic-toolbar">
+        <div className="relative">
+          <ChatGlyph name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fog" />
+          <input
+            type="search"
+            value={topicSearch}
+            onChange={(e) => setTopicSearch(e.target.value)}
+            placeholder="과목·스터디방 빠르게 찾기"
+            aria-label="스터디방 검색"
+            className="w-full py-2 pl-10 pr-8 text-[13px]"
+          />
+          {topicSearch ? (
+            <button
+              type="button"
+              onClick={() => setTopicSearch("")}
+              aria-label="검색어 지우기"
+              className="chat-directory-search__clear chat-focus top-1/2 -translate-y-1/2"
+            >
+              <ChatGlyph name="close" className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
+        </div>
+        <div className="chat-topic-chips" role="group" aria-label="스터디방 분류">
+          {(
+            [
+              ["all", "전체"],
+              ["joined", "참여 중"],
+              ["channel", "공식 채널"],
+              ["public", "공무원"],
+              ["license", "자격증"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setTopicFilter(key)}
+              aria-pressed={topicFilter === key}
+              className={`chat-filter ${topicFilter === key ? "is-active" : ""}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {topicsLoading ? (
+        <p className="py-12 text-center text-[13px] text-fog">불러오는 중...</p>
+      ) : filteredTopicRooms.length ? (
+        <div className="chat-room-grid">
+          {filteredTopicRooms.map((room) => (
+            <button
+              key={room.topic_key}
+              type="button"
+              onClick={() => void openTopicRoom(room.topic_key)}
+              className="chat-room-card chat-focus"
+            >
+              <div className="chat-room-card__top">
+                <span className="chat-room-icon">
+                  <ChatGlyph name="study" />
+                </span>
+                <span className={`chat-room-action ${room.joined ? "is-joined" : ""}`}>
+                  {room.joined ? "열기" : "입장"}
+                  <ChatGlyph name="arrowRight" className="h-3 w-3" />
+                </span>
+              </div>
+              <div className="w-full">
+                <b className="flex flex-wrap items-center gap-1.5 font-display text-ink">
+                  <span>{room.topic_label || room.title}</span>
+                  {room.posting_mode === "admin_only" ? (
+                    <span className="chat-inline-tag">채널</span>
+                  ) : null}
+                </b>
+                <small>
+                  {room.member_count ? `${room.member_count}명 참여` : "공개 스터디"}
+                  {room.joined ? " · 참여 중" : ""}
+                  {room.gate_subject ? " · 관련 과목" : ""}
+                </small>
+              </div>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <ChatEmptyState
+          title="조건에 맞는 스터디방이 없어요"
+          body="다른 분류를 선택하거나 검색어를 지워 보세요."
+          actionLabel="필터 초기화"
+          onAction={() => {
+            setTopicFilter("all");
+            setTopicSearch("");
+          }}
+        />
+      )}
+    </div>
+  );
+
+  const detailHeader = (
+    <div className="chat-chrome-top">
+      <div className="chat-header">
+        <div className="chat-header__row">
+          {!splitMode || view !== "thread" ? <ChatBackButton onClick={goBack} /> : null}
+          {view === "thread" ? (
+            <Avatar
+              nickname={activeConversation?.title ?? "채팅"}
+              url={activeConversation?.avatar_url}
+              size="md"
+              online={threadPartnerOnline}
+              onOpen={
+                activeConversation?.otherUser
+                  ? () => setProfileId(activeConversation.otherUser!.id)
+                  : undefined
+              }
+            />
+          ) : null}
+          <div className="chat-header__title">
+            <div className="chat-header__title-line">
+              <h2 className="truncate font-display">{panelTitle}</h2>
+            </div>
+            {threadSubtitle ? (
+              <p className={`chat-header__sub ${threadPartnerOnline ? "chat-header__sub--online" : ""}`}>
+                {threadPartnerOnline ? <i className="chat-live-dot" aria-hidden="true" /> : null}
+                {threadSubtitle}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="chat-header__utilities">
+            {view === "thread" ? (
+              <>
+                <ChatHeaderAction onClick={() => void doCheckin()} primary>
+                  <ChatGlyph name="check" className="h-3.5 w-3.5" />
+                  인증
+                </ChatHeaderAction>
+                <OverflowMenu items={threadOverflowItems} />
+              </>
+            ) : null}
+            {expandToggleButton}
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="chat-icon-button chat-close chat-focus"
+              aria-label="닫기"
+            >
+              <ChatGlyph name="close" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  const detailBody = (
+    <>
+      {view === "new-group" ? (
+        <div className="chat-scroll-body flex-1 overflow-y-auto p-5">
+          <label className="chat-label block">그룹 이름</label>
+          <input
+            value={groupTitle}
+            onChange={(event) => setGroupTitle(event.target.value)}
+            maxLength={40}
+            placeholder="예: 경찰학 스터디"
+            className="mt-2 w-full px-3.5 py-2.5 text-[13.5px]"
+          />
+          <p className="chat-label mb-2 mt-5">친구 선택 · 최소 2명</p>
+          <div className="chat-card overflow-hidden">
+            {acceptedFriends.map((friend) => {
+              const profile = friendProfile(friend);
+              const checked = groupMembers.includes(profile.id);
+              return (
+                <label
+                  key={friend.id}
+                  className="flex cursor-pointer items-center gap-3 border-b border-[var(--chat-border)] px-3.5 py-2.5 transition-colors last:border-0 hover:bg-[var(--chat-surface-soft)]"
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    className="h-4 w-4 rounded accent-[var(--chat-accent)]"
+                    onChange={() =>
+                      setGroupMembers((items) =>
+                        checked
+                          ? items.filter((id) => id !== profile.id)
+                          : [...items, profile.id],
+                      )
+                    }
+                  />
+                  <Avatar nickname={profile.nickname} url={profile.avatar_url} size="sm" />
+                  <span className="text-[13.5px] font-semibold text-ink">{profile.nickname}</span>
+                </label>
+              );
+            })}
+            {acceptedFriends.length === 0 ? (
+              <p className="p-6 text-center text-[12.5px] text-fog">먼저 친구를 추가해주세요.</p>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            disabled={loading || groupTitle.trim().length < 2 || groupMembers.length < 2}
+            onClick={() => void createGroup()}
+            className="chat-primary chat-focus mt-5 w-full text-[13.5px]"
+          >
+            {loading ? "만드는 중..." : `그룹채팅 만들기 (${groupMembers.length}명 선택)`}
+          </button>
+        </div>
+      ) : null}
+
+      {view === "search" ? (
+        <div className="chat-scroll-body flex-1 overflow-y-auto p-5">
+          <div className="relative">
+            <ChatGlyph name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fog" />
+            <input
+              autoFocus
+              value={messageSearch}
+              onChange={(event) => setMessageSearch(event.target.value)}
+              placeholder="메시지·작성자·파일 검색"
+              className="w-full py-2.5 pl-10 pr-4 text-[13.5px]"
+            />
+          </div>
+          <div className="mt-3 space-y-2">
+            {messages
+              .filter((message) =>
+                `${message.author.nickname} ${message.content} ${message.attachments.map((item) => item.file_name).join(" ")}`
+                  .toLowerCase()
+                  .includes(messageSearch.toLowerCase()),
+              )
+              .map((message) => (
+                <button
+                  key={message.id}
+                  type="button"
+                  onClick={() => setView("thread")}
+                  className="chat-card block w-full p-3.5 text-left transition-all hover:border-[var(--chat-accent-ring)]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <b className="text-[12.5px] text-ink">{message.author.nickname}</b>
+                    <small className="chat-msg-meta">{formatKstChatTime(message.created_at)}</small>
+                  </div>
+                  <p className="mt-1 line-clamp-2 text-[12.5px] text-smoke">
+                    {message.content ||
+                      message.attachments.map((item) => item.file_name).join(", ")}
+                  </p>
+                </button>
+              ))}
+          </div>
+        </div>
+      ) : null}
+
+      {view === "study" ? (
+        <div className="chat-scroll-body flex-1 overflow-y-auto p-5">
+          <div
+            className="rounded-3xl p-5 text-white shadow-[var(--chat-shadow-accent)]"
+            style={{ background: "var(--chat-accent-grad)" }}
+          >
+            <p className="text-[11px] font-semibold tracking-wider text-white/75">STUDY ROOM</p>
+            <h3 className="mt-1 text-lg font-bold tracking-tight">{activeConversation?.title}</h3>
+            <p className="mt-2 text-[13px] text-white/85">
+              공지·일정·목표·인증·투표를 채팅방에 깔끔하게 고정하세요.
+            </p>
+          </div>
+          <div className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-7">
+            {[
+              ["notice", "📌", "공지"],
+              ["schedule", "📅", "일정"],
+              ["goal", "🎯", "목표"],
+              ["checkin", "✅", "인증"],
+              ["poll", "📊", "투표"],
+              ["weekly", "🔁", "주간"],
+              ["timer", "⏱", "타이머"],
+            ].map(([kind, icon, label]) => (
+              <button
+                key={kind}
+                type="button"
+                onClick={() => setStudyKind(kind)}
+                className={`rounded-2xl border p-2.5 text-center transition-all ${
+                  studyKind === kind
+                    ? "border-transparent text-white shadow-[var(--chat-shadow-accent)]"
+                    : "border-[var(--chat-border)] bg-[var(--chat-surface)] text-ink hover:border-[var(--chat-accent-ring)]"
+                }`}
+                style={studyKind === kind ? { background: "var(--chat-accent-grad)" } : undefined}
+              >
+                <span className="block text-lg">{icon}</span>
+                <small className="mt-0.5 block text-[11px] font-semibold">{label}</small>
+              </button>
+            ))}
+          </div>
+          <input
+            value={studyTitle}
+            onChange={(event) => setStudyTitle(event.target.value)}
+            placeholder="내용을 입력하세요"
+            className="mt-4 w-full px-4 py-3 text-[13.5px]"
+          />
+          {studyKind === "schedule" ? (
+            <div className="mt-2 space-y-2">
+              <input
+                type="datetime-local"
+                value={studyDueAt}
+                onChange={(e) => setStudyDueAt(e.target.value)}
+                className="w-full px-4 py-2.5 text-[13.5px]"
+              />
+              <input
+                value={studyPlace}
+                onChange={(e) => setStudyPlace(e.target.value)}
+                placeholder="장소 (선택)"
+                className="w-full px-4 py-2.5 text-[13.5px]"
+              />
+            </div>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => void createStudyTool()}
+            disabled={!studyTitle.trim()}
+            className="chat-primary chat-focus mt-3 w-full text-[13.5px]"
+          >
+            채팅방에 만들기
+          </button>
+          <div className="chat-card mt-4 p-4">
+            <p className="chat-label">시험 D-day · 목표</p>
+            <input
+              type="date"
+              value={studyDdayDraft || (activeConversation?.study_dday ?? "")}
+              onChange={(e) => setStudyDdayDraft(e.target.value)}
+              className="mt-2 w-full px-3.5 py-2 text-[13px]"
+            />
+            <input
+              value={studyGoalDraft || (activeConversation?.study_goal ?? "")}
+              onChange={(e) => setStudyGoalDraft(e.target.value)}
+              placeholder="예: 민법 매일 40문항"
+              className="mt-2 w-full px-3.5 py-2 text-[13px]"
+            />
+            <button
+              type="button"
+              onClick={() =>
+                void saveStudyMeta(
+                  studyDdayDraft || activeConversation?.study_dday || "",
+                  studyGoalDraft || activeConversation?.study_goal || "",
+                )
+              }
+              className="chat-primary chat-focus mt-3 w-full text-[13px]"
+            >
+              D-day·목표 저장
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => void requestDesktopNotifications()}
+            className="chat-card chat-focus mt-3 flex w-full items-center justify-center gap-2 py-3 text-[13px] font-semibold text-ink hover:border-[var(--chat-accent-ring)]"
+          >
+            <ChatGlyph name="bell" className="h-4 w-4 text-[var(--chat-accent)]" />
+            새 메시지 알림 켜기
+          </button>
+        </div>
+      ) : null}
+
+      {view === "manage" ? (
+        <div className="chat-scroll-body flex-1 overflow-y-auto p-5">
+          <div className="chat-card p-5">
+            <h3 className="text-[15px] font-bold text-ink">방 관리</h3>
+            <div className="mt-3.5 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setSheet({ type: "rename", value: activeConversation?.title ?? "" })}
+                className="chat-pill-btn chat-pill-btn--ghost chat-focus"
+              >
+                이름 변경
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setSheet({
+                    type: "slow",
+                    value: String(activeConversation?.slow_mode_seconds ?? 0),
+                  })
+                }
+                className="chat-pill-btn chat-pill-btn--ghost chat-focus"
+              >
+                느린 채팅
+              </button>
+              {activeConversation ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void toggleMute(activeConversation)}
+                    className="chat-pill-btn chat-pill-btn--ghost chat-focus"
+                  >
+                    {activeConversation.mutedUntil ? "알림 켜기" : "알림 끄기"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void toggleArchive(activeConversation)}
+                    className="chat-pill-btn chat-pill-btn--ghost chat-focus"
+                  >
+                    {activeConversation.archivedAt ? "보관 해제" : "보관"}
+                  </button>
+                </>
+              ) : null}
+            </div>
+          </div>
+          <div className="chat-section-head">
+            <span className="chat-section-head__title">
+              참여자
+              <span className="chat-section-count">{activeConversation?.members.length ?? 0}</span>
+            </span>
+          </div>
+          <div className="chat-card overflow-hidden">
+            {activeConversation?.members.map((member) => (
+              <div
+                key={member.id}
+                className="flex items-center gap-3 border-b border-[var(--chat-border)] px-4 py-3 last:border-0"
+              >
+                <Avatar
+                  nickname={member.nickname}
+                  url={member.avatar_url}
+                  size="sm"
+                  online={onlineById.has(member.id)}
+                  onOpen={() => setProfileId(member.id)}
+                />
+                <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-ink">
+                  {member.nickname}
+                </span>
+                <small className="rounded-full bg-[var(--chat-surface-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-smoke">
+                  {member.role}
+                </small>
+                {member.id !== user.id && member.role !== "owner" ? (
+                  <button
+                    type="button"
+                    onClick={() => void manageGroup("remove", member.id)}
+                    className="text-[11px] font-semibold text-[var(--chat-danger)] hover:underline"
+                  >
+                    내보내기
+                  </button>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {view === "communities" ? (
+        <div className="chat-scroll-body chat-community-directory flex-1 overflow-y-auto">
+          <div className="chat-section-head">
+            <span className="chat-section-head__title">시험 트랙별 커뮤니티</span>
+          </div>
+          {topicsLoading ? (
+            <p className="py-12 text-center text-[13px] text-fog">불러오는 중...</p>
+          ) : (
+            <div className="space-y-3">
+              {COMMUNITY_HOME_GROUPS.map((group) => {
+                const rooms = topicRooms.filter((r) =>
+                  (group.topicKeys as readonly string[]).includes(r.topic_key),
+                );
+                const openGroup = communityScope === group.scope;
+                return (
+                  <div key={group.scope} className="chat-community-card overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setCommunityScope(openGroup ? null : group.scope)}
+                      aria-expanded={openGroup}
+                      className="chat-community-toggle flex w-full items-center justify-between text-left"
+                    >
+                      <span className="chat-room-icon">
+                        <ChatGlyph name="community" />
+                      </span>
+                      <span>
+                        <b className="block font-display text-ink">{group.label}</b>
+                        <small>{group.blurb}</small>
+                      </span>
+                      <span className="chat-room-action">
+                        {openGroup ? "접기" : `${rooms.length || group.topicKeys.length}곳`}
+                      </span>
+                    </button>
+                    {openGroup ? (
+                      <div className="mx-3 mb-3 space-y-1 rounded-2xl bg-[var(--chat-canvas)] p-2">
+                        {(rooms.length
+                          ? rooms
+                          : group.topicKeys.map((key) => {
+                              const teaser = TOPIC_TEASERS.find((t) => t.key === key);
+                              return {
+                                topic_key: key,
+                                topic_label: teaser?.label ?? key,
+                                title: teaser?.label ?? key,
+                                member_count: 0,
+                                joined: false,
+                                posting_mode: key.startsWith("channel-") ? "admin_only" : null,
+                              };
+                            })
+                        ).map((room) => (
+                          <button
+                            key={room.topic_key}
+                            type="button"
+                            onClick={() => void openTopicRoom(room.topic_key)}
+                            className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left hover:bg-[var(--chat-accent-soft)]"
+                          >
+                            <span className="text-[12.5px] font-semibold text-ink">
+                              {room.topic_label || room.title}
+                              {room.posting_mode === "admin_only" ? (
+                                <span className="ml-1.5 text-[10.5px] text-[var(--chat-accent-strong)]">
+                                  · 채널
+                                </span>
+                              ) : null}
+                            </span>
+                            <span className="text-[11.5px] font-semibold text-[var(--chat-accent-strong)]">
+                              {room.joined ? "열기" : "입장"}
+                            </span>
+                          </button>
+                        ))}
+                        <a
+                          href={communityBaseHref(group.scope as CommunityScope)}
+                          className="block px-3 py-2 text-[11.5px] font-semibold text-[var(--chat-accent-strong)] hover:underline"
+                        >
+                          게시판 커뮤니티 →
+                        </a>
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {view === "bookmarks" ? (
+        <div className="chat-scroll-body flex-1 overflow-y-auto p-5">
+          <div className="mb-4 flex flex-wrap gap-1.5">
+            {(
+              [
+                ["all", "전체"],
+                ["inbox", "미분류"],
+                ...bookmarkFolders.map((f) => [f.id, f.name] as const),
+              ] as Array<[string, string]>
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setBookmarkFolderFilter(id as typeof bookmarkFolderFilter)}
+                className={`chat-filter ${bookmarkFolderFilter === id ? "is-active" : ""}`}
+              >
+                {label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setSheet({ type: "new-folder", name: "" })}
+              className="chat-pill-btn chat-pill-btn--soft chat-focus"
+            >
+              + 폴더
+            </button>
+          </div>
+          {bookmarkRows.length ? (
+            <div className="space-y-2">
+              {bookmarkRows.map((message) => (
+                <button
+                  key={message.id}
+                  type="button"
+                  onClick={() => {
+                    const conv = conversations.find((c) => c.id === message.conversation_id);
+                    if (conv) void openThread(conv);
+                  }}
+                  className="chat-card block w-full p-3.5 text-left transition-all hover:border-[var(--chat-accent-ring)]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <b className="text-[12.5px] text-ink">{message.author.nickname}</b>
+                    <small className="chat-msg-meta">{formatKstChatTime(message.created_at)}</small>
+                  </div>
+                  <p className="mt-1 line-clamp-3 text-[12.5px] text-smoke">
+                    {message.content || message.message_kind}
+                  </p>
+                  {message.bookmark_folder_id ? (
+                    <span className="chat-inline-tag mt-2">
+                      {bookmarkFolders.find((f) => f.id === message.bookmark_folder_id)?.name ??
+                        "폴더"}
+                    </span>
+                  ) : null}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <ChatEmptyState
+              title="저장한 메시지가 없어요"
+              body="기억해 두고 싶은 메시지 메뉴에서 ☆를 눌러 보관해 보세요."
+            />
+          )}
+        </div>
+      ) : null}
+
+      {view === "vault" && activeConversation ? (
+        <ChatRoomVault
+          conversationId={activeConversation.id}
+          onOpenMessage={(messageId) => {
+            setView("thread");
+            const el = document.getElementById(`dm-msg-${messageId}`);
+            el?.scrollIntoView({
+              behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                ? "auto"
+                : "smooth",
+              block: "center",
+            });
+          }}
+        />
+      ) : null}
+
+      {view === "gallery" && activeConversation ? (
+        <ChatMediaGallery conversationId={activeConversation.id} />
+      ) : null}
+
+      {view === "calendar" ? (
+        <ChatStudyCalendar conversationId={activeConversation?.id ?? null} />
+      ) : null}
+
+      {view === "global-search" ? (
+        <ChatGlobalSearch
+          initialQuery={globalSearchQuery}
+          onOpenConversation={async (id) => {
+            await refreshConversations();
+            const c = conversations.find((x) => x.id === id);
+            if (c) void openThread(c);
+            else {
+              setActiveConversation({
+                id,
+                title: "대화",
+                isGroup: false,
+                avatar_url: null,
+                members: [],
+                otherUser: null,
+                lastMessage: null,
+                unreadCount: 0,
+                updatedAt: "",
+              });
+              setView("thread");
+              void loadMessages(id);
+              void loadPinnedList(id);
+            }
+          }}
+        />
+      ) : null}
+
+      {view === "settings" ? (
+        <div className="chat-scroll-body flex-1 space-y-3 overflow-y-auto p-5">
+          <div className="chat-card p-4">
+            <p className="chat-label mb-2.5">알림 키워드</p>
+            <ChatKeywordButton
+              keywords={prefs?.keyword_alerts ?? []}
+              onOpenKeywords={() =>
+                setSheet({
+                  type: "keywords",
+                  value: (prefs?.keyword_alerts ?? []).join(", "),
+                })
+              }
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => void requestDesktopNotifications()}
+            className="chat-card chat-focus flex w-full items-center justify-center gap-2 py-3.5 text-[13.5px] font-semibold text-ink hover:border-[var(--chat-accent-ring)]"
+          >
+            <ChatGlyph name="bell" className="h-4 w-4 text-[var(--chat-accent)]" />
+            새 메시지 알림 켜기
+          </button>
+        </div>
+      ) : null}
+
+      {view === "thread" || view === "thread-detail" ? (
+        <div className="chat-thread-canvas relative flex min-h-0 flex-1 flex-col overflow-hidden">
+          {view === "thread-detail" && threadRoot ? (
+            <div className="chat-pin-ribbon">
+              <p className="text-[11.5px] font-bold text-[var(--chat-accent-strong)]">
+                스레드
+                {(replyCountById[threadRootId ?? ""] ?? 0) > 0
+                  ? ` · 답글 ${replyCountById[threadRootId ?? ""]}개`
+                  : " · 첫 답글을 남겨 보세요"}
+              </p>
+              <p className="mt-0.5 line-clamp-2 text-[12px] text-smoke">
+                {threadRoot.content || threadRoot.message_kind || "원문 메시지"}
+              </p>
+            </div>
+          ) : null}
+
+          {view === "thread" &&
+          (pinnedList.length > 0 ||
+            activeConversation?.pinned_message_id ||
+            activeConversation?.study_dday ||
+            activeConversation?.study_goal) ? (
+            <div className="chat-pin-ribbon">
+              {pinnedList.length > 0 || activeConversation?.pinned_message_id ? (
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setPinnedListOpen((v) => !v)}
+                    className="flex w-full items-center gap-2 text-left"
+                  >
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--chat-accent-soft)] text-[var(--chat-accent-strong)]">
+                      <ChatGlyph name="pin" className="h-3.5 w-3.5" />
+                    </span>
+                    <p className="min-w-0 flex-1 truncate text-[12px] font-semibold text-ink">
+                      고정 {Math.max(pinnedList.length, activeConversation?.pinned_message_id ? 1 : 0)}
+                      {!pinnedListOpen
+                        ? ` · ${(
+                            pinnedList[0]?.content ||
+                            pinnedBanner?.content ||
+                            messages.find((m) => m.id === activeConversation?.pinned_message_id)
+                              ?.content ||
+                            "고정된 공지"
+                          ).slice(0, 40)}`
+                        : ""}
+                    </p>
+                    <span className="text-[11px] font-semibold text-[var(--chat-accent-strong)]">
+                      {pinnedListOpen ? "접기" : "목록"}
+                    </span>
+                  </button>
+                  {pinnedListOpen ? (
+                    <ul className="mt-2 space-y-1">
+                      {(pinnedList.length
+                        ? pinnedList
+                        : activeConversation?.pinned_message_id
+                          ? [
+                              {
+                                message_id: activeConversation.pinned_message_id,
+                                content:
+                                  pinnedBanner?.content ||
+                                  messages.find(
+                                    (m) => m.id === activeConversation.pinned_message_id,
+                                  )?.content ||
+                                  "고정된 공지",
+                                message_kind: "text",
+                                pinned_at: "",
+                              },
+                            ]
+                          : []
+                      ).map((pin) => (
+                        <li
+                          key={pin.message_id}
+                          className="flex items-center gap-2 rounded-xl bg-[var(--chat-surface-soft)] px-2.5 py-1.5"
+                        >
+                          <button
+                            type="button"
+                            className="min-w-0 flex-1 truncate text-left text-[11.5px] text-ink"
+                            onClick={() => {
+                              const el = document.getElementById(`dm-msg-${pin.message_id}`);
+                              el?.scrollIntoView({
+                                behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
+                                  .matches
+                                  ? "auto"
+                                  : "smooth",
+                                block: "center",
+                              });
+                              setPinnedListOpen(false);
+                            }}
+                          >
+                            {pin.content || pin.message_kind || "고정 메시지"}
+                          </button>
+                          <button
+                            type="button"
+                            className="shrink-0 text-[11px] font-medium text-fog hover:text-ink"
+                            onClick={() => {
+                              const msg =
+                                messages.find((m) => m.id === pin.message_id) ??
+                                ({
+                                  id: pin.message_id,
+                                  content: pin.content,
+                                } as DmMessage);
+                              void pinMessage(msg);
+                            }}
+                          >
+                            해제
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              ) : null}
+              {activeConversation?.study_dday || activeConversation?.study_goal ? (
+                <div
+                  className={`flex flex-wrap items-center gap-1.5 ${
+                    pinnedList.length || activeConversation?.pinned_message_id ? "mt-2" : ""
+                  }`}
+                >
+                  {activeConversation?.study_dday ? (
+                    <span className="chat-inline-tag">
+                      시험 D-day · {activeConversation.study_dday}
+                    </span>
+                  ) : null}
+                  {activeConversation?.study_goal ? (
+                    <span className="rounded-full bg-[var(--chat-surface-soft)] px-2.5 py-0.5 text-[10.5px] font-semibold text-smoke">
+                      목표 · {activeConversation.study_goal}
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+            <div
+              ref={threadScrollRef}
+              onScroll={(event) => {
+                const el = event.currentTarget;
+                const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
+                isNearBottomRef.current = nearBottom;
+                setShowScrollDown(!nearBottom);
+                if (nearBottom && incomingWhileScrolled > 0) setIncomingWhileScrolled(0);
+              }}
+              className="chat-scroll-body flex-1 overflow-y-auto px-4 py-4"
+            >
+              {activeConversation?.isGroup ? (
+                <p className="mb-2 text-center text-[11px] text-fog">
+                  {activeConversation.members.map((member) => member.nickname).join(" · ")}
+                </p>
+              ) : null}
+              {loading ? (
+                <p className="py-10 text-center text-[13px] text-fog">불러오는 중...</p>
+              ) : visibleMessages.length ? (
+                visibleMessages.map((message, index) => {
+                  const prev = index > 0 ? visibleMessages[index - 1] : null;
+                  const next = index < visibleMessages.length - 1 ? visibleMessages[index + 1] : null;
+                  const curDay = kstDayKey(message.created_at);
+                  const prevDay = prev ? kstDayKey(prev.created_at) : "";
+                  const nextDay = next ? kstDayKey(next.created_at) : "";
+                  const showDateDivider = Boolean(curDay && curDay !== prevDay);
+                  const showUnreadDivider = Boolean(unreadAnchorId && message.id === unreadAnchorId);
+
+                  const isGroupable = (a: DmMessage | null, b: DmMessage | null, sameDay: boolean) => {
+                    if (!a || !b || !sameDay) return false;
+                    if (a.deleted_at || b.deleted_at) return false;
+                    if (a.message_kind === "system" || b.message_kind === "system") return false;
+                    if (a.sender_id !== b.sender_id) return false;
+                    const diff = Math.abs(
+                      new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+                    );
+                    return diff <= 2 * 60 * 1000;
+                  };
+
+                  const groupedWithPrev =
+                    !showDateDivider && !showUnreadDivider && isGroupable(prev, message, curDay === prevDay);
+                  const groupedWithNext = isGroupable(message, next, curDay === nextDay);
+
+                  return (
+                    <div key={message.id}>
+                      {showDateDivider ? (
+                        <div className="chat-date-divider">
+                          <span>{formatKstDateDivider(message.created_at)}</span>
+                        </div>
+                      ) : null}
+                      {showUnreadDivider ? (
+                        <div className="chat-unread-divider">
+                          <span>여기까지 읽으셨어요</span>
+                        </div>
+                      ) : null}
+                      <MessageBubble
+                        message={message}
+                        isMine={message.sender_id === user.id}
+                        nowMs={nowMs}
+                        groupedWithPrev={groupedWithPrev}
+                        groupedWithNext={groupedWithNext}
+                        onPreviewImage={(src, name) => setLightbox({ src, name })}
+                        readCount={
+                          message.sender_id === user.id
+                            ? (activeConversation?.members.filter(
+                                (member) =>
+                                  member.id !== user.id &&
+                                  Boolean(
+                                    member.last_read_at &&
+                                      member.last_read_at >= message.created_at,
+                                  ),
+                              ).length ?? 0)
+                            : 0
+                        }
+                        readMembers={
+                          message.sender_id === user.id && activeConversation?.isGroup
+                            ? activeConversation.members
+                                .filter(
+                                  (member) =>
+                                    member.id !== user.id &&
+                                    Boolean(
+                                      member.last_read_at &&
+                                        member.last_read_at >= message.created_at,
+                                    ),
+                                )
+                                .map((m) => ({
+                                  nickname: m.nickname,
+                                  avatar_url: m.avatar_url,
+                                }))
+                            : undefined
+                        }
+                        onReply={() => {
+                          setReplyTo(message);
+                          setThreadRoot(
+                            message.thread_root_id
+                              ? messages.find((m) => m.id === message.thread_root_id) ?? message
+                              : message,
+                          );
+                        }}
+                        onEdit={() => void editMessage(message)}
+                        onDelete={() => void deleteMessage(message)}
+                        onReact={(emoji) => void reactToMessage(message, emoji)}
+                        onBookmark={() => void toggleBookmark(message)}
+                        onReport={() => void reportMessage(message)}
+                        onPollVote={(key) => void votePoll(message, key)}
+                        onPin={() => void pinMessage(message)}
+                        onOpenThread={
+                          view === "thread" && (replyCountById[message.id] ?? 0) > 0
+                            ? () => {
+                                const root = message.thread_root_id
+                                  ? messages.find((m) => m.id === message.thread_root_id) ?? message
+                                  : message;
+                                setThreadRoot(root);
+                                setReplyTo(root);
+                                setView("thread-detail");
+                              }
+                            : undefined
+                        }
+                        onRecordView={() => void recordMessageView(message)}
+                        onForward={() => setSheet({ type: "forward", message })}
+                        onQuote={
+                          message.message_kind === "exam_card"
+                            ? () => setSheet({ type: "quote", message, comment: "" })
+                            : undefined
+                        }
+                        onJoinLive={
+                          message.message_kind === "live_session"
+                            ? () => {
+                                const lp = message.payload as unknown as LiveSessionPayload;
+                                if (activeConversation && lp?.endsAt) {
+                                  persistActiveTimer({
+                                    conversationId: activeConversation.id,
+                                    title: activeConversation.title,
+                                    label: lp.title || "라이브 스터디",
+                                    endsAt: lp.endsAt,
+                                  });
+                                }
+                                notify(
+                                  "라이브에 참가했어요. 창을 닫아도 미니 타이머로 이어집니다.",
+                                  "success",
+                                );
+                              }
+                            : undefined
+                        }
+                        onHashtag={(tag) => {
+                          setGlobalSearchQuery(tag);
+                          setView("global-search");
+                        }}
+                        onOpenMockMini={(payload) =>
+                          setSheet({
+                            type: "mock-mini",
+                            subject: String(payload.subject),
+                            year: String(payload.year),
+                            href: payload.href,
+                          })
+                        }
+                      />
+                    </div>
+                  );
+                })
+              ) : (
+                <ChatEmptyState
+                  title={
+                    view === "thread-detail" ? "스레드에 메시지가 없어요" : "첫 메시지를 보내보세요"
+                  }
+                  body={
+                    view === "thread-detail"
+                      ? "아래에서 원문에 답글을 남겨 보세요."
+                      : "기출 카드·타이머·OX 폴도 왼쪽 + 버튼에서 바로 보낼 수 있어요."
+                  }
+                  actionLabel={view === "thread-detail" ? undefined : "학습 도구 열기"}
+                  onAction={view === "thread-detail" ? undefined : () => setPlusOpen(true)}
+                />
+              )}
+              <div ref={messagesEndRef} />
+            </div>
+
+            {showScrollDown ? (
+              <button
+                type="button"
+                onClick={scrollToBottom}
+                className={`chat-scroll-down chat-focus ${incomingWhileScrolled > 0 ? "has-new" : ""}`}
+              >
+                <ChatGlyph name="arrowDown" className="h-3.5 w-3.5" />
+                {incomingWhileScrolled > 0 ? `새 메시지 ${incomingWhileScrolled}` : "맨 아래로"}
+              </button>
+            ) : null}
+          </div>
+
+          <form
+            className="chat-glass-composer"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void sendMessage();
+            }}
+          >
+            {activeTypingNames.length > 0 ? (
+              <div className="mb-2 flex items-center">
+                <span className="chat-typing-indicator">
+                  <span className="chat-typing-dots" aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                  <span>
+                    {activeTypingNames.slice(0, 2).join(", ")}님이 입력 중
+                  </span>
+                </span>
+              </div>
+            ) : null}
+
+            {currentExamContext && shareMode === "none" && !channelPostBlocked ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setShareMode("exam");
+                  setShareExamId(currentExamContext.href);
+                  setShareStem(currentExamContext.stem);
+                  setShareMeta(
+                    `${currentExamContext.subjectLabel}|${currentExamContext.year}|${currentExamContext.questionNo}`,
+                  );
+                  notify(
+                    `${currentExamContext.subjectLabel} ${currentExamContext.year}년 ${currentExamContext.questionNo}번을 바로 담았어요.`,
+                    "success",
+                  );
+                }}
+                className="chat-context-chip chat-focus"
+              >
+                <ChatGlyph name="book" className="h-4 w-4 shrink-0" />
+                <span className="min-w-0 flex-1 truncate">
+                  현재 보고 있는 문제 바로 공유 · {currentExamContext.subjectLabel}{" "}
+                  {currentExamContext.year}년 {currentExamContext.questionNo}번
+                </span>
+                <span className="shrink-0 text-[11px] opacity-80">담기 →</span>
+              </button>
+            ) : null}
+
+            {activeMentionMatch ? (
+              <div className="chat-mention-popover p-1.5">
+                <p className="px-2.5 py-1 text-[10.5px] font-semibold text-fog">멘션할 참여자</p>
+                {activeMentionMatch.candidates.map((member) => (
+                  <button
+                    key={member.id}
+                    type="button"
+                    onClick={() => {
+                      setDraft((prev) =>
+                        prev.replace(/(^|\s)@[^\s@]*$/u, `$1@${member.nickname} `),
+                      );
+                      composerTextareaRef.current?.focus();
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left hover:bg-[var(--chat-accent-soft)]"
+                  >
+                    <Avatar
+                      nickname={member.nickname}
+                      url={member.avatar_url}
+                      size="sm"
+                      online={onlineById.has(member.id)}
+                    />
+                    <span className="truncate text-[13px] font-semibold text-ink">
+                      {member.nickname}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            {shareMode !== "none" ? (
+              <div className="mb-2 flex items-center gap-2">
+                <span
+                  className="rounded-full px-2.5 py-1 text-[11px] font-semibold text-white"
+                  style={{ background: "var(--chat-accent-grad)" }}
+                >
+                  {shareMode === "exam"
+                    ? "기출 카드"
+                    : shareMode === "wrong"
+                      ? "오답 공유"
+                      : shareMode === "timer"
+                        ? "타이머"
+                        : shareMode === "poll"
+                          ? "OX 폴"
+                          : shareMode === "note"
+                            ? "노트 카드"
+                            : shareMode === "live"
+                              ? "라이브"
+                              : "모의고사"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShareMode("none")}
+                  className="text-[11.5px] font-medium text-fog hover:text-ink"
+                >
+                  취소
+                </button>
+              </div>
+            ) : null}
+
+            {shareMode === "exam" || shareMode === "wrong" || shareMode === "mock" ? (
+              <>
+                <ChatSharePicker
+                  mode={shareMode}
+                  onPick={(picked: PickedShare) => {
+                    setShareExamId(picked.examId);
+                    setShareStem(picked.stem);
+                    setShareMeta(
+                      [picked.subjectLabel || picked.subject, picked.year, picked.questionNo]
+                        .filter((v) => v !== undefined && v !== "")
+                        .join("|"),
+                    );
+                    if (picked.mode === "mock") {
+                      setShareMeta(`${picked.subject}|${picked.year}`);
+                    }
+                    notify(
+                      picked.mode === "mock"
+                        ? `${picked.subjectLabel} ${picked.year}년 모의고사 선택`
+                        : `${picked.subjectLabel} ${picked.year}년 ${picked.questionNo}번 선택`,
+                      "success",
+                    );
+                  }}
+                />
+                {shareStem ? (
+                  <div className="mb-2 rounded-2xl border border-[var(--chat-accent-ring)] bg-[var(--chat-accent-soft)] px-3 py-2">
+                    <p className="text-[11px] font-semibold text-[var(--chat-accent-strong)]">
+                      선택됨 · {shareMeta || shareExamId}
+                    </p>
+                    <p className="mt-0.5 line-clamp-2 text-[12px] text-ink">{shareStem}</p>
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+
+            {shareMode === "timer" ? (
+              <div className="chat-card mb-2 flex items-center gap-2.5 p-2.5">
+                <label className="chat-label">집중 시간(분)</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={180}
+                  value={timerMinutes}
+                  onChange={(e) => setTimerMinutes(Number(e.target.value) || 25)}
+                  className="w-20 px-2.5 py-1.5 text-[12.5px]"
+                />
+              </div>
+            ) : null}
+
+            {shareMode === "note" ? (
+              <div className="mb-2 space-y-1.5">
+                <input
+                  value={noteTitle}
+                  onChange={(e) => setNoteTitle(e.target.value)}
+                  placeholder="노트 제목"
+                  className="w-full px-3.5 py-2 text-[13px]"
+                />
+                <textarea
+                  value={shareStem}
+                  onChange={(e) => setShareStem(e.target.value)}
+                  placeholder="긴 해설·정리 본문"
+                  rows={4}
+                  className="w-full px-3.5 py-2 text-[13px]"
+                />
+              </div>
+            ) : null}
+
+            {shareMode === "live" ? (
+              <div className="chat-card mb-2 space-y-2 p-3">
+                <input
+                  value={liveTitle}
+                  onChange={(e) => setLiveTitle(e.target.value)}
+                  placeholder="라이브 제목 (예: 민법 1시간 집중)"
+                  className="w-full px-3 py-2 text-[12.5px]"
+                />
+                <div className="flex items-center gap-2">
+                  <label className="chat-label">집중 시간(분)</label>
+                  <input
+                    type="number"
+                    min={5}
+                    max={180}
+                    value={timerMinutes}
+                    onChange={(e) => setTimerMinutes(Number(e.target.value) || 25)}
+                    className="w-20 px-2.5 py-1.5 text-[12.5px]"
+                  />
+                </div>
+              </div>
+            ) : null}
+
+            {shareMode === "poll" ? (
+              <div className="chat-card mb-2 space-y-2 p-3">
+                <input
+                  value={pollQuestion}
+                  onChange={(e) => setPollQuestion(e.target.value)}
+                  placeholder="OX 폴 질문"
+                  className="w-full px-3 py-2 text-[12.5px]"
+                />
+                <div className="flex flex-wrap items-center gap-3 text-[11.5px] text-fog">
+                  <span className="flex items-center gap-1.5">
+                    <span className="font-semibold text-smoke">정답</span>
+                    {(["O", "X"] as const).map((key) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setPollCorrectKey(key)}
+                        className={`chat-pill-btn ${
+                          pollCorrectKey === key ? "chat-pill-btn--primary" : "chat-pill-btn--ghost"
+                        }`}
+                      >
+                        {key}
+                      </button>
+                    ))}
+                  </span>
+                  <label className="flex items-center gap-1.5">
+                    마감
+                    <input
+                      type="number"
+                      min={1}
+                      max={168}
+                      value={pollDueHours}
+                      onChange={(e) => setPollDueHours(Number(e.target.value) || 24)}
+                      className="w-16 px-2 py-1 text-[12px]"
+                    />
+                    시간 후
+                  </label>
+                </div>
+              </div>
+            ) : null}
+
+            {shareMode === "mock" && shareMeta.includes("|") ? (
+              <button
+                type="button"
+                className="mb-2 w-full rounded-2xl border border-[var(--chat-accent-ring)] bg-[var(--chat-accent-soft)] px-3.5 py-2 text-left text-[12px] font-semibold text-[var(--chat-accent-strong)]"
+                onClick={() => {
+                  const [subject, year] = shareMeta.split("|").map((s) => s.trim());
+                  const href =
+                    subject && year ? `/exam/${subject}/${year}/mock` : shareExamId || "/exam";
+                  setSheet({
+                    type: "mock-mini",
+                    subject: subject || "civillaw",
+                    year: year || String(new Date().getFullYear()),
+                    href,
+                  });
+                }}
+              >
+                채팅에서 미니로 열기 →
+              </button>
+            ) : null}
+
+            {replyTo ? (
+              <div className="mb-2 flex items-center gap-2.5 rounded-2xl border-l-2 border-[var(--chat-accent)] bg-[var(--chat-accent-soft)] px-3 py-2 text-[12px]">
+                <ChatGlyph name="reply" className="h-3.5 w-3.5 shrink-0 text-[var(--chat-accent)]" />
+                <p className="min-w-0 flex-1 truncate text-ink">
+                  <b className="font-semibold">{replyTo.author.nickname}</b> ·{" "}
+                  <span className="text-smoke">{replyTo.content || "첨부 메시지"}</span>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setReplyTo(null)}
+                  aria-label="답장 취소"
+                  className="flex h-6 w-6 items-center justify-center rounded-full text-fog hover:bg-[var(--chat-surface)] hover:text-ink"
+                >
+                  <ChatGlyph name="close" className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : null}
+
+            {parseGichulInlineQuery(draft) !== null ? (
+              <div className="chat-card mb-2 max-h-40 overflow-y-auto border-[var(--chat-accent-ring)]">
+                <p className="border-b border-[var(--chat-border)] px-3 py-1.5 text-[10.5px] font-semibold text-[var(--chat-accent-strong)]">
+                  @기출 · 예: @기출 민법 2024
+                </p>
+                {gichulLoading ? (
+                  <p className="px-3 py-2 text-[11.5px] text-fog">검색 중…</p>
+                ) : gichulHits.length ? (
+                  gichulHits.map((hit) => {
+                    const subjectLabel =
+                      EXAM_SUBJECTS.find((s) => s.value === hit.subject)?.label ?? hit.subject;
+                    return (
+                      <button
+                        key={hit.examId}
+                        type="button"
+                        className="block w-full border-b border-[var(--chat-border)] px-3 py-2 text-left last:border-0 hover:bg-[var(--chat-accent-soft)]"
+                        onClick={() => {
+                          setShareMode("exam");
+                          setShareExamId(hit.examId);
+                          setShareStem(hit.stem);
+                          setShareMeta(`${subjectLabel}|${hit.year}|${hit.questionNo}`);
+                          setDraft((prev) => prev.replace(/^@기출(?:\s+.*)?$/u, "").trimStart());
+                          setGichulHits([]);
+                          notify(
+                            `${subjectLabel} ${hit.year}년 ${hit.questionNo}번 선택`,
+                            "success",
+                          );
+                        }}
+                      >
+                        <b className="text-[11.5px] text-ink">
+                          {subjectLabel} {hit.year} · {hit.questionNo}번
+                        </b>
+                        <p className="mt-0.5 line-clamp-2 text-[11.5px] text-smoke">{hit.stem}</p>
+                      </button>
+                    );
+                  })
+                ) : (
+                  <p className="px-3 py-2 text-[11.5px] text-fog">
+                    과목과 연도를 입력하면 문항이 나와요.
+                  </p>
+                )}
+              </div>
+            ) : null}
+
+            {channelPostBlocked ? (
+              <div className="mb-2 rounded-2xl border border-[var(--chat-accent-ring)] bg-[var(--chat-accent-soft)] px-3.5 py-2 text-[12px] font-semibold text-[var(--chat-accent-strong)]">
+                채널은 운영자만 글을 올릴 수 있어요
+              </div>
+            ) : null}
+
+            {selectedFiles.length ? (
+              <div className="mb-2 flex gap-2 overflow-x-auto pb-1">
+                {selectedFiles.map((file, index) => (
+                  <div
+                    key={`${file.name}-${index}`}
+                    className="relative flex h-16 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[var(--chat-border-strong)] bg-[var(--chat-surface-soft)] px-1 text-center text-[9.5px] text-smoke"
+                  >
+                    {file.type.startsWith("image/") ? (
+                      <img
+                        src={URL.createObjectURL(file)}
+                        alt=""
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <span className="line-clamp-2 px-1">
+                        {file.type.startsWith("video/")
+                          ? "🎬"
+                          : file.type.startsWith("audio/")
+                            ? "🎙"
+                            : "📄"}
+                        <br />
+                        {file.name}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedFiles((items) => items.filter((_, i) => i !== index))
+                      }
+                      aria-label="첨부 제거"
+                      className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/65 text-[11px] text-white"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            <div className="chat-compose-capsule">
+              <button
+                type="button"
+                onClick={() => (recording ? stopVoice() : setPlusOpen(true))}
+                disabled={sending || preparingFiles || channelPostBlocked}
+                className={`chat-compose-add chat-focus ${recording ? "is-recording" : ""}`}
+                aria-label={recording ? "녹음 중지" : "보내기 메뉴"}
+              >
+                <ChatGlyph name={recording ? "stop" : "plus"} className="h-[18px] w-[18px]" />
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                className="hidden"
+                onChange={(event) => {
+                  const files = [...(event.target.files ?? [])];
+                  void queueFiles(files);
+                  event.target.value = "";
+                }}
+              />
+              <textarea
+                ref={composerTextareaRef}
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                onPaste={handleComposerPaste}
+                rows={1}
+                placeholder={
+                  channelPostBlocked
+                    ? "채널은 운영자만 글을 올릴 수 있어요"
+                    : recording
+                      ? "녹음 중… 왼쪽 버튼을 눌러 중지"
+                      : "메시지 입력 · @멘션, @기출, 이미지 붙여넣기"
+                }
+                disabled={channelPostBlocked}
+                aria-label="메시지 입력"
+                className="chat-bare-input chat-compose-input max-h-32 min-h-[38px] min-w-0 flex-1 resize-none disabled:opacity-60"
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    void sendMessage();
+                  }
+                }}
+              />
+              <button
+                type="submit"
+                aria-label={preparingFiles ? "준비 중" : sending ? "전송 중" : "전송"}
+                disabled={
+                  sending ||
+                  preparingFiles ||
+                  channelPostBlocked ||
+                  recording ||
+                  (!draft.trim() && !selectedFiles.length && shareMode === "none")
+                }
+                className="chat-compose-send-btn chat-focus"
+              >
+                <ChatGlyph name="send" className="h-[18px] w-[18px]" />
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
+    </>
+  );
 
   return (
     <>
+      {!open && activeTimer && activeTimerLeftSec > 0 ? (
+        <div className="chat-mini-timer" role="status" aria-label="진행 중인 스터디 타이머">
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(true);
+              const existing = conversations.find((c) => c.id === activeTimer.conversationId);
+              if (existing) void openThread(existing);
+            }}
+            className="chat-focus flex items-center gap-2 rounded-full pr-1"
+          >
+            <i className="chat-live-dot" aria-hidden="true" />
+            <ChatGlyph name="timer" className="h-4 w-4 text-[var(--chat-accent)]" />
+            <span className="chat-mini-timer__time">
+              {timerMm}:{timerSs}
+            </span>
+            <span className="chat-mini-timer__label">{activeTimer.label}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => persistActiveTimer(null)}
+            aria-label="미니 타이머 닫기"
+            className="chat-focus flex h-6 w-6 items-center justify-center rounded-full text-fog hover:bg-[var(--chat-surface-soft)] hover:text-ink"
+          >
+            <ChatGlyph name="close" className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ) : null}
+
       <BrandChatFab
         onClick={() => setOpen((value) => !value)}
         badge={
           unreadTotal > 0 ? (
-            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#ef4444] px-1 font-display text-[10px] font-bold text-paper">
+            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#ef4444] px-1 font-display text-[10px] font-bold text-paper shadow-sm">
               {unreadTotal > 9 ? "9+" : unreadTotal}
             </span>
           ) : null
         }
       />
+
       {open ? (
         <div
-          className="chat-panel chat-panel-enter fixed inset-0 z-[60] flex flex-col overflow-hidden shadow-2xl sm:inset-auto sm:bottom-24 sm:right-5 sm:h-[min(82vh,760px)] sm:w-[min(94vw,720px)] sm:rounded-[30px] sm:border sm:border-white/80"
+          className={`chat-panel chat-panel-enter fixed inset-0 z-[60] flex flex-col overflow-hidden sm:inset-auto sm:bottom-24 sm:right-5 sm:h-[min(84dvh,780px)] sm:w-[min(94vw,720px)] sm:rounded-[28px] ${
+            splitMode ? "is-expanded" : ""
+          }`}
           data-chat-view={view}
           role="region"
           aria-label="봄기출 채팅"
@@ -2991,139 +5584,17 @@ export function ChatWidget({
           }}
         >
           {view === "thread" && isDraggingFiles ? (
-            <div className="pointer-events-none absolute inset-3 z-[80] flex items-center justify-center rounded-[24px] border-2 border-dashed border-[#007AFF]/50 bg-white/85 p-6 text-center shadow-2xl backdrop-blur-md">
+            <div className="pointer-events-none absolute inset-3 z-[80] flex items-center justify-center rounded-[22px] border-2 border-dashed border-[var(--chat-accent)] bg-[var(--chat-glass-strong)] p-6 text-center shadow-2xl backdrop-blur-md">
               <div>
-                <span className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#007AFF]/10 text-2xl text-[color:light-dark(#0066D6,var(--color-carbon))]">
-                  ⇩
+                <span className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--chat-accent-soft)] text-[var(--chat-accent)]">
+                  <ChatGlyph name="image" className="h-7 w-7" />
                 </span>
-                <p className="font-display text-base font-semibold text-ink">
-                  여기에 놓아 첨부하기
-                </p>
-                <p className="mt-1 chat-meta">
-                  사진·동영상·문서, 한 번에 최대 6개
-                </p>
+                <p className="font-display text-base font-bold text-ink">여기에 놓아 첨부하기</p>
+                <p className="mt-1 chat-meta">사진·동영상·문서, 한 번에 최대 6개</p>
               </div>
             </div>
           ) : null}
-          <div className={`chat-glass-bar chat-header ${hubView ? "chat-header--hub" : ""}`}>
-            <div className="chat-header__row">
-            {!hubView ? (
-              <ChatBackButton onClick={goBack} />
-            ) : null}
-            {view === "thread" ? (
-              <Avatar
-                nickname={activeConversation?.title ?? "채팅"}
-                url={activeConversation?.avatar_url}
-                size="sm"
-              />
-            ) : null}
-            <div className="chat-header__title">
-            <h2 className="truncate font-display font-semibold text-ink">
-              {panelTitle}
-            </h2>
-            </div>
-            {view === "thread" ? (
-              <>
-                <ChatHeaderAction onClick={() => void doCheckin()} primary>
-                  인증
-                </ChatHeaderAction>
-                <OverflowMenu
-                  items={[
-                    { key: "search", label: "대화 검색", onClick: () => setView("search") },
-                    { key: "vault", label: "서랍 보관함", onClick: () => setView("vault") },
-                    { key: "gallery", label: "미디어", onClick: () => setView("gallery") },
-                    { key: "calendar", label: "일정", onClick: () => setView("calendar") },
-                    { key: "study", label: "스터디 도구", onClick: () => setView("study") },
-                    {
-                      key: "export",
-                      label: "대화 내보내기",
-                      onClick: () => void exportConversation("all"),
-                    },
-                    {
-                      key: "export-exam",
-                      label: "기출만 내보내기",
-                      onClick: () => void exportConversation("exam"),
-                    },
-                    ...(activeConversation
-                      ? [
-                          {
-                            key: "mute",
-                            label: activeConversation.mutedUntil ? "알림 켜기" : "뮤트",
-                            onClick: () => void toggleMute(activeConversation),
-                          },
-                        ]
-                      : []),
-                    { key: "manage", label: "방 관리", onClick: () => setView("manage") },
-                  ]}
-                />
-              </>
-            ) : null}
-            {hubView ? (
-              <div className="chat-header__utilities">
-                {view === "friends" ? (
-                  <button
-                    type="button"
-                    onClick={() => setFriendSearchOpen((v) => !v)}
-                    aria-expanded={friendSearchOpen}
-                    aria-label="친구 찾기"
-                    className={`chat-icon-button chat-focus ${friendSearchOpen ? "is-on" : ""}`}
-                  >
-                    <ChatGlyph name="search" />
-                  </button>
-                ) : null}
-                <OverflowMenu
-                  items={[
-                    { key: "search", label: "전체 검색", onClick: () => setView("global-search") },
-                    { key: "calendar", label: "스터디 일정", onClick: () => setView("calendar") },
-                    {
-                      key: "bookmarks",
-                      label: "북마크",
-                      onClick: () => {
-                        setView("bookmarks");
-                        void loadBookmarks();
-                      },
-                    },
-                    { key: "settings", label: "채팅 설정", onClick: () => setView("settings") },
-                    { key: "profile", label: "내 프로필", onClick: () => setProfileId(user.id) },
-                    { key: "self", label: "나와의 채팅", onClick: () => void openSelfChat() },
-                    { key: "group", label: "새 그룹", onClick: () => setView("new-group") },
-                  ]}
-                />
-              </div>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="chat-icon-button chat-close chat-focus"
-              aria-label="닫기"
-            >
-              <ChatGlyph name="close" />
-            </button>
-            </div>
-          </div>
-          {hubView ? (
-            <nav className="chat-hub-nav" aria-label="채팅 메뉴">
-              {(
-                [
-                  ["friends", "친구", "friends"],
-                  ["list", "대화", "message"],
-                  ["topics", "스터디방", "study"],
-                ] as const
-              ).map(([key, label, icon]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setView(key)}
-                  aria-current={view === key ? "page" : undefined}
-                  className={`chat-hub-nav__item ${view === key ? "is-active" : ""}`}
-                >
-                  <ChatGlyph name={icon} />
-                  {label}
-                  {key === "friends" && incomingRequests.length > 0 ? <span className="chat-nav-badge">{incomingRequests.length}</span> : null}
-                </button>
-              ))}
-            </nav>
-          ) : null}
+
           {error ? (
             <ChatToast
               message={error}
@@ -3135,1512 +5606,109 @@ export function ChatWidget({
             />
           ) : null}
 
-          {view === "list" ? (
-            <div className="chat-inbox flex min-h-0 flex-1 flex-col overflow-hidden">
-              <div className="chat-list-filters" role="group" aria-label="대화 필터">
-                {(
-                  [
-                    ["all", "전체"],
-                    ["unread", "안 읽음"],
-                    ["mention", "멘션"],
-                    ["archived", "보관"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setListFilter(key)}
-                    aria-pressed={listFilter === key}
-                    className={`chat-filter ${listFilter === key ? "is-active" : ""}`}
-                  >
-                    {label}
-                  </button>
-                ))}
-                <ChatKeywordButton
-                  keywords={prefs?.keyword_alerts ?? []}
-                  onOpenKeywords={() => setSheet({ type: "keywords", value: (prefs?.keyword_alerts ?? []).join(", ") })}
-                />
-              </div>
-              <div className="chat-conversation-list flex-1 overflow-y-auto">
-                {visibleConversations.length ? (
-                  visibleConversations.map((conversation, index) => (
-                    <button
-                      key={conversation.id}
-                      type="button"
-                      onClick={() => void openThread(conversation)}
-                      className="chat-conversation-row flex w-full items-center gap-3 text-left"
-                      style={{ animationDelay: `${Math.min(index, 7) * 35}ms` }}
-                    >
-                      <Avatar
-                        nickname={conversation.title}
-                        url={conversation.avatar_url}
-                        onOpen={conversation.otherUser ? () => setProfileId(conversation.otherUser!.id) : undefined}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="chat-conversation-name truncate font-display font-semibold text-ink">
-                            {conversation.title}
-                            {conversation.kind === "topic" ? (
-                              <span className="ml-1 text-[10px] font-normal text-[color:light-dark(#0066D6,var(--color-carbon))]">스터디</span>
-                            ) : null}
-                            {conversation.pinnedAt ? <span className="ml-1 text-[10px]" title="상단 고정">📌</span> : null}
-                            {conversation.mutedUntil ? <span className="ml-1 text-[10px]" title="뮤트">🔕</span> : null}
-                            {conversation.archivedAt ? <span className="ml-1 text-[10px]" title="보관">📦</span> : null}
-                            {conversation.mentionUnread ? (
-                              <span className="ml-1 text-[10px] text-[color:light-dark(#0066D6,var(--color-carbon))]">@</span>
-                            ) : null}
-                            {conversation.isGroup ? (
-                              <span className="ml-1 text-[10px] font-normal text-fog">
-                                {conversation.members.length}명
-                              </span>
-                            ) : null}
-                          </p>
-                          {conversation.lastMessage ? (
-                            <span className="chat-conversation-time">
-                              {formatKstChatTime(
-                                conversation.lastMessage.created_at,
-                              )}
-                            </span>
-                          ) : null}
-                        </div>
-                        <p className="chat-conversation-preview truncate font-display">
-                          {messagePreview(conversation.lastMessage)}
-                        </p>
-                      </div>
-                      {conversation.unreadCount ? (
-                        <span className="chat-unread-badge">
-                          {conversation.unreadCount}
-                        </span>
-                      ) : null}
-                      <span
-                        role="button"
-                        tabIndex={0}
-                        aria-label={conversation.pinnedAt ? "채팅방 고정 해제" : "채팅방 상단 고정"}
-                        onClick={(event) => { event.stopPropagation(); void toggleConversationPin(conversation); }}
-                        onKeyDown={(event) => { if(event.key==="Enter"||event.key===" "){event.preventDefault();event.stopPropagation();void toggleConversationPin(conversation);} }}
-                        className="chat-row-menu flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm text-fog"
-                      >
-                        {conversation.pinnedAt ? "📌" : "⋮"}
-                      </span>
-                    </button>
-                  ))
-                ) : listFilter === "archived" ? (
-                  <p className="px-4 py-12 text-center text-body-sm text-fog">
-                    보관한 대화가 없어요.
-                  </p>
-                ) : (
-                  <ChatEmptyState
-                    title="아직 대화가 없어요"
-                    body="스터디방에 들어가거나 친구와 대화를 시작해 보세요."
-                    actionLabel="스터디방 보기"
-                    onAction={() => setView("topics")}
-                  />
-                )}
-              </div>
-            </div>
-          ) : null}
-
-          {view === "friends" ? (
-            <div className="chat-directory flex-1 overflow-y-auto">
-              {friendSearchOpen ? (
-              <form
-                className="chat-directory-search"
-                role="search"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void searchProfiles();
-                }}
-              >
-                <ChatGlyph name="search" className="chat-directory-search__icon" />
-                <input
-                  autoFocus
-                  type="search"
-                  enterKeyHint="search"
-                  value={searchQuery}
-                  onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder="아이디로 친구 찾기"
-                  aria-label="아이디로 친구 찾기"
-                />
-              </form>
-              ) : null}
-              {incomingRequests.map((friend) => {
-                const profile = friend.requester;
-                return (
-                  <div
-                    key={friend.id}
-                    className="flex items-center gap-3 border-b border-mist bg-amber-50/60 px-4 py-3"
-                  >
-                    <Avatar
-                      nickname={profile.nickname}
-                      url={profile.avatar_url}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] font-semibold">
-                        {profile.nickname}
-                      </p>
-                      <p className="text-[11px] text-fog">친구 요청</p>
-                    </div>
-                    <button
-                      onClick={() => void respondFriend(friend.id, true)}
-                      className="text-[11px] font-semibold text-[color:light-dark(#007AFF,var(--color-carbon))]"
-                    >
-                      수락
-                    </button>
-                    <button
-                      onClick={() => void respondFriend(friend.id, false)}
-                      className="text-[11px] text-fog"
-                    >
-                      거절
-                    </button>
-                  </div>
-                );
-              })}
-              {searchResults.map((profile) => (
-                <div
-                  key={profile.id}
-                  className="flex items-center gap-3 border-b border-mist px-4 py-3"
-                >
-                  <div className="relative">
-                    <Avatar
-                      nickname={profile.nickname}
-                      url={profile.avatar_url}
-                      onOpen={() => setProfileId(profile.id)}
-                    />
-                    {onlineById.has(profile.id) ? (
-                      <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border border-white bg-[#007AFF]" />
-                    ) : null}
-                  </div>
-                  <p className="min-w-0 flex-1 truncate text-[13px] font-semibold">
-                    {profile.nickname}
-                  </p>
-                  {acceptedFriends.some((friend) => friendProfile(friend).id === profile.id) ? (
-                    <button onClick={() => void startDirectChat(profile)} className="text-[11px] font-semibold text-[color:light-dark(#007AFF,var(--color-carbon))]">메시지</button>
-                  ) : (
-                    <button onClick={() => void sendFriendRequest(profile)} className="text-[11px] font-semibold text-[color:light-dark(#007AFF,var(--color-carbon))]">바로 추가</button>
-                  )}
-                </div>
-              ))}
-              {!searchQuery.trim() ? (
-                <>
-                  <p className="px-4 pb-1 pt-3 text-[11px] font-semibold text-fog">
-                    접속 중 {onlineUsers.length}
-                  </p>
-                  {onlineUsers.length ? (
-                    onlineUsers.map((online) => (
-                      <button
-                        key={online.user_id}
-                        type="button"
-                        onClick={() =>
-                          void startDirectChat({
-                            id: online.user_id,
-                            nickname: online.nickname,
-                            avatar_url: online.avatar_url ?? null,
-                          })
-                        }
-                        className="flex w-full items-center gap-3 border-b border-mist px-4 py-3 text-left hover:bg-[#007AFF]/5"
-                      >
-                        <div className="relative">
-                          <Avatar
-                            nickname={online.nickname}
-                            url={online.avatar_url}
-                            onOpen={() => setProfileId(online.user_id)}
-                          />
-                          <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border border-white bg-[#007AFF]" />
-                        </div>
-                        <p className="min-w-0 flex-1 truncate text-[13px] font-semibold">
-                          {online.nickname}
-                        </p>
-                        <span className="text-[11px] font-semibold text-[color:light-dark(#007AFF,var(--color-carbon))]">메시지</span>
-                      </button>
-                    ))
-                  ) : (
-                    <p className="px-4 pb-3 text-[12px] text-fog">
-                      지금 접속 중인 사용자가 없어요.
-                    </p>
-                  )}
-                  {acceptedFriends.length ? (
-                    <p className="px-4 pb-1 pt-3 text-[11px] font-semibold text-fog">내 친구</p>
-                  ) : null}
-                  {acceptedFriends.map((friend) => {
-                    const profile = friendProfile(friend);
-                    const online = onlineById.has(profile.id);
-                    return (
-                      <div
-                        key={friend.id}
-                        className="flex items-center gap-3 border-b border-mist px-4 py-3"
-                      >
-                        <div className="relative">
-                          <Avatar
-                            nickname={profile.nickname}
-                            url={profile.avatar_url}
-                            onOpen={() => setProfileId(profile.id)}
-                          />
-                          {online ? (
-                            <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border border-white bg-[#007AFF]" />
-                          ) : null}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-[13px] font-semibold">
-                            {profile.nickname}
-                          </p>
-                          {online ? (
-                            <p className="text-[10px] font-semibold text-[color:light-dark(#007AFF,var(--color-carbon))]">접속 중</p>
-                          ) : null}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => void startDirectChat(profile)}
-                          className="rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))] hover:bg-[#007AFF]/10"
-                        >
-                          메시지
-                        </button>
-                      </div>
-                    );
-                  })}
-                  <p className="px-4 pb-1 pt-3 text-[11px] font-semibold text-fog">전체 회원</p>
-                  {memberDirectory.map((profile) => {
-                    const isFriend = acceptedFriends.some(
-                      (friend) => friendProfile(friend).id === profile.id,
-                    );
-                    const online = onlineById.has(profile.id);
-                    return (
-                      <div
-                        key={profile.id}
-                        className="flex items-center gap-3 border-b border-mist px-4 py-3"
-                      >
-                        <div className="relative">
-                          <Avatar
-                            nickname={profile.nickname}
-                            url={profile.avatar_url}
-                            onOpen={() => setProfileId(profile.id)}
-                          />
-                          {online ? (
-                            <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border border-white bg-[#007AFF]" />
-                          ) : null}
-                        </div>
-                        <p className="min-w-0 flex-1 truncate text-[13px] font-semibold">
-                          {profile.nickname}
-                        </p>
-                        {isFriend ? (
-                          <button
-                            type="button"
-                            onClick={() => void startDirectChat(profile)}
-                            className="rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))] hover:bg-[#007AFF]/10"
-                          >
-                            메시지
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => void sendFriendRequest(profile)}
-                            className="rounded-lg bg-[#007AFF] px-2.5 py-1.5 text-[11px] font-semibold text-white"
-                          >
-                            친구 추가
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                  {!memberDirectory.length ? (
-                    <p className="px-4 py-10 text-center text-[13px] text-fog">
-                      표시할 회원이 없어요.
-                    </p>
-                  ) : null}
-                </>
-              ) : null}
-            </div>
-          ) : null}
-
-          {view === "new-group" ? (
-            <div className="flex-1 overflow-y-auto p-4">
-              <label className="text-[12px] font-semibold text-smoke">
-                그룹 이름
-              </label>
-              <input
-                value={groupTitle}
-                onChange={(event) => setGroupTitle(event.target.value)}
-                maxLength={40}
-                placeholder="예: 경찰학 스터디"
-                className="mt-2 w-full rounded-xl border border-mist px-3 py-2.5 text-[13px] outline-none focus:border-[#007AFF]"
-              />
-              <p className="mb-2 mt-5 text-[12px] font-semibold text-smoke">
-                친구 선택 · 최소 2명
-              </p>
-              <div className="overflow-hidden rounded-xl border border-mist">
-                {acceptedFriends.map((friend) => {
-                  const profile = friendProfile(friend);
-                  const checked = groupMembers.includes(profile.id);
-                  return (
-                    <label
-                      key={friend.id}
-                      className="flex cursor-pointer items-center gap-3 border-b border-mist px-3 py-2.5 last:border-0"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() =>
-                          setGroupMembers((items) =>
-                            checked
-                              ? items.filter((id) => id !== profile.id)
-                              : [...items, profile.id],
-                          )
-                        }
-                      />
-                      <Avatar
-                        nickname={profile.nickname}
-                        url={profile.avatar_url}
-                        size="sm"
-                      />
-                      <span className="text-[13px] font-semibold">
-                        {profile.nickname}
-                      </span>
-                    </label>
-                  );
-                })}
-                {acceptedFriends.length === 0 ? (
-                  <p className="p-5 text-center text-[12px] text-fog">
-                    먼저 친구를 추가해주세요.
-                  </p>
-                ) : null}
-              </div>
-              <button
-                type="button"
-                disabled={
-                  loading ||
-                  groupTitle.trim().length < 2 ||
-                  groupMembers.length < 2
-                }
-                onClick={() => void createGroup()}
-                className="mt-5 w-full rounded-xl bg-[#007AFF] py-3 text-[13px] font-semibold text-white disabled:opacity-40"
-              >
-                {loading
-                  ? "만드는 중..."
-                  : `그룹채팅 만들기 (${groupMembers.length}명 선택)`}
-              </button>
-            </div>
-          ) : null}
-
-          {view === "search" ? (
-            <div className="flex-1 overflow-y-auto p-4">
-              <div className="rounded-2xl border border-white bg-white/80 p-3 shadow-sm">
-                <input
-                  autoFocus
-                  value={messageSearch}
-                  onChange={(event) => setMessageSearch(event.target.value)}
-                  placeholder="메시지·작성자·파일 검색"
-                  className="w-full bg-transparent text-sm outline-none"
-                />
-              </div>
-              <div className="mt-3 space-y-2">
-                {messages
-                  .filter((message) =>
-                    `${message.author.nickname} ${message.content} ${message.attachments.map((item) => item.file_name).join(" ")}`
-                      .toLowerCase()
-                      .includes(messageSearch.toLowerCase()),
-                  )
-                  .map((message) => (
-                    <button
-                      key={message.id}
-                      onClick={() => setView("thread")}
-                      className="block w-full rounded-2xl border border-white bg-white/70 p-3 text-left shadow-sm"
-                    >
-                      <b className="text-xs">{message.author.nickname}</b>
-                      <p className="mt-1 line-clamp-2 text-xs text-smoke">
-                        {message.content ||
-                          message.attachments
-                            .map((item) => item.file_name)
-                            .join(", ")}
-                      </p>
-                      <small className="text-[10px] text-fog">
-                        {formatKstChatTime(message.created_at)}
-                      </small>
-                    </button>
-                  ))}
-              </div>
-            </div>
-          ) : null}
-
-          {view === "study" ? (
-            <div className="flex-1 overflow-y-auto p-5">
-              <div className="rounded-3xl bg-gradient-to-br from-[#007AFF] to-[#5AC8FA] p-5 text-white shadow-xl">
-                <p className="text-xs text-white/75">STUDY ROOM</p>
-                <h3 className="mt-1 text-xl font-bold">
-                  {activeConversation?.title}
-                </h3>
-                <p className="mt-3 text-sm text-white/80">
-                  공지·일정·목표·인증·투표를 채팅방에 고정하세요.
-                </p>
-              </div>
-              <div className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-7">
-                {[
-                  ["notice", "📌", "공지"],
-                  ["schedule", "📅", "일정"],
-                  ["goal", "🎯", "목표"],
-                  ["checkin", "✅", "인증"],
-                  ["poll", "📊", "투표"],
-                  ["weekly", "🔁", "주간"],
-                  ["timer", "⏱", "타이머"],
-                ].map(([kind, icon, label]) => (
-                  <button
-                    key={kind}
-                    onClick={() => setStudyKind(kind)}
-                    className={`rounded-2xl p-2 text-center ${studyKind === kind ? "bg-[#007AFF] text-white" : "bg-white shadow-sm"}`}
-                  >
-                    <span className="block text-xl">{icon}</span>
-                    <small>{label}</small>
-                  </button>
-                ))}
-              </div>
-              <input
-                value={studyTitle}
-                onChange={(event) => setStudyTitle(event.target.value)}
-                placeholder="내용을 입력하세요"
-                className="mt-4 w-full rounded-2xl border border-white bg-white/80 px-4 py-3 text-sm outline-none shadow-sm"
-              />
-              {studyKind === "schedule" ? (
-                <div className="mt-2 space-y-2">
-                  <input
-                    type="datetime-local"
-                    value={studyDueAt}
-                    onChange={(e) => setStudyDueAt(e.target.value)}
-                    className="w-full rounded-2xl border border-white bg-white/80 px-4 py-3 text-sm outline-none shadow-sm"
-                  />
-                  <input
-                    value={studyPlace}
-                    onChange={(e) => setStudyPlace(e.target.value)}
-                    placeholder="장소 (선택)"
-                    className="w-full rounded-2xl border border-white bg-white/80 px-4 py-3 text-sm outline-none shadow-sm"
-                  />
-                </div>
-              ) : null}
-              <button
-                onClick={() => void createStudyTool()}
-                disabled={!studyTitle.trim()}
-                className="mt-3 w-full rounded-2xl bg-carbon py-3 text-sm font-bold text-white disabled:opacity-40"
-              >
-                채팅방에 만들기
-              </button>
-              <div className="mt-4 rounded-2xl border border-white bg-white/80 p-4 shadow-sm">
-                <p className="text-[12px] font-semibold text-smoke">시험 D-day · 목표</p>
-                <input
-                  type="date"
-                  value={studyDdayDraft || (activeConversation?.study_dday ?? "")}
-                  onChange={(e) => setStudyDdayDraft(e.target.value)}
-                  className="mt-2 w-full rounded-xl border border-mist px-3 py-2 text-[13px]"
-                />
-                <input
-                  value={studyGoalDraft || (activeConversation?.study_goal ?? "")}
-                  onChange={(e) => setStudyGoalDraft(e.target.value)}
-                  placeholder="예: 민법 매일 40문항"
-                  className="mt-2 w-full rounded-xl border border-mist px-3 py-2 text-[13px]"
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    void saveStudyMeta(
-                      studyDdayDraft || activeConversation?.study_dday || "",
-                      studyGoalDraft || activeConversation?.study_goal || "",
-                    )
-                  }
-                  className="mt-3 w-full rounded-xl bg-[#007AFF] py-2.5 text-[13px] font-semibold text-white"
-                >
-                  D-day·목표 저장
-                </button>
-              </div>
-              <button
-                onClick={() => void requestDesktopNotifications()}
-                className="mt-3 w-full rounded-2xl border border-white bg-white/70 py-3 text-sm font-semibold shadow-sm"
-              >
-                🔔 새 메시지 알림 켜기
-              </button>
-            </div>
-          ) : null}
-
-          {view === "manage" ? (
-            <div className="flex-1 overflow-y-auto p-5">
-              <div className="rounded-3xl border border-white bg-white/75 p-5 shadow-sm">
-                <h3 className="font-bold">그룹 관리</h3>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSheet({
-                        type: "rename",
-                        value: activeConversation?.title ?? "",
-                      })
-                    }
-                    className="chat-hit chat-focus rounded-xl bg-surface px-3 py-2 text-xs"
-                  >
-                    이름 변경
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSheet({
-                        type: "slow",
-                        value: String(activeConversation?.slow_mode_seconds ?? 0),
-                      })
-                    }
-                    className="chat-hit chat-focus rounded-xl bg-surface px-3 py-2 text-xs"
-                  >
-                    느린 채팅
-                  </button>
-                  {activeConversation ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => void toggleMute(activeConversation)}
-                        className="rounded-xl bg-surface px-3 py-2 text-xs"
-                      >
-                        {activeConversation.mutedUntil ? "알림 켜기" : "뮤트"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void toggleArchive(activeConversation)}
-                        className="rounded-xl bg-surface px-3 py-2 text-xs"
-                      >
-                        {activeConversation.archivedAt ? "보관 해제" : "보관"}
-                      </button>
-                    </>
-                  ) : null}
-                </div>
-              </div>
-              <h4 className="mb-2 mt-5 text-xs font-bold text-smoke">
-                참여자 {activeConversation?.members.length}명
-              </h4>
-              <div className="overflow-hidden rounded-2xl bg-white/75 shadow-sm">
-                {activeConversation?.members.map((member) => (
-                  <div
-                    key={member.id}
-                    className="flex items-center gap-3 border-b border-mist p-3 last:border-0"
-                  >
-                    <Avatar
-                      nickname={member.nickname}
-                      url={member.avatar_url}
-                      size="sm"
-                    />
-                    <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-                      {member.nickname}
-                    </span>
-                    <small className="rounded-full bg-surface px-2 py-1">
-                      {member.role}
-                    </small>
-                    {member.id !== user.id && member.role !== "owner" ? (
-                      <button
-                        onClick={() => void manageGroup("remove", member.id)}
-                        className="text-[10px] text-rose-600"
-                      >
-                        내보내기
-                      </button>
-                    ) : null}
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : null}
-
-          {view === "topics" ? (
-            <div className="chat-room-directory flex-1 overflow-y-auto p-4">
-              <p className="mb-3 text-[12px] text-smoke">
-                과목별 공개 스터디방에 바로 입장하세요.
-              </p>
-              {topicsLoading ? (
-                <p className="py-8 text-center text-[13px] text-fog">불러오는 중...</p>
-              ) : (
-                <div className="chat-room-grid">
-                  {(topicRooms.length
-                    ? topicRooms
-                    : TOPIC_TEASERS.map((t) => ({
-                        id: t.key,
-                        title: `${t.label} 스터디방`,
-                        topic_key: t.key,
-                        topic_label: t.label,
-                        gate_subject: null,
-                        invite_code: null,
-                        member_count: 0,
-                        joined: false,
-                        posting_mode: null as string | null,
-                      }))
-                  ).map((room) => (
-                    <button
-                      key={room.topic_key}
-                      type="button"
-                      onClick={() => void openTopicRoom(room.topic_key)}
-                      className="chat-room-card chat-focus"
-                    >
-                      <span className="chat-room-icon"><ChatGlyph name="study" /></span>
-                      <span>
-                        <b className="block font-display text-[13px] text-ink">
-                          {room.topic_label || room.title}
-                          {room.posting_mode === "admin_only" ? (
-                            <span className="ml-1.5 rounded-full bg-[#007AFF]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]">
-                              채널
-                            </span>
-                          ) : null}
-                        </b>
-                        <small className="text-[11px] text-fog">
-                          {room.member_count ? `${room.member_count}명` : "공개 스터디"}
-                          {room.joined ? " · 참여 중" : ""}
-                          {room.gate_subject ? " · 관련 과목 있음" : ""}
-                        </small>
-                      </span>
-                      <span className="chat-room-action">
-                        {room.joined ? "열기" : "입장"}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          ) : null}
-
-          {view === "communities" ? (
-            <div className="chat-community-directory flex-1 overflow-y-auto p-4">
-              <p className="mb-3 text-[12px] text-smoke">
-                시험 트랙별 스터디방·채널을 모아 봤어요.
-              </p>
-              {topicsLoading ? (
-                <p className="py-8 text-center text-[13px] text-fog">불러오는 중...</p>
-              ) : (
-                <div className="space-y-3">
-                  {COMMUNITY_HOME_GROUPS.map((group) => {
-                    const rooms = topicRooms.filter((r) =>
-                      (group.topicKeys as readonly string[]).includes(r.topic_key),
-                    );
-                    const open = communityScope === group.scope;
-                    return (
-                      <div
-                        key={group.scope}
-                        className="chat-community-card overflow-hidden"
-                      >
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCommunityScope(open ? null : group.scope)
-                          }
-                          aria-expanded={open}
-                          className="chat-community-toggle flex w-full items-center justify-between text-left"
-                        >
-                          <span className="chat-room-icon"><ChatGlyph name="community" /></span>
-                          <span>
-                            <b className="block font-display text-[13px] text-ink">
-                              {group.label}
-                            </b>
-                            <small className="text-[11px] text-fog">{group.blurb}</small>
-                          </span>
-                          <span className="chat-room-action">
-                            {open ? "접기" : `${rooms.length || group.topicKeys.length}곳`}
-                          </span>
-                        </button>
-                        {open ? (
-                          <div className="space-y-1 border-t border-mist px-2 py-2">
-                            {(rooms.length
-                              ? rooms
-                              : group.topicKeys.map((key) => {
-                                  const teaser = TOPIC_TEASERS.find((t) => t.key === key);
-                                  return {
-                                    topic_key: key,
-                                    topic_label: teaser?.label ?? key,
-                                    title: teaser?.label ?? key,
-                                    member_count: 0,
-                                    joined: false,
-                                    posting_mode: key.startsWith("channel-")
-                                      ? "admin_only"
-                                      : null,
-                                  };
-                                })
-                            ).map((room) => (
-                              <button
-                                key={room.topic_key}
-                                type="button"
-                                onClick={() => void openTopicRoom(room.topic_key)}
-                                className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left hover:bg-[#007AFF]/8"
-                              >
-                                <span className="text-[12px] font-semibold text-ink">
-                                  {room.topic_label || room.title}
-                                  {room.posting_mode === "admin_only" ? (
-                                    <span className="ml-1 text-[10px] text-[color:light-dark(#0066D6,var(--color-carbon))]">
-                                      · 채널
-                                    </span>
-                                  ) : null}
-                                </span>
-                                <span className="text-[11px] text-[color:light-dark(#0066D6,var(--color-carbon))]">
-                                  {room.joined ? "열기" : "입장"}
-                                </span>
-                              </button>
-                            ))}
-                            <a
-                              href={communityBaseHref(group.scope as CommunityScope)}
-                              className="block px-3 py-2 text-[11px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]"
-                            >
-                              게시판 커뮤니티 →
-                            </a>
-                          </div>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          ) : null}
-
-          {view === "bookmarks" ? (
-            <div className="flex-1 overflow-y-auto p-4">
-              <div className="mb-3 flex flex-wrap gap-1.5">
-                {(
-                  [
-                    ["all", "전체"],
-                    ["inbox", "미분류"],
-                    ...bookmarkFolders.map((f) => [f.id, f.name] as const),
-                  ] as Array<[string, string]>
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => {
-                      setBookmarkFolderFilter(
-                        id as typeof bookmarkFolderFilter,
-                      );
-                    }}
-                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                      bookmarkFolderFilter === id
-                        ? "bg-[#007AFF] text-white"
-                        : "bg-slate-100 text-smoke"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setSheet({ type: "new-folder", name: "" })}
-                  className="rounded-full border border-dashed border-[#007AFF]/40 px-2.5 py-1 text-[11px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]"
-                >
-                  + 폴더
-                </button>
-              </div>
-              {bookmarkRows.length ? (
-                <div className="space-y-2">
-                  {bookmarkRows.map((message) => (
-                    <button
-                      key={message.id}
-                      type="button"
-                      onClick={() => {
-                        const conv = conversations.find((c) => c.id === message.conversation_id);
-                        if (conv) void openThread(conv);
-                      }}
-                      className="block w-full rounded-2xl border border-white bg-white/80 p-3 text-left shadow-sm"
-                    >
-                      <b className="text-xs">{message.author.nickname}</b>
-                      <p className="mt-1 line-clamp-3 text-xs text-smoke">
-                        {message.content || message.message_kind}
-                      </p>
-                      <small className="text-[10px] text-fog">
-                        {formatKstChatTime(message.created_at)}
-                        {message.bookmark_folder_id
-                          ? ` · ${
-                              bookmarkFolders.find(
-                                (f) => f.id === message.bookmark_folder_id,
-                              )?.name ?? "폴더"
-                            }`
-                          : ""}
-                      </small>
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <p className="py-10 text-center text-[13px] text-fog">
-                  저장한 메시지가 없어요. 메시지 메뉴에서 ☆를 눌러 보세요.
-                </p>
-              )}
-            </div>
-          ) : null}
-
-          {view === "vault" && activeConversation ? (
-            <ChatRoomVault
-              conversationId={activeConversation.id}
-              onOpenMessage={(messageId) => {
-                setView("thread");
-                const el = document.getElementById(`dm-msg-${messageId}`);
-                el?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
-              }}
-            />
-          ) : null}
-
-          {view === "gallery" && activeConversation ? (
-            <ChatMediaGallery conversationId={activeConversation.id} />
-          ) : null}
-
-          {view === "calendar" ? (
-            <ChatStudyCalendar conversationId={activeConversation?.id ?? null} />
-          ) : null}
-
-          {view === "global-search" ? (
-            <ChatGlobalSearch
-              initialQuery={globalSearchQuery}
-              onOpenConversation={async (id) => {
-                await refreshConversations();
-                const c = conversations.find((x) => x.id === id);
-                if (c) void openThread(c);
-                else {
-                  setActiveConversation({
-                    id,
-                    title: "대화",
-                    isGroup: false,
-                    avatar_url: null,
-                    members: [],
-                    otherUser: null,
-                    lastMessage: null,
-                    unreadCount: 0,
-                    updatedAt: "",
-                  });
-                  setView("thread");
-                  void loadMessages(id);
-                  void loadPinnedList(id);
-                }
-              }}
-            />
-          ) : null}
-
-          {view === "settings" ? (
-            <div className="flex-1 overflow-y-auto p-4 space-y-3">
-              <ChatKeywordButton
-                keywords={prefs?.keyword_alerts ?? []}
-                onOpenKeywords={() =>
-                  setSheet({
-                    type: "keywords",
-                    value: (prefs?.keyword_alerts ?? []).join(", "),
-                  })
-                }
-              />
-              <button
-                type="button"
-                onClick={() => void requestDesktopNotifications()}
-                className="w-full rounded-2xl border border-white bg-white/70 py-3 text-sm font-semibold shadow-sm"
-              >
-                🔔 새 메시지 알림 켜기
-              </button>
-            </div>
-          ) : null}
-
-                    {view === "thread" || view === "thread-detail" ? (
-            <>
-              {view === "thread-detail" && threadRoot ? (
-                <div className="border-b border-[#007AFF]/20 bg-[#007AFF]/8 px-4 py-2">
-                  <p className="text-[12px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]">
-                    스레드
-                    {(replyCountById[threadRootId ?? ""] ?? 0) > 0
-                      ? ` · 답글 ${replyCountById[threadRootId ?? ""]}개`
-                      : " · 첫 답글을 남겨 보세요"}
-                  </p>
-                  <p className="mt-0.5 line-clamp-2 text-[11px] text-smoke">
-                    {threadRoot.content ||
-                      threadRoot.message_kind ||
-                      "원문 메시지"}
-                  </p>
-                </div>
-              ) : null}
-              {view === "thread" &&
-              (pinnedList.length > 0 ||
-              activeConversation?.pinned_message_id ||
-              activeConversation?.study_dday ||
-              activeConversation?.study_goal) ? (
-                <div className="border-b border-[#007AFF]/20 bg-[#007AFF]/8 px-4 py-2">
-                  {pinnedList.length > 0 || activeConversation?.pinned_message_id ? (
-                    <div>
-                      <button
-                        type="button"
-                        onClick={() => setPinnedListOpen((v) => !v)}
-                        className="flex w-full items-center gap-2 text-left"
-                      >
-                        <span className="text-sm">📌</span>
-                        <p className="min-w-0 flex-1 truncate text-[12px] font-semibold text-ink">
-                          고정 {Math.max(pinnedList.length, activeConversation?.pinned_message_id ? 1 : 0)}
-                          {!pinnedListOpen
-                            ? ` · ${(
-                                pinnedList[0]?.content ||
-                                pinnedBanner?.content ||
-                                messages.find(
-                                  (m) =>
-                                    m.id === activeConversation?.pinned_message_id,
-                                )?.content ||
-                                "고정된 공지"
-                              ).slice(0, 40)}`
-                            : ""}
-                        </p>
-                        <span className="text-[11px] text-fog">
-                          {pinnedListOpen ? "접기" : "목록"}
-                        </span>
-                      </button>
-                      {pinnedListOpen ? (
-                        <ul className="mt-1.5 space-y-1">
-                          {(pinnedList.length
-                            ? pinnedList
-                            : activeConversation?.pinned_message_id
-                              ? [
-                                  {
-                                    message_id: activeConversation.pinned_message_id,
-                                    content:
-                                      pinnedBanner?.content ||
-                                      messages.find(
-                                        (m) =>
-                                          m.id ===
-                                          activeConversation.pinned_message_id,
-                                      )?.content ||
-                                      "고정된 공지",
-                                    message_kind: "text",
-                                    pinned_at: "",
-                                  },
-                                ]
-                              : []
-                          ).map((pin) => (
-                            <li
-                              key={pin.message_id}
-                              className="flex items-center gap-2 rounded-xl bg-white/70 px-2 py-1.5"
-                            >
-                              <button
-                                type="button"
-                                className="min-w-0 flex-1 truncate text-left text-[11px] text-ink"
-                                onClick={() => {
-                                  const el = document.getElementById(
-                                    `dm-msg-${pin.message_id}`,
-                                  );
-                                  el?.scrollIntoView({
-                                    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-                                    block: "center",
-                                  });
-                                  setPinnedListOpen(false);
-                                }}
-                              >
-                                {pin.content || pin.message_kind || "고정 메시지"}
-                              </button>
-                              <button
-                                type="button"
-                                className="shrink-0 text-[11px] text-fog"
-                                onClick={() => {
-                                  const msg =
-                                    messages.find((m) => m.id === pin.message_id) ??
-                                    ({
-                                      id: pin.message_id,
-                                      content: pin.content,
-                                    } as DmMessage);
-                                  void pinMessage(msg);
-                                }}
-                              >
-                                해제
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null}
-                    </div>
-                  ) : null}
-                  {(activeConversation?.study_dday || activeConversation?.study_goal) ? (
-                    <div className={`flex flex-wrap items-center gap-2 ${pinnedList.length || activeConversation?.pinned_message_id ? "mt-1.5" : ""}`}>
-                      {activeConversation?.study_dday ? (
-                        <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]">
-                          시험 D-day · {activeConversation.study_dday}
-                        </span>
-                      ) : null}
-                      {activeConversation?.study_goal ? (
-                        <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-smoke">
-                          목표 · {activeConversation.study_goal}
-                        </span>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-              <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
-                {activeConversation?.isGroup ? (
-                  <p className="mb-3 text-center text-[10px] text-fog">
-                    {activeConversation.members
-                      .map((member) => member.nickname)
-                      .join(", ")}
-                  </p>
-                ) : null}
-                {loading ? (
-                  <p className="py-8 text-center text-[13px] text-fog">
-                    불러오는 중...
-                  </p>
-                ) : visibleMessages.length ? (
-                  visibleMessages.map((message) => (
-                    <MessageBubble
-                      key={message.id}
-                      message={message}
-                      isMine={message.sender_id === user.id}
-                      nowMs={nowMs}
-                      readCount={
-                        message.sender_id === user.id
-                          ? (activeConversation?.members.filter(
-                              (member) =>
-                                member.id !== user.id &&
-                                Boolean(
-                                  member.last_read_at &&
-                                    member.last_read_at >= message.created_at,
-                                ),
-                            ).length ?? 0)
-                          : 0
-                      }
-                      readMembers={
-                        message.sender_id === user.id && activeConversation?.isGroup
-                          ? activeConversation.members
-                              .filter(
-                                (member) =>
-                                  member.id !== user.id &&
-                                  Boolean(
-                                    member.last_read_at &&
-                                      member.last_read_at >= message.created_at,
-                                  ),
-                              )
-                              .map((m) => ({
-                                nickname: m.nickname,
-                                avatar_url: m.avatar_url,
-                              }))
-                          : undefined
-                      }
-                      onReply={() => {
-                        setReplyTo(message);
-                        setThreadRoot(
-                          message.thread_root_id
-                            ? messages.find((m) => m.id === message.thread_root_id) ?? message
-                            : message,
-                        );
-                      }}
-                      onEdit={() => void editMessage(message)}
-                      onDelete={() => void deleteMessage(message)}
-                      onReact={(emoji) => void reactToMessage(message, emoji)}
-                      onBookmark={() => void toggleBookmark(message)}
-                      onReport={() => void reportMessage(message)}
-                      onPollVote={(key) => void votePoll(message, key)}
-                      onPin={() => void pinMessage(message)}
-                      onOpenThread={
-                        view === "thread" &&
-                        (replyCountById[message.id] ?? 0) > 0
-                          ? () => {
-                              const root =
-                                message.thread_root_id
-                                  ? messages.find(
-                                      (m) => m.id === message.thread_root_id,
-                                    ) ?? message
-                                  : message;
-                              setThreadRoot(root);
-                              setReplyTo(root);
-                              setView("thread-detail");
-                            }
-                          : undefined
-                      }
-                      onRecordView={() => void recordMessageView(message)}
-                      onForward={() => setSheet({ type: "forward", message })}
-                      onQuote={
-                        message.message_kind === "exam_card"
-                          ? () =>
-                              setSheet({
-                                type: "quote",
-                                message,
-                                comment: "",
-                              })
-                          : undefined
-                      }
-                      onJoinLive={
-                        message.message_kind === "live_session"
-                          ? () =>
-                              notify(
-                                "라이브에 참가했어요. 타이머가 끝날 때까지 같이 공부해요.",
-                                "success",
-                              )
-                          : undefined
-                      }
-                      onHashtag={(tag) => {
-                        setGlobalSearchQuery(tag);
-                        setView("global-search");
-                      }}
-                      onOpenMockMini={(payload) =>
-                        setSheet({
-                          type: "mock-mini",
-                          subject: String(payload.subject),
-                          year: String(payload.year),
-                          href: payload.href,
-                        })
-                      }
-                    />
-                  ))
-                ) : (
-                  <ChatEmptyState
-                    title={
-                      view === "thread-detail"
-                        ? "스레드에 메시지가 없어요"
-                        : "첫 메시지를 보내보세요"
-                    }
-                    body={
-                      view === "thread-detail"
-                        ? "아래에서 원문에 답글을 남겨 보세요."
-                        : "기출 카드·타이머·OX 폴도 + 버튼에서 바로 보낼 수 있어요."
-                    }
-                    actionLabel={view === "thread-detail" ? undefined : "보내기 열기"}
-                    onAction={
-                      view === "thread-detail" ? undefined : () => setPlusOpen(true)
-                    }
-                  />
-                )}
-                <div ref={messagesEndRef} />
-              </div>
-              <form
-                className="chat-glass-composer p-3"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void sendMessage();
-                }}
-              >
-                {shareMode !== "none" ? (
-                  <div className="mb-2 flex items-center gap-2">
-                    <span className="rounded-full bg-[#007AFF] px-2.5 py-1 text-[10px] font-semibold text-white">
-                      {shareMode === "exam"
-                        ? "기출"
-                        : shareMode === "wrong"
-                          ? "오답"
-                          : shareMode === "timer"
-                            ? "타이머"
-                            : shareMode === "poll"
-                              ? "OX폴"
-                              : shareMode === "note"
-                                ? "노트"
-                                : shareMode === "live"
-                                  ? "라이브"
-                                  : "모의"}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setShareMode("none")}
-                      className="chat-meta"
-                    >
-                      일반으로
-                    </button>
-                  </div>
-                ) : null}
-                {shareMode === "exam" || shareMode === "wrong" || shareMode === "mock" ? (
+          {splitMode ? (
+            <div className="chat-split-body">
+              <aside className="chat-split-left">
+                {hubTopChrome}
+                {activeHubTab === "friends" ? friendsBody : null}
+                {activeHubTab === "list" ? inboxBody : null}
+                {activeHubTab === "topics" ? topicsBody : null}
+              </aside>
+              <main className="chat-split-right">
+                {!hubView ? (
                   <>
-                    <ChatSharePicker
-                      mode={shareMode}
-                      onPick={(picked: PickedShare) => {
-                        setShareExamId(picked.examId);
-                        setShareStem(picked.stem);
-                        setShareMeta(
-                          [picked.subjectLabel || picked.subject, picked.year, picked.questionNo]
-                            .filter((v) => v !== undefined && v !== "")
-                            .join("|"),
-                        );
-                        if (picked.mode === "mock") {
-                          setShareMeta(`${picked.subject}|${picked.year}`);
-                        }
-                        notify(
-                          picked.mode === "mock"
-                            ? `${picked.subjectLabel} ${picked.year}년 모의고사 선택`
-                            : `${picked.subjectLabel} ${picked.year}년 ${picked.questionNo}번 선택`,
-                          "success",
-                        );
-                      }}
-                    />
-                    {shareStem ? (
-                      <div className="mb-2 rounded-xl border border-[#007AFF]/20 bg-[#007AFF]/5 px-3 py-2">
-                        <p className="text-[11px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]">
-                          선택됨 · {shareMeta || shareExamId}
-                        </p>
-                        <p className="mt-0.5 line-clamp-2 text-[12px] text-ink">{shareStem}</p>
-                      </div>
-                    ) : null}
+                    {detailHeader}
+                    {detailBody}
                   </>
-                ) : null}
-                {shareMode === "timer" ? (
-                  <div className="mb-2 flex items-center gap-2 rounded-xl border border-mist bg-white/80 p-2">
-                    <label className="text-[11px] text-smoke">분</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={180}
-                      value={timerMinutes}
-                      onChange={(e) => setTimerMinutes(Number(e.target.value) || 25)}
-                      className="w-20 rounded-lg border border-mist px-2 py-1.5 text-[12px]"
-                    />
-                  </div>
-                ) : null}
-                {shareMode === "note" ? (
-                  <div className="mb-2 space-y-1.5">
-                    <input
-                      value={noteTitle}
-                      onChange={(e) => setNoteTitle(e.target.value)}
-                      placeholder="노트 제목"
-                      className="w-full rounded-xl border border-mist px-3 py-2 text-[13px]"
-                    />
-                    <textarea
-                      value={shareStem}
-                      onChange={(e) => setShareStem(e.target.value)}
-                      placeholder="긴 해설·정리 본문"
-                      rows={4}
-                      className="w-full rounded-xl border border-mist px-3 py-2 text-[13px]"
-                    />
-                  </div>
-                ) : null}
-                {shareMode === "live" ? (
-                  <div className="mb-2 space-y-1.5 rounded-xl border border-mist bg-white/80 p-2">
-                    <input
-                      value={liveTitle}
-                      onChange={(e) => setLiveTitle(e.target.value)}
-                      placeholder="라이브 제목 (예: 민법 1시간 집중)"
-                      className="w-full rounded-lg border border-mist px-2 py-1.5 text-[12px]"
-                    />
-                    <div className="flex items-center gap-2">
-                      <label className="text-[11px] text-smoke">분</label>
-                      <input
-                        type="number"
-                        min={5}
-                        max={180}
-                        value={timerMinutes}
-                        onChange={(e) =>
-                          setTimerMinutes(Number(e.target.value) || 25)
-                        }
-                        className="w-20 rounded-lg border border-mist px-2 py-1.5 text-[12px]"
-                      />
-                    </div>
-                  </div>
-                ) : null}
-                {shareMode === "poll" ? (
-                  <div className="mb-2 space-y-1.5">
-                    <input
-                      value={pollQuestion}
-                      onChange={(e) => setPollQuestion(e.target.value)}
-                      placeholder="OX 폴 질문"
-                      className="w-full rounded-xl border border-mist px-3 py-2 text-[12px]"
-                    />
-                    <div className="flex items-center gap-2 text-[11px] text-fog">
-                      <span className="font-semibold text-smoke">정답</span>
-                      {(["O", "X"] as const).map((key) => (
-                        <button
-                          key={key}
-                          type="button"
-                          onClick={() => setPollCorrectKey(key)}
-                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                            pollCorrectKey === key
-                              ? "bg-[#007AFF] text-white"
-                              : "bg-white text-fog ring-1 ring-mist"
-                          }`}
-                        >
-                          {key}
-                        </button>
-                      ))}
-                    </div>
-                    <label className="flex items-center gap-2 text-[11px] text-fog">
-                      마감
-                      <input
-                        type="number"
-                        min={1}
-                        max={168}
-                        value={pollDueHours}
-                        onChange={(e) => setPollDueHours(Number(e.target.value) || 24)}
-                        className="w-16 rounded-lg border border-mist px-2 py-1 text-[12px]"
-                      />
-                      시간 후
-                    </label>
-                  </div>
-                ) : null}
-                {shareMode === "mock" && shareMeta.includes("|") ? (
-                  <button
-                    type="button"
-                    className="mb-2 w-full rounded-xl border border-[#007AFF]/25 bg-[#007AFF]/5 px-3 py-2 text-left text-[12px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]"
-                    onClick={() => {
-                      const [subject, year] = shareMeta.split("|").map((s) => s.trim());
-                      const href =
-                        subject && year
-                          ? `/exam/${subject}/${year}/mock`
-                          : shareExamId || "/exam";
-                      setSheet({
-                        type: "mock-mini",
-                        subject: subject || "civillaw",
-                        year: year || String(new Date().getFullYear()),
-                        href,
-                      });
-                    }}
-                  >
-                    채팅에서 미니로 열기
-                  </button>
-                ) : null}
-                {replyTo ? (
-                  <div className="mb-2 flex items-center gap-2 rounded-xl bg-[#007AFF]/8 px-3 py-2 text-xs">
-                    <span>↩</span>
-                    <p className="min-w-0 flex-1 truncate">
-                      {replyTo.author.nickname}:{" "}
-                      {replyTo.content || "첨부 메시지"}
-                    </p>
-                    <button type="button" onClick={() => setReplyTo(null)}>
-                      ×
-                    </button>
-                  </div>
-                ) : null}
-                {parseGichulInlineQuery(draft) !== null ? (
-                  <div className="mb-2 max-h-40 overflow-y-auto rounded-xl border border-[#007AFF]/25 bg-white/95 shadow-sm">
-                    <p className="border-b border-mist/70 px-3 py-1.5 text-[10px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]">
-                      @기출 · 과목·연도 예: @기출 민법 2024
-                    </p>
-                    {gichulLoading ? (
-                      <p className="px-3 py-2 text-[11px] text-fog">검색 중…</p>
-                    ) : gichulHits.length ? (
-                      gichulHits.map((hit) => {
-                        const subjectLabel =
-                          EXAM_SUBJECTS.find((s) => s.value === hit.subject)?.label ??
-                          hit.subject;
-                        return (
-                          <button
-                            key={hit.examId}
-                            type="button"
-                            className="block w-full border-b border-mist/50 px-3 py-2 text-left last:border-0 hover:bg-[#007AFF]/5"
-                            onClick={() => {
-                              setShareMode("exam");
-                              setShareExamId(hit.examId);
-                              setShareStem(hit.stem);
-                              setShareMeta(
-                                `${subjectLabel}|${hit.year}|${hit.questionNo}`,
-                              );
-                              setDraft((prev) =>
-                                prev.replace(/^@기출(?:\s+.*)?$/u, "").trimStart(),
-                              );
-                              setGichulHits([]);
-                              notify(
-                                `${subjectLabel} ${hit.year}년 ${hit.questionNo}번 선택`,
-                                "success",
-                              );
-                            }}
-                          >
-                            <b className="text-[11px] text-ink">
-                              {subjectLabel} {hit.year} · {hit.questionNo}번
-                            </b>
-                            <p className="mt-0.5 line-clamp-2 text-[11px] text-smoke">
-                              {hit.stem}
-                            </p>
-                          </button>
-                        );
-                      })
-                    ) : (
-                      <p className="px-3 py-2 text-[11px] text-fog">
-                        과목과 연도를 입력하면 문항이 나와요.
-                      </p>
-                    )}
-                  </div>
-                ) : null}
-                {channelPostBlocked ? (
-                  <div className="mb-2 rounded-xl border border-[#007AFF]/20 bg-[#007AFF]/5 px-3 py-2 text-[12px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]">
-                    채널은 운영자만 글을 올릴 수 있어요
-                  </div>
-                ) : null}
-                {selectedFiles.length ? (
-                  <div className="mb-2 flex gap-2 overflow-x-auto">
-                    {selectedFiles.map((file, index) => (
-                      <div
-                        key={`${file.name}-${index}`}
-                        className="relative flex h-16 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-mist bg-surface px-1 text-center text-[9px] text-smoke"
-                      >
-                        {file.type.startsWith("image/") ? (
-                          <img
-                            src={URL.createObjectURL(file)}
-                            alt=""
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <span>
-                            {file.type.startsWith("video/")
-                              ? "🎬"
-                              : file.type.startsWith("audio/")
-                                ? "🎙"
-                                : "📄"}
-                            <br />
-                            {file.name}
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setSelectedFiles((items) =>
-                              items.filter((_, i) => i !== index),
-                            )
-                          }
-                          className="absolute right-0 top-0 rounded-bl bg-black/60 px-1 text-white"
-                        >
-                          ×
-                        </button>
+                ) : (
+                  <>
+                    <div className="chat-chrome-top">
+                      <div className="chat-header">
+                        <div className="chat-header__row">
+                          <div className="chat-header__title">
+                            <h2 className="truncate font-display">봄기출 라운지</h2>
+                          </div>
+                          <div className="chat-header__utilities">
+                            {expandToggleButton}
+                            <button
+                              type="button"
+                              onClick={() => setOpen(false)}
+                              className="chat-icon-button chat-close chat-focus"
+                              aria-label="닫기"
+                            >
+                              <ChatGlyph name="close" />
+                            </button>
+                          </div>
+                        </div>
                       </div>
-                    ))}
-                  </div>
-                ) : null}
-                <div className="chat-compose-row flex items-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      recording ? stopVoice() : setPlusOpen(true)
-                    }
-                    disabled={sending || preparingFiles || channelPostBlocked}
-                    className={`chat-compose-add chat-hit chat-focus flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl text-white ${
-                      recording ? "bg-rose-500" : "bg-[#007AFF]"
-                    }`}
-                    aria-label={recording ? "녹음 중지" : "보내기 메뉴"}
-                  >
-                    {recording ? "⏹" : "＋"}
-                  </button>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    multiple
-                    className="hidden"
-                    onChange={(event) => {
-                      const files = [...(event.target.files ?? [])];
-                      void queueFiles(files);
-                      event.target.value = "";
-                    }}
-                  />
-                  <textarea
-                    value={draft}
-                    onChange={(event) => setDraft(event.target.value)}
-                    rows={2}
-                    placeholder={
-                      channelPostBlocked
-                        ? "채널은 운영자만 글을 올릴 수 있어요"
-                        : recording
-                          ? "녹음 중… ＋를 눌러 중지"
-                          : "메시지를 입력하세요"
-                    }
-                    disabled={channelPostBlocked}
-                    aria-label="메시지 입력"
-                    className="chat-compose-input max-h-28 min-h-11 min-w-0 flex-1 resize-none rounded-[20px] px-4 py-2.5 text-base outline-none disabled:opacity-60 sm:text-[13px]"
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" && !event.shiftKey) {
-                        event.preventDefault();
-                        void sendMessage();
-                      }
-                    }}
-                  />
-                  <button
-                    type="submit"
-                    disabled={
-                      sending ||
-                      preparingFiles ||
-                      channelPostBlocked ||
-                      recording ||
-                      (!draft.trim() &&
-                        !selectedFiles.length &&
-                        shareMode === "none")
-                    }
-                    className="chat-primary chat-compose-send rounded-full px-4 py-2.5 text-[12px] font-semibold disabled:opacity-40"
-                  >
-                    {preparingFiles ? "준비 중" : sending ? "전송 중" : "전송"}
-                  </button>
-                </div>
-                <p className="mt-1.5 text-center text-[9px] text-fog">
-                  사진·동영상·문서·음성 · @닉네임 멘션
-                </p>
-              </form>
+                    </div>
+                    <div className="chat-thread-canvas flex flex-1 flex-col items-center justify-center">
+                      <ChatEmptyState
+                        title="대화를 선택해 주세요"
+                        body="왼쪽 목록에서 친구, 대화방, 또는 과목별 스터디방을 누르면 이곳에 바로 열립니다."
+                        actionLabel={
+                          conversations[0] ? `최근 대화 열기 (${conversations[0].title})` : "스터디방 보기"
+                        }
+                        onAction={() => {
+                          if (conversations[0]) void openThread(conversations[0]);
+                          else setHubTab("topics");
+                        }}
+                      />
+                    </div>
+                  </>
+                )}
+              </main>
+            </div>
+          ) : (
+            <>
+              {hubView ? hubTopChrome : detailHeader}
+              {view === "list" ? inboxBody : null}
+              {view === "friends" ? friendsBody : null}
+              {view === "topics" ? topicsBody : null}
+              {!hubView || view === "communities" ? detailBody : null}
             </>
-          ) : null}
+          )}
         </div>
       ) : null}
+
+      {lightbox ? (
+        <div
+          className="chat-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label="이미지 확대 보기"
+          onClick={() => setLightbox(null)}
+        >
+          <img
+            src={lightbox.src}
+            alt={lightbox.name || "첨부 이미지"}
+            className="chat-lightbox__img"
+            onClick={(event) => event.stopPropagation()}
+          />
+          <div className="chat-lightbox__bar" onClick={(event) => event.stopPropagation()}>
+            <span className="max-w-[220px] truncate">{lightbox.name || "이미지"}</span>
+            <a
+              href={lightbox.src}
+              target="_blank"
+              rel="noreferrer"
+              download={lightbox.name}
+              className="chat-focus inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-[12px] font-semibold text-white hover:bg-white/25"
+            >
+              <ChatGlyph name="download" className="h-3.5 w-3.5" />
+              원본
+            </a>
+            <button
+              type="button"
+              onClick={() => setLightbox(null)}
+              aria-label="닫기"
+              className="chat-focus flex h-7 w-7 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+            >
+              <ChatGlyph name="close" className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       <ComposerPlusSheet
         open={plusOpen}
         onClose={() => setPlusOpen(false)}
@@ -4671,11 +5739,11 @@ export function ChatWidget({
       />
       {sheet?.type === "mock-mini" ? (
         <ChatSheet title="모의고사 미니" onClose={() => setSheet(null)}>
-          <p className="mb-2 text-[12px] text-smoke">
+          <p className="mb-2.5 text-[12.5px] text-smoke">
             {sheet.subject} · {sheet.year}년 · 풀이가 끝나면 모의고사 페이지에서
             결과를 채팅으로 공유할 수 있어요.
           </p>
-          <div className="mb-3 overflow-hidden rounded-2xl border border-mist bg-white">
+          <div className="mb-3 overflow-hidden rounded-2xl border border-[var(--chat-border-strong)] bg-white">
             <iframe
               title="모의고사 미니"
               src={sheet.href}
@@ -4686,143 +5754,136 @@ export function ChatWidget({
             href={sheet.href}
             target="_blank"
             rel="noreferrer"
-            className="chat-focus flex w-full items-center justify-center rounded-full bg-[#007AFF] py-2.5 text-[13px] font-semibold text-white"
+            className="chat-primary chat-focus w-full text-[13px]"
           >
             전체 화면에서 풀기
           </a>
         </ChatSheet>
       ) : null}
       {sheet?.type === "report" ? (
-        <ChatSheet
-            title="메시지 신고"
-            onClose={() => setSheet(null)}
+        <ChatSheet title="메시지 신고" onClose={() => setSheet(null)}>
+          <label className="chat-label block">사유</label>
+          <select
+            value={sheet.reason}
+            onChange={(e) => setSheet({ ...sheet, reason: e.target.value })}
+            className="mt-1.5 w-full px-3.5 py-2.5 text-[13px]"
           >
-            <label className="chat-label text-smoke">사유</label>
-            <select
-              value={sheet.reason}
-              onChange={(e) =>
-                setSheet({ ...sheet, reason: e.target.value })
-              }
-              className="mt-1 w-full rounded-xl border border-mist px-3 py-2.5 text-[13px]"
-            >
-              {[
-                ["spam", "스팸"],
-                ["abuse", "욕설·괴롭힘"],
-                ["sexual", "음란"],
-                ["illegal", "불법"],
-                ["privacy", "개인정보"],
-                ["other", "기타"],
-              ].map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
-            </select>
-            <label className="chat-label mt-3 block text-smoke">상세 (선택)</label>
-            <textarea
-              value={sheet.details}
-              onChange={(e) =>
-                setSheet({ ...sheet, details: e.target.value })
-              }
-              rows={3}
-              className="mt-1 w-full rounded-xl border border-mist px-3 py-2.5 text-[13px]"
-            />
-            <button
-              type="button"
-              onClick={() => void submitReport()}
-              className="chat-focus mt-4 w-full rounded-full bg-[#007AFF] py-2.5 text-[13px] font-semibold text-white"
-            >
-              신고 접수
-            </button>
-          </ChatSheet>
+            {[
+              ["spam", "스팸"],
+              ["abuse", "욕설·괴롭힘"],
+              ["sexual", "음란"],
+              ["illegal", "불법"],
+              ["privacy", "개인정보"],
+              ["other", "기타"],
+            ].map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+          <label className="chat-label mt-3.5 block">상세 (선택)</label>
+          <textarea
+            value={sheet.details}
+            onChange={(e) => setSheet({ ...sheet, details: e.target.value })}
+            rows={3}
+            className="mt-1.5 w-full px-3.5 py-2.5 text-[13px]"
+          />
+          <button
+            type="button"
+            onClick={() => void submitReport()}
+            className="chat-primary chat-focus mt-4 w-full text-[13px]"
+          >
+            신고 접수
+          </button>
+        </ChatSheet>
       ) : null}
       {sheet?.type === "checkin" ? (
         <ChatSheet title="학습 인증" onClose={() => setSheet(null)}>
-            <label className="chat-label text-smoke">한마디 (선택)</label>
-            <input
-              value={sheet.note}
-              onChange={(e) => setSheet({ ...sheet, note: e.target.value })}
-              placeholder="오늘 목표 달성!"
-              className="mt-1 w-full rounded-xl border border-mist px-3 py-2.5 text-[13px]"
-            />
-            <button
-              type="button"
-              onClick={() => void submitCheckin()}
-              className="chat-focus mt-4 w-full rounded-full bg-[#007AFF] py-2.5 text-[13px] font-semibold text-white"
-            >
-              인증하기
-            </button>
-          </ChatSheet>
+          <label className="chat-label block">한마디 (선택)</label>
+          <input
+            value={sheet.note}
+            onChange={(e) => setSheet({ ...sheet, note: e.target.value })}
+            placeholder="오늘 목표 달성!"
+            className="mt-1.5 w-full px-3.5 py-2.5 text-[13px]"
+          />
+          <button
+            type="button"
+            onClick={() => void submitCheckin()}
+            className="chat-primary chat-focus mt-4 w-full text-[13px]"
+          >
+            인증하기
+          </button>
+        </ChatSheet>
       ) : null}
       {sheet?.type === "edit" ? (
         <ChatSheet title="메시지 수정" onClose={() => setSheet(null)}>
-            <textarea
-              value={sheet.value}
-              onChange={(e) => setSheet({ ...sheet, value: e.target.value })}
-              rows={4}
-              className="w-full rounded-xl border border-mist px-3 py-2.5 text-[13px]"
-            />
-            <button
-              type="button"
-              onClick={() => void submitEdit()}
-              className="chat-focus mt-4 w-full rounded-full bg-[#007AFF] py-2.5 text-[13px] font-semibold text-white"
-            >
-              저장
-            </button>
-          </ChatSheet>
+          <textarea
+            value={sheet.value}
+            onChange={(e) => setSheet({ ...sheet, value: e.target.value })}
+            rows={4}
+            className="w-full px-3.5 py-2.5 text-[13px]"
+          />
+          <button
+            type="button"
+            onClick={() => void submitEdit()}
+            className="chat-primary chat-focus mt-4 w-full text-[13px]"
+          >
+            저장
+          </button>
+        </ChatSheet>
       ) : null}
       {sheet?.type === "keywords" ? (
         <ChatSheet title="키워드 알림" onClose={() => setSheet(null)}>
-            <p className="chat-meta mb-2">쉼표로 구분해서 입력하세요.</p>
-            <input
-              value={sheet.value}
-              onChange={(e) => setSheet({ ...sheet, value: e.target.value })}
-              placeholder="민법, 등기, 취득세"
-              className="w-full rounded-xl border border-mist px-3 py-2.5 text-[13px]"
-            />
-            <button
-              type="button"
-              onClick={() => {
-                void savePrefs({
-                  keyword_alerts: sheet.value
-                    .split(",")
-                    .map((s) => s.trim())
-                    .filter(Boolean)
-                    .slice(0, 20),
-                });
-                setSheet(null);
-                notify("키워드를 저장했어요.", "success");
-              }}
-              className="chat-focus mt-4 w-full rounded-full bg-[#007AFF] py-2.5 text-[13px] font-semibold text-white"
-            >
-              저장
-            </button>
-          </ChatSheet>
+          <p className="chat-meta mb-2">쉼표로 구분해서 입력하세요.</p>
+          <input
+            value={sheet.value}
+            onChange={(e) => setSheet({ ...sheet, value: e.target.value })}
+            placeholder="민법, 등기, 취득세"
+            className="w-full px-3.5 py-2.5 text-[13px]"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              void savePrefs({
+                keyword_alerts: sheet.value
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean)
+                  .slice(0, 20),
+              });
+              setSheet(null);
+              notify("키워드를 저장했어요.", "success");
+            }}
+            className="chat-primary chat-focus mt-4 w-full text-[13px]"
+          >
+            저장
+          </button>
+        </ChatSheet>
       ) : null}
       {sheet?.type === "rename" ? (
         <ChatSheet title="그룹 이름 변경" onClose={() => setSheet(null)}>
-            <input
-              value={sheet.value}
-              onChange={(e) => setSheet({ ...sheet, value: e.target.value })}
-              className="w-full rounded-xl border border-mist px-3 py-2.5 text-[13px]"
-            />
-            <button
-              type="button"
-              onClick={() => {
-                if (sheet.value.trim())
-                  void manageGroup("rename", undefined, sheet.value.trim());
-                setSheet(null);
-              }}
-              className="chat-focus mt-4 w-full rounded-full bg-[#007AFF] py-2.5 text-[13px] font-semibold text-white"
-            >
-              변경
-            </button>
-          </ChatSheet>
+          <input
+            value={sheet.value}
+            onChange={(e) => setSheet({ ...sheet, value: e.target.value })}
+            className="w-full px-3.5 py-2.5 text-[13px]"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              if (sheet.value.trim())
+                void manageGroup("rename", undefined, sheet.value.trim());
+              setSheet(null);
+            }}
+            className="chat-primary chat-focus mt-4 w-full text-[13px]"
+          >
+            변경
+          </button>
+        </ChatSheet>
       ) : null}
       {sheet?.type === "forward" ? (
         <ChatSheet title="메시지 전달" onClose={() => setSheet(null)}>
-          <p className="chat-meta mb-2">전달할 대화를 고르세요.</p>
-          <div className="max-h-72 space-y-1 overflow-y-auto">
+          <p className="chat-meta mb-2.5">전달할 대화를 고르세요.</p>
+          <div className="max-h-72 space-y-1.5 overflow-y-auto">
             {conversations
               .filter((c) => c.id !== activeConversation?.id)
               .slice(0, 40)
@@ -4831,10 +5892,10 @@ export function ChatWidget({
                   key={c.id}
                   type="button"
                   onClick={() => void forwardMessage(sheet.message, c.id)}
-                  className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left hover:bg-[#007AFF]/8"
+                  className="flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left hover:bg-[var(--chat-accent-soft)]"
                 >
                   <Avatar nickname={c.title} url={c.avatar_url} size="sm" />
-                  <span className="truncate text-[13px] font-semibold">{c.title}</span>
+                  <span className="truncate text-[13.5px] font-semibold text-ink">{c.title}</span>
                 </button>
               ))}
           </div>
@@ -4842,23 +5903,21 @@ export function ChatWidget({
       ) : null}
       {sheet?.type === "quote" ? (
         <ChatSheet title="기출 인용" onClose={() => setSheet(null)}>
-          <p className="mb-2 line-clamp-3 text-[12px] text-smoke">
+          <p className="mb-2.5 line-clamp-3 rounded-2xl bg-[var(--chat-surface-soft)] p-3 text-[12px] text-smoke">
             {(sheet.message.payload as ExamCardPayload | undefined)?.stem ||
               sheet.message.content}
           </p>
           <textarea
             value={sheet.comment}
-            onChange={(e) =>
-              setSheet({ ...sheet, comment: e.target.value })
-            }
+            onChange={(e) => setSheet({ ...sheet, comment: e.target.value })}
             placeholder="코멘트를 남겨 보세요"
             rows={3}
-            className="w-full rounded-xl border border-mist px-3 py-2.5 text-[13px]"
+            className="w-full px-3.5 py-2.5 text-[13px]"
           />
           <button
             type="button"
             onClick={() => void quoteExamMessage(sheet.message, sheet.comment)}
-            className="chat-focus mt-4 w-full rounded-full bg-[#007AFF] py-2.5 text-[13px] font-semibold text-white"
+            className="chat-primary chat-focus mt-4 w-full text-[13px]"
           >
             인용 보내기
           </button>
@@ -4874,7 +5933,7 @@ export function ChatWidget({
                 void saveBookmarkToFolder(sheet.message, "");
                 setSheet(null);
               }}
-              className="flex w-full rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold hover:bg-[#007AFF]/8"
+              className="flex w-full rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold text-ink hover:bg-[var(--chat-accent-soft)]"
             >
               미분류
             </button>
@@ -4886,7 +5945,7 @@ export function ChatWidget({
                   void saveBookmarkToFolder(sheet.message, folder.id);
                   setSheet(null);
                 }}
-                className="flex w-full rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold hover:bg-[#007AFF]/8"
+                className="flex w-full rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold text-ink hover:bg-[var(--chat-accent-soft)]"
               >
                 {folder.name}
               </button>
@@ -4898,7 +5957,7 @@ export function ChatWidget({
               void loadBookmarkFolders();
               setSheet({ type: "new-folder", name: "" });
             }}
-            className="mt-3 text-[12px] font-semibold text-[color:light-dark(#0066D6,var(--color-carbon))]"
+            className="chat-pill-btn chat-pill-btn--soft chat-focus mt-3"
           >
             + 새 폴더
           </button>
@@ -4911,7 +5970,7 @@ export function ChatWidget({
             onChange={(e) => setSheet({ ...sheet, name: e.target.value })}
             placeholder="폴더 이름"
             maxLength={40}
-            className="w-full rounded-xl border border-mist px-3 py-2.5 text-[13px]"
+            className="w-full px-3.5 py-2.5 text-[13px]"
           />
           <button
             type="button"
@@ -4919,7 +5978,7 @@ export function ChatWidget({
               void createBookmarkFolder(sheet.name);
               setSheet(null);
             }}
-            className="chat-focus mt-4 w-full rounded-full bg-[#007AFF] py-2.5 text-[13px] font-semibold text-white"
+            className="chat-primary chat-focus mt-4 w-full text-[13px]"
           >
             만들기
           </button>
@@ -4927,26 +5986,26 @@ export function ChatWidget({
       ) : null}
       {sheet?.type === "slow" ? (
         <ChatSheet title="느린 채팅" onClose={() => setSheet(null)}>
-            <p className="chat-meta mb-2">메시지 사이 최소 대기 시간(초). 0이면 해제.</p>
-            <input
-              type="number"
-              min={0}
-              max={600}
-              value={sheet.value}
-              onChange={(e) => setSheet({ ...sheet, value: e.target.value })}
-              className="w-full rounded-xl border border-mist px-3 py-2.5 text-[13px]"
-            />
-            <button
-              type="button"
-              onClick={() => {
-                void manageGroup("slow_mode", undefined, sheet.value || "0");
-                setSheet(null);
-              }}
-              className="chat-focus mt-4 w-full rounded-full bg-[#007AFF] py-2.5 text-[13px] font-semibold text-white"
-            >
-              적용
-            </button>
-          </ChatSheet>
+          <p className="chat-meta mb-2">메시지 사이 최소 대기 시간(초). 0이면 해제.</p>
+          <input
+            type="number"
+            min={0}
+            max={600}
+            value={sheet.value}
+            onChange={(e) => setSheet({ ...sheet, value: e.target.value })}
+            className="w-full px-3.5 py-2.5 text-[13px]"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              void manageGroup("slow_mode", undefined, sheet.value || "0");
+              setSheet(null);
+            }}
+            className="chat-primary chat-focus mt-4 w-full text-[13px]"
+          >
+            적용
+          </button>
+        </ChatSheet>
       ) : null}
       {profileId ? <ChatProfileModal profileId={profileId} myUserId={user.id} onClose={() => setProfileId(null)} /> : null}
     </>
