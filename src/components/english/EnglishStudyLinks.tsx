@@ -7,10 +7,10 @@ export const englishStudyLinks = [
 
 export function EnglishStudyLinks() {
   return (
-    <nav className="mt-2 grid grid-cols-3 gap-2" aria-label="공무원 영어 학습 도구">
+    <nav className="mt-2 grid grid-cols-2 gap-2 @[360px]:grid-cols-3" aria-label="공무원 영어 학습 도구">
       {englishStudyLinks.map(({ title, href }) => (
         <Link key={href} href={href} prefetch={false}
-          className="flex min-h-11 items-center justify-center rounded-[12px] border border-mist bg-paper px-2 text-center text-xs font-semibold text-carbon hover:bg-snow sm:text-sm">
+          className="flex h-11 w-full min-w-0 items-center justify-center whitespace-nowrap rounded-[12px] border border-mist bg-paper px-2 text-center text-[12.5px] font-semibold text-carbon transition-colors hover:bg-snow @[420px]:px-3 @[420px]:text-sm">
           {title}
         </Link>
       ))}

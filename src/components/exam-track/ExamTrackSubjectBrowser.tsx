@@ -3,8 +3,8 @@
 import type { PcStudyOffer } from "@/lib/pc-access/study-features";
 import { useMemo, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { EnglishStudyLinks } from "@/components/english/EnglishStudyLinks";
-import { HistoryLibraryLinks } from "@/components/history/library/HistoryLibraryLinks";
+import { englishStudyLinks } from "@/components/english/EnglishStudyLinks";
+import { historyLibraryLinks } from "@/components/history/library/HistoryLibraryLinks";
 import { SubjectLearningCard } from "@/components/study/SubjectLearningCard";
 import { HubFavoriteToggle } from "@/components/study/HubFavoriteToggle";
 import { HubFavoritesEmpty, HubViewTabs } from "@/components/study/HubViewTabs";
@@ -36,7 +36,7 @@ function SubjectCard({
       examHref={`${track.basePath}/exam/${subject.id}`}
       dailyHref={`${track.basePath}/daily?subject=${encodeURIComponent(subject.id)}`}
       cellOffers={offers}
-      extraActions={english ? <EnglishStudyLinks /> : history ? <HistoryLibraryLinks /> : undefined}
+      extraLinks={english ? englishStudyLinks : history ? historyLibraryLinks : undefined}
       favoriteSlot={favoriteSlot}
     />
   );

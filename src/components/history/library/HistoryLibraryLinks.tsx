@@ -7,10 +7,10 @@ export const historyLibraryLinks = [
 
 export function HistoryLibraryLinks() {
   return (
-    <div className="mt-2 grid grid-cols-3 gap-2">
+    <div className="mt-2 grid grid-cols-2 gap-2 @[360px]:grid-cols-3">
       {historyLibraryLinks.map(({ key, title, href }) => (
         <Link key={key} href={href} prefetch={false}
-          className="flex min-h-11 items-center justify-center gap-1 rounded-[12px] border border-mist bg-paper px-2 text-center text-xs font-semibold text-carbon hover:bg-snow sm:text-sm">
+          className="flex h-11 w-full min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-[12px] border border-mist bg-paper px-2 text-center text-[12.5px] font-semibold text-carbon transition-colors hover:bg-snow @[420px]:px-3 @[420px]:text-sm">
           {title}
         </Link>
       ))}
