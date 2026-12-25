@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { PublicServiceQuestion } from "@/components/public-service/PublicServiceQuestion";
 import { PublicServiceExamMaterials } from "@/components/public-service/PublicServiceExamMaterials";
 import {
+  buildExplanationOverview,
   ExamQuestionSeoExplanations,
   hasExamQuestionSeoExplanations,
 } from "@/components/exam/ExamQuestionSeoExplanations";
@@ -190,6 +191,11 @@ export default async function PublicServiceExamDetailPage({ params }: Props) {
             questionNo={exam.questionNo}
             externallyToggled
             practice={{ question: detailPath, features: pcQuestionFeatures(detailPath) }}
+            overview={buildExplanationOverview(
+              { ...exam, comboChoices: [] },
+              data.subject.label,
+              exam.sourceCode,
+            )}
           >
             <ExamQuestionSeoExplanations
               question={{ ...exam, comboChoices: [] }}

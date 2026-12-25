@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ExamPrintPicker } from "@/components/exam/ExamPrintPicker";
 import { BackLink } from "@/components/ui/BackLink";
+import { buildPageMetadata } from "@/lib/seo";
 import { ARCHIVE_SUBJECT_MAP, SUBJECT_LANDING_INFO } from "@/lib/constants";
 import { examPrintOptions, hasExamPrintEditions } from "@/lib/exam-print";
 import police from "@/data/police/manifest.json";
@@ -80,17 +81,12 @@ export async function generateMetadata({ searchParams }: PrintProps): Promise<Me
   const title = initialEdition
     ? `${initialEdition.year}년 ${initialEdition.session} ${initialEdition.subjectLabel} 기출문제·해설 PDF`
     : [selected?.[1], "기출문제·해설 출력"].filter(Boolean).join(" ");
-  return {
+  return buildPageMetadata({
     title,
     description,
-    openGraph: {
-      title: `${title} | 봄기출`,
-      description,
-      siteName: "봄기출",
-      locale: "ko_KR",
-      type: "website",
-    },
-  };
+    path: "/print-exams",
+    noIndex: true,
+  });
 }
 
 export default async function PrintExamsPage({ searchParams }: PrintProps) {

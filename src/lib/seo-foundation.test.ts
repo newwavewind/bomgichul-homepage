@@ -27,6 +27,13 @@ describe("search engine foundations", () => {
     expect(result.sitemap).toBe(`${SITE_URL}/sitemap.xml`);
   });
 
+  it("excludes removed /news route from the core sitemap", () => {
+    const coreUrls = buildStaticSitemapGroup("core").map((entry) => entry.url);
+    expect(coreUrls).not.toContain(`${SITE_URL}/news`);
+    expect(coreUrls).toContain(`${SITE_URL}/about`);
+    expect(coreUrls).toContain(`${SITE_URL}/contact`);
+  });
+
   it("connects website and organization entities with stable ids", () => {
     const organization = buildOrganizationJsonLd();
     const website = buildWebSiteJsonLd();

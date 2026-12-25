@@ -14,7 +14,7 @@ export const metadata: Metadata = buildPageMetadata({
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const q = (await searchParams).q?.trim() ?? "";
   const results = await searchAllQuestionsFast(q);
-  return <main className="px-4 py-10"><div className="mx-auto max-w-4xl">
+  return <div className="px-4 py-10"><div className="mx-auto max-w-4xl">
     <h1 className="font-display text-heading font-semibold text-ink">기출문제 통합 검색</h1>
     <form action="/search" className="mt-6 flex gap-2">
       <label htmlFor="global-search" className="sr-only">시험·과목·연도·문항 검색</label>
@@ -24,5 +24,5 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     {q ? <p className="mt-5 font-display text-body-sm text-smoke">‘{q}’ 검색 결과 {results.length}건</p> : <p className="mt-5 font-display text-body-sm text-smoke">과목명과 연도, 문항 번호를 함께 입력하면 더 정확해요.</p>}
     <div className="mt-5 space-y-3">{results.map((result) => <Link key={result.href} href={result.href} className="block rounded-2xl border border-mist bg-paper p-5 transition-colors hover:border-carbon"><p className="font-display text-[12px] font-semibold text-[color:light-dark(#087f6d,var(--color-electric-blue))]">{result.eyebrow}</p><h2 className="mt-1 font-display text-[18px] font-semibold text-ink">{result.title}</h2><p className="mt-2 line-clamp-2 font-display text-body-sm text-smoke">{result.excerpt}</p></Link>)}</div>
     {q && results.length === 0 ? <div className="mt-8 rounded-2xl bg-surface p-6 font-display text-body-sm text-smoke">일치하는 문항이 없어요. ‘민법 25년 49번’처럼 다시 검색해 보세요.</div> : null}
-  </div></main>;
+  </div></div>;
 }

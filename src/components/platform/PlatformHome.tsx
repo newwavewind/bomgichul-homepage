@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ChristmasScene } from "@/components/holiday/Christmas";
 import { PastExamPdfSearch } from "@/components/platform/PastExamPdfSearch";
 import { PersonalHomeGate } from "@/components/platform/PersonalHomeGate";
@@ -7,6 +8,11 @@ import {
 } from "@/components/platform/HomeExamSelection";
 import { AdRail } from "@/components/ads/AdRail";
 import { isPublicExamPathVisible } from "@/lib/public-exam-visibility";
+import {
+  isFreePatternVolume,
+  patternBookCatalog,
+  patternBookSubjectCount,
+} from "@/lib/pattern-books/catalog";
 
 const exams = [
   {
@@ -178,6 +184,17 @@ const exams = [
 ] as const satisfies readonly HomeExamCard[];
 
 const visibleExams = exams.filter((exam) => isPublicExamPathVisible(exam.learnHref));
+const patternBookSites = new Set(patternBookCatalog.map((book) => book.site)).size;
+const patternBookSubjects = patternBookSubjectCount(patternBookCatalog);
+const patternBookFreeSections = patternBookCatalog.reduce(
+  (sum, book) =>
+    sum +
+    book.sectionIdsByVolume.reduce(
+      (volSum, ids, index) => (isFreePatternVolume(index) ? volSum + ids.length : volSum),
+      0,
+    ),
+  0,
+);
 
 export function PlatformHome() {
   return (
@@ -207,6 +224,92 @@ export function PlatformHome() {
         <PersonalHomeGate guest={null} />
 
         <PastExamPdfSearch />
+
+        <section
+          aria-labelledby="platform-overview-heading"
+          className="mx-auto mt-14 max-w-5xl space-y-6 rounded-2xl border border-mist bg-paper p-6 sm:p-8"
+        >
+          <div>
+            <p className="font-display text-[12px] font-semibold tracking-[0.06em] text-electric-blue">
+              봄기출 학습 안내
+            </p>
+            <h2
+              id="platform-overview-heading"
+              className="mt-1.5 font-display text-[22px] font-semibold leading-snug text-ink sm:text-[26px]"
+            >
+              {visibleExams.length}개 국가시험 기출을 자체 해설과 출제 패턴으로 정리합니다
+            </h2>
+            <p className="mt-3 font-display text-body-sm leading-relaxed text-smoke">
+              봄기출은 공무원·공인중개사·경찰·소방·한국사능력검정시험·세무사·공인노무사 등{" "}
+              {visibleExams.length}개 주요 국가시험의 연도별 기출문제를 한곳에 모으고,
+              선지마다 정오의 근거를 직접 작성·검수한 학습 플랫폼입니다. 홈페이지의 기출문제와
+              선지별 해설, 회차 요약, 패턴 기본서 무료 1권, 기출 원본 PDF는 로그인 없이 바로
+              열람할 수 있습니다.
+            </p>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-3">
+            <article className="rounded-2xl border border-mist bg-white p-5">
+              <h3 className="font-display text-[16px] font-semibold text-ink">
+                1. 선지별 자체 해설과 법령 근거
+              </h3>
+              <p className="mt-2 font-display text-body-sm leading-relaxed text-smoke">
+                정답 번호만 알려 주지 않고, 각 선지가 왜 옳고 틀린지 관련 법령 조문과
+                판례·핵심 개념을 기준으로 설명합니다. 출제 이후 바뀐 법령은 「개정반영」
+                표시와 함께 현행 기준을 구분해 안내합니다.
+              </p>
+            </article>
+            <article className="rounded-2xl border border-mist bg-white p-5">
+              <h3 className="font-display text-[16px] font-semibold text-ink">
+                2. 패턴 기본서와 기출 올인원 개념
+              </h3>
+              <p className="mt-2 font-display text-body-sm leading-relaxed text-smoke">
+                {patternBookSites}개 시험 {patternBookSubjects}과목의{" "}
+                <Link href="/pattern-books" className="font-semibold text-carbon underline underline-offset-2">
+                  패턴 기본서
+                </Link>
+                는 각 과목 1권({patternBookFreeSections.toLocaleString("ko-KR")}절)을 무료로
+                공개합니다.{" "}
+                <Link href="/english/concepts/gong9" className="font-semibold text-carbon underline underline-offset-2">
+                  공무원 영어 구문 올인원
+                </Link>
+                과{" "}
+                <Link href="/history/library" className="font-semibold text-carbon underline underline-offset-2">
+                  한국사 사료 도서관
+                </Link>
+                도 웹에서 바로 읽을 수 있습니다.
+              </p>
+            </article>
+            <article className="rounded-2xl border border-mist bg-white p-5">
+              <h3 className="font-display text-[16px] font-semibold text-ink">
+                3. 단원 출제 비중과 매일 10문제
+              </h3>
+              <p className="mt-2 font-display text-body-sm leading-relaxed text-smoke">
+                각 시험 허브와 과목 페이지에서 실제 기출을 직접 집계한 단원별 출제 비중을
+                확인할 수 있습니다. 매일 10문제와 회차별 요약 화면으로 취약 단원을 반복
+                복습하고, 원문 확인이 필요하면 기출 원본 PDF를 바로 열어 비교할 수 있습니다.
+              </p>
+            </article>
+          </div>
+
+          <div className="border-t border-mist pt-5 font-display text-[13px] leading-relaxed text-smoke">
+            <p>
+              <strong className="font-semibold text-ink">출처 및 운영 원칙:</strong>{" "}
+              봄기출은 시험 시행기관(인사혁신처·한국산업인력공단·경찰청·국사편찬위원회 등)과
+              별개로 운영하는 독립 학습 서비스입니다. 기출 지문·보기의 저작권은 각 시행기관에
+              있으며, 선지별 해설·개념 정리·패턴 기본서·단원 분류는 봄기출이 직접 작성·편집합니다.
+              해설 오류나 출처 수정 요청은{" "}
+              <Link href="/contact" className="font-semibold text-carbon underline underline-offset-2">
+                문의하기
+              </Link>
+              로 보내 주시면 검토 후 반영합니다. 자세한 운영 정보는{" "}
+              <Link href="/about" className="font-semibold text-carbon underline underline-offset-2">
+                봄기출 소개
+              </Link>
+              에서 확인할 수 있습니다.
+            </p>
+          </div>
+        </section>
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { BookmarkButton } from "@/components/exam/BookmarkButton";
 import { ExamOxQuestion } from "@/components/exam/ExamOxQuestion";
 import {
+  buildExplanationOverview,
   ExamQuestionSeoExplanations,
   hasExamQuestionSeoExplanations,
 } from "@/components/exam/ExamQuestionSeoExplanations";
@@ -233,6 +234,11 @@ export default async function ExamQuestionPage({ params }: ExamQuestionPageProps
             questionNo={questionNo}
             externallyToggled
             practice={{ question: detailPath, features: pcQuestionFeatures(detailPath) }}
+            overview={buildExplanationOverview(
+              question,
+              label,
+              question.round ? `제${question.round}회` : undefined,
+            )}
           >
             <ExamQuestionSeoExplanations
               question={question}
