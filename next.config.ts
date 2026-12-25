@@ -28,11 +28,21 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return {
-      beforeFiles: [{
-        source: "/api/pc-access/study",
-        destination: "/api/pc-access/question-data",
-        has: [{ type: "query", key: "feature", value: "(?:question|glossary|term-exam|notebook)" }],
-      }],
+      beforeFiles: [
+        {
+          source: "/japanese",
+          destination: "/japanese/index.html",
+        },
+        {
+          source: "/japanese/",
+          destination: "/japanese/index.html",
+        },
+        {
+          source: "/api/pc-access/study",
+          destination: "/api/pc-access/question-data",
+          has: [{ type: "query", key: "feature", value: "(?:question|glossary|term-exam|notebook)" }],
+        },
+      ],
       afterFiles: [],
       fallback: [],
     };
@@ -169,6 +179,7 @@ const nextConfig: NextConfig = {
           "**/.git/**",
           "**/.next/**",
           "**/ox-quiz-app/**",
+          "**/public/japanese/**",
         ],
       };
     }

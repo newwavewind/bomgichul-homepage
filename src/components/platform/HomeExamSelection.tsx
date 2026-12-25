@@ -31,28 +31,48 @@ function ExamCardAction({
   examTitle,
   primary = false,
   prefetch,
+  hardLink = false,
 }: {
   href: string;
   label: string;
   examTitle: string;
   primary?: boolean;
   prefetch?: false;
+  hardLink?: boolean;
 }) {
   const tone = primary
     ? "border-[#0066d6]/35 bg-[#007aff] text-white dark:bg-carbon dark:hover:bg-[#1e469f] shadow-[inset_0_1px_0_rgba(255,255,255,0.24),0_2px_8px_rgba(0,102,214,0.18)] hover:bg-[#0066d6] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_5px_14px_rgba(0,102,214,0.22)]"
     : "border-[#007aff]/30 bg-white/80 text-[#0066d6] dark:border-mist dark:text-carbon dark:shadow-none shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_2px_8px_rgba(0,102,214,0.06)] hover:bg-white hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_5px_14px_rgba(0,102,214,0.12)]";
+
+  const className = `relative inline-flex min-h-10 min-w-0 px-2 items-center justify-center rounded-[16px] border py-2 text-center font-display text-[13px] font-semibold tracking-tight transition-[transform,background-color,box-shadow] duration-200 hover:-translate-y-0.5 active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007aff] focus-visible:ring-offset-2 ${tone}`;
+
+  if (hardLink) {
+    return (
+      <a href={href} aria-label={`${examTitle} ${label}`} className={className}>
+        {label}
+      </a>
+    );
+  }
 
   return (
     <Link
       href={href}
       prefetch={prefetch}
       aria-label={`${examTitle} ${label}`}
-      className={`relative inline-flex min-h-10 min-w-0 px-2 items-center justify-center rounded-[16px] border py-2 text-center font-display text-[13px] font-semibold tracking-tight transition-[transform,background-color,box-shadow] duration-200 hover:-translate-y-0.5 active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007aff] focus-visible:ring-offset-2 ${tone}`}
+      className={className}
     >
       {label}
     </Link>
   );
 }
+
+const JAPANESE_APP_ACTIONS = [
+  { href: "/japanese#learn", label: "정규 레슨" },
+  { href: "/japanese#dictionary", label: "사전" },
+  { href: "/japanese#travel", label: "여행 회화" },
+  { href: "/japanese#kana", label: "문자·발음" },
+  { href: "/japanese#lens", label: "사진·통역" },
+] as const;
 
 type ViewMode = "all" | "mine" | "공무원" | "전문자격" | "어학·한국사";
 
@@ -62,6 +82,7 @@ const EXAM_GROUP_BY_ID: Record<string, Exclude<ViewMode, "all" | "mine">> = {
   firefighter: "공무원",
   gugeo: "공무원",
   english: "어학·한국사",
+  japanese: "어학·한국사",
   history: "어학·한국사",
   "real-estate": "전문자격",
   housing: "전문자격",
@@ -184,64 +205,87 @@ export function HomeExamSelection({ exams }: { exams: readonly HomeExamCard[] })
                   ) : null}
                 </div>
                 <div className="mt-6 grid grid-cols-3 gap-2 max-[359px]:grid-cols-2">
-                  <ExamCardAction
-                    href={exam.learnHref}
-                    label={lectureHref ? "기출문제" : "학습 시작"}
-                    examTitle={exam.title}
-                    primary
-                  />
-                  {lectureHref ? (
-                    <ExamCardAction
-                      href={lectureHref}
-                      label="강의 보기"
-                      examTitle={exam.title}
-                      prefetch={false}
-                    />
-                  ) : null}
-                  <ExamCardAction
-                    href={`${exam.learnHref}/daily`}
-                    label="매일 10문제"
-                    examTitle={exam.title}
-                    prefetch={false}
-                  />
-                  {canPrint ? (
-                    <ExamCardAction
-                      href={`/print-exams?exam=${examId}`}
-                      label="출력하기"
-                      examTitle={exam.title}
-                      prefetch={false}
-                    />
-                  ) : null}
-                  {examId === "english"
-                    ? englishStudyLinks.map(({ title, href }) => (
+                  {examId === "japanese" ? (
+                    <>
+                      <ExamCardAction
+                        href="/japanese"
+                        label="학습 시작"
+                        examTitle={exam.title}
+                        primary
+                        hardLink
+                      />
+                      {JAPANESE_APP_ACTIONS.map(({ href, label }) => (
                         <ExamCardAction
                           key={href}
                           href={href}
-                          label={title}
+                          label={label}
                           examTitle={exam.title}
-                          prefetch={false}
+                          hardLink
                         />
-                      ))
-                    : null}
-                  {examId === "history"
-                    ? historyLibraryLinks.map(({ key, title, href }) => (
+                      ))}
+                    </>
+                  ) : (
+                    <>
+                      <ExamCardAction
+                        href={exam.learnHref}
+                        label={lectureHref ? "기출문제" : "학습 시작"}
+                        examTitle={exam.title}
+                        primary
+                      />
+                      {lectureHref ? (
                         <ExamCardAction
-                          key={key}
-                          href={href}
-                          label={title}
+                          href={lectureHref}
+                          label="강의 보기"
                           examTitle={exam.title}
                           prefetch={false}
                         />
-                      ))
-                    : null}
-                  {examsWithPatternBooks.has(examId) ? (
-                    <ExamCardAction
-                      href={patternBookHref(examId)}
-                      label="패턴 기본서"
-                      examTitle={exam.title}
-                      prefetch={false}
-                    />
-                  ) : null}
+                      ) : null}
+                      <ExamCardAction
+                        href={`${exam.learnHref}/daily`}
+                        label="매일 10문제"
+                        examTitle={exam.title}
+                        prefetch={false}
+                      />
+                      {canPrint ? (
+                        <ExamCardAction
+                          href={`/print-exams?exam=${examId}`}
+                          label="출력하기"
+                          examTitle={exam.title}
+                          prefetch={false}
+                        />
+                      ) : null}
+                      {examId === "english"
+                        ? englishStudyLinks.map(({ title, href }) => (
+                            <ExamCardAction
+                              key={href}
+                              href={href}
+                              label={title}
+                              examTitle={exam.title}
+                              prefetch={false}
+                            />
+                          ))
+                        : null}
+                      {examId === "history"
+                        ? historyLibraryLinks.map(({ key, title, href }) => (
+                            <ExamCardAction
+                              key={key}
+                              href={href}
+                              label={title}
+                              examTitle={exam.title}
+                              prefetch={false}
+                            />
+                          ))
+                        : null}
+                      {examsWithPatternBooks.has(examId) ? (
+                        <ExamCardAction
+                          href={patternBookHref(examId)}
+                          label="패턴 기본서"
+                          examTitle={exam.title}
+                          prefetch={false}
+                        />
+                      ) : null}
+                    </>
+                  )}
                 </div>
               </article>
             );

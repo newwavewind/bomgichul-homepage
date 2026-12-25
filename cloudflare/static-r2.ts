@@ -35,6 +35,9 @@ export function staticKey(pathname: string): string | null {
     return null;
   }
   const key = decoded.replace(/^\/+/, "");
+  if (key === "japanese" || key === "japanese/") {
+    return "japanese/index.html";
+  }
   if (key.startsWith(NEXT_STATIC)) {
     const stored = nextStaticKey(key);
     return fileLike.test(stored) && !stored.includes("..") && !stored.includes("\\") ? stored : null;
@@ -70,12 +73,16 @@ export async function serveStatic(request: Request, key: string, bucket: R2Bucke
   const headers = new Headers();
   headers.set("ETag", object.httpEtag);
   headers.set("Accept-Ranges", "bytes");
-  // _next/static 은 내용 해시가 있어 영구 캐시, 그 외 미디어·PDF 는 엣지 1일·브라우저 1시간 캐시해 R2 읽기를 크게 줄인다.
+  // _next/static·japanese/assets 는 내용 해시가 있어 영구 캐시, HTML 엔트리는 브라우저 재검증, 그 외 미디어·PDF·데이터는 엣지 1일 캐시.
+  const isImmutable = key.startsWith(NEXT_STATIC) || key.startsWith("japanese/assets/");
+  const isSpaHtml = key === "japanese/index.html";
   headers.set(
     "Cache-Control",
-    key.startsWith(NEXT_STATIC)
+    isImmutable
       ? IMMUTABLE
-      : "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
+      : isSpaHtml
+        ? "public, max-age=0, s-maxage=300, must-revalidate"
+        : "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
   );
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Access-Control-Allow-Origin", "*");

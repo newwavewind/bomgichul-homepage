@@ -10,6 +10,7 @@ export const HUB_EXAM_IDS = [
   "social-worker",
   "history",
   "english",
+  "japanese",
   "gugeo",
   "haengjeongsa",
   "semusa",

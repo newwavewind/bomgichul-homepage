@@ -21,7 +21,8 @@ const types = {
   ".gif": "image/gif", ".svg": "image/svg+xml", ".avif": "image/avif", ".json": "application/json", ".gz": "application/gzip",
   ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".mp4": "video/mp4", ".txt": "text/plain; charset=utf-8", ".html": "text/html; charset=utf-8",
   ".csv": "text/csv; charset=utf-8", ".woff2": "font/woff2", ".ttf": "font/ttf",
-  ".woff": "font/woff", ".css": "text/css", ".js": "text/javascript",
+  ".woff": "font/woff", ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript",
+  ".wasm": "application/wasm", ".idx": "application/octet-stream", ".bin": "application/octet-stream",
 };
 
 function walk(dir, out = []) {

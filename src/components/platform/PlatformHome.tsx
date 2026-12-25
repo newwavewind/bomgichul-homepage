@@ -64,6 +64,15 @@ const exams = [
     cta: "공무원 영어 알아보기",
   },
   {
+    href: "/japanese",
+    learnHref: "/japanese",
+    eyebrow: "히라가나 · 여행 회화 · JLPT · 음성",
+    title: "일본어 마스터",
+    accentFrom: "#fff4ec",
+    accentTo: "#fffdf9",
+    cta: "일본어 마스터 시작하기",
+  },
+  {
     href: "/firefighter/intro",
     learnHref: "/firefighter",
     lectureHref: "/firefighter/lectures/sobang",
@@ -185,6 +194,7 @@ const exams = [
 ] as const satisfies readonly HomeExamCard[];
 
 const visibleExams = exams.filter((exam) => isPublicExamPathVisible(exam.learnHref));
+const visibleNationalExamCount = visibleExams.filter((exam) => exam.learnHref !== "/japanese").length;
 const patternBookSites = new Set(patternBookCatalog.map((book) => book.site)).size;
 const patternBookSubjects = patternBookSubjectCount(patternBookCatalog);
 const patternBookFreeSections = patternBookCatalog.reduce(
@@ -274,11 +284,11 @@ export function PlatformHome() {
               id="platform-overview-heading"
               className="mt-1.5 font-display text-[22px] font-semibold leading-snug text-ink sm:text-[26px]"
             >
-              {visibleExams.length}개 국가시험 기출을 자체 해설과 출제 패턴으로 정리합니다
+              {visibleNationalExamCount}개 국가시험 기출을 자체 해설과 출제 패턴으로 정리합니다
             </h2>
             <p className="mt-3 font-display text-body-sm leading-relaxed text-smoke">
               봄기출은 공무원·공인중개사·경찰·소방·한국사능력검정시험·세무사·공인노무사 등{" "}
-              {visibleExams.length}개 주요 국가시험의 연도별 기출문제를 한곳에 모으고,
+              {visibleNationalExamCount}개 주요 국가시험의 연도별 기출문제를 한곳에 모으고,
               선지마다 정오의 근거를 직접 작성·검수한 학습 플랫폼입니다. 홈페이지의 기출문제와
               선지별 해설, 회차 요약, 패턴 기본서 무료 1권, 기출 원본 PDF는 로그인 없이 바로
               열람할 수 있습니다.

@@ -25,8 +25,13 @@ export async function middleware(request: NextRequest) {
     });
   }
 
-  // 이미지 최적화·API 경로는 각 라우트가 자체 인증하므로 미들웨어 세션/프로필 중복 조회를 건너뛴다.
-  if (pathname === "/_next/image" || pathname.startsWith("/api/")) {
+  // 이미지 최적화·API·일본어 마스터 정적 앱 경로는 미들웨어 세션/프로필 조회를 건너뛴다.
+  if (
+    pathname === "/_next/image" ||
+    pathname.startsWith("/api/") ||
+    pathname === "/japanese" ||
+    pathname.startsWith("/japanese/")
+  ) {
     return NextResponse.next();
   }
 

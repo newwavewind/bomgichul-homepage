@@ -30,6 +30,7 @@ const icons = {
 type MenuLink = [label: string, href: string, icon: keyof typeof icons];
 const shortcuts: MenuLink[] = [
   ["전체 시험", "/", "grid"],
+  ["일본어 마스터", "/japanese", "book"],
   ["기출 검색", "/search", "search"],
   ["카드 전시관", "/cards", "cards"],
   ["패턴 기본서", "/pattern-books", "book"],
@@ -110,12 +111,11 @@ export function SiteMenu({ pathname, user, unread, open, setOpen }: Props) {
 
   function row([label, href, icon]: MenuLink) {
     const active = pathname === href || (href !== "/" && href !== trackHubHref(scope) && pathname.startsWith(href + "/"));
-    return (
-      <Link key={href} href={href === "/contact" ? `/contact?exam=${scope}` : href} prefetch={false} aria-current={active ? "page" : undefined}
-        onClick={() => setOpen(false)}
-        className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium hover:bg-snow focus-visible:outline-2 focus-visible:outline-carbon ${
-          active ? "bg-[var(--color-choice-selected)] text-carbon" : "text-ink"
-        }`}>
+    const className = `flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium hover:bg-snow focus-visible:outline-2 focus-visible:outline-carbon ${
+      active ? "bg-[var(--color-choice-selected)] text-carbon" : "text-ink"
+    }`;
+    const inner = (
+      <>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="text-fog">
           <path d={icons[icon]} />
         </svg>
@@ -123,6 +123,20 @@ export function SiteMenu({ pathname, user, unread, open, setOpen }: Props) {
         {active && <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="ml-auto">
           <path d="M3 8l3.5 3.5L13 5" />
         </svg>}
+      </>
+    );
+    if (href === "/japanese") {
+      return (
+        <a key={href} href={href} onClick={() => setOpen(false)} className={className}>
+          {inner}
+        </a>
+      );
+    }
+    return (
+      <Link key={href} href={href === "/contact" ? `/contact?exam=${scope}` : href} prefetch={false} aria-current={active ? "page" : undefined}
+        onClick={() => setOpen(false)}
+        className={className}>
+        {inner}
       </Link>
     );
   }

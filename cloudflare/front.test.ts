@@ -167,4 +167,47 @@ describe("지난 배포의 정적 파일", () => {
     await front.fetch(asset("/_next/static/css/new.css"), { ...env, STATIC_BUCKET: bucket({}) }, ctx);
     expect(env.BACKEND.fetch).toHaveBeenCalledTimes(1);
   });
+
+  it("일본어 마스터(/japanese·/japanese/·/japanese/assets/*·voice.idx)를 본체 없이 R2 에서 직접 제공한다", async () => {
+    const store = {
+      get: vi.fn(async (key: string) => {
+        const files: Record<string, { body: string; type: string }> = {
+          "japanese/index.html": { body: "<!doctype html><title>일본어 마스터</title>", type: "text/html; charset=utf-8" },
+          "japanese/assets/app-123.js": { body: "console.log(1)", type: "text/javascript" },
+          "japanese/voice.idx": { body: "idx", type: "application/octet-stream" },
+        };
+        const hit = files[key];
+        if (!hit) return null;
+        return {
+          body: new Response(hit.body).body!,
+          size: hit.body.length,
+          httpEtag: '"j"',
+          uploaded: new Date(),
+          writeHttpMetadata: (headers: Headers) => headers.set("content-type", hit.type),
+        };
+      }),
+    };
+    const run = async (path: string) => {
+      const { env, ctx } = setup();
+      const res = await front.fetch(asset(path), { ...env, STATIC_BUCKET: store }, ctx);
+      expect(env.BACKEND.fetch).not.toHaveBeenCalled();
+      return res;
+    };
+
+    const rootRes = await run("/japanese");
+    expect(rootRes.status).toBe(200);
+    expect(rootRes.headers.get("cache-control")).toBe("public, max-age=0, must-revalidate");
+    expect(await rootRes.text()).toContain("일본어 마스터");
+
+    const slashRes = await run("/japanese/");
+    expect(slashRes.status).toBe(200);
+
+    const jsRes = await run("/japanese/assets/app-123.js");
+    expect(jsRes.status).toBe(200);
+    expect(jsRes.headers.get("cache-control")).toContain("immutable");
+
+    const idxRes = await run("/japanese/voice.idx");
+    expect(idxRes.status).toBe(200);
+    expect(idxRes.headers.get("cache-control")).toContain("s-maxage=86400");
+  });
 });
