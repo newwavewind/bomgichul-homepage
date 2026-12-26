@@ -12,9 +12,13 @@ import { STATIC_PREFIXES, STATIC_BUCKET, DATA_BUCKET, nextStaticKey } from "./r2
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
 const which = process.argv[2] ?? "all";
 // next-static 기록은 빌드마다 바뀌므로 git 에 넣지 않는다.
+// CI(자체 호스팅 실행기)에서는 git 추적 파일(r2-manifest.json) 대신 .r2-manifest-local.json 에 누적해
+// actions/checkout(clean:false) 이후에도 이미 올린 파일을 다시 올리지 않게 한다.
 const manifestFile = path.join(root, which === "next-static" ? ".r2-next-static.json" : "scripts/cloudflare/r2-manifest.json");
+const localManifestFile = which === "next-static" ? null : path.join(root, ".r2-manifest-local.json");
 const dry = process.argv.includes("--dry");
-const concurrency = Number(process.env.R2_SYNC_CONCURRENCY ?? 16);
+const concurrency = Number(process.env.R2_SYNC_CONCURRENCY ?? 6);
+const maxRetries = Number(process.env.R2_SYNC_RETRIES ?? 6);
 
 const types = {
   ".pdf": "application/pdf", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
@@ -84,13 +88,19 @@ if (which === "next-static") {
   }
 }
 
-const manifest = existsSync(manifestFile) ? JSON.parse(readFileSync(manifestFile, "utf8")) : {};
+const manifest = {
+  ...(existsSync(manifestFile) ? JSON.parse(readFileSync(manifestFile, "utf8")) : {}),
+  ...(localManifestFile && existsSync(localManifestFile) ? JSON.parse(readFileSync(localManifestFile, "utf8")) : {}),
+};
 const todo = jobs.filter(job => {
   job.md5 = createHash("md5").update(readFileSync(job.file)).digest("hex");
   return manifest[`${job.bucket}/${job.key}`] !== job.md5;
 });
-console.log(`전체 ${jobs.length}개 중 올릴 것 ${todo.length}개`);
+console.log(`전체 ${jobs.length}개 중 올릴 것 ${todo.length}개 (동시 ${concurrency})`);
 if (dry) process.exit(0);
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const isRateLimit = err => /throttl|rate.?limit|429|10000|971|too many requests/i.test(err);
 
 function put(job) {
   return new Promise(resolve => {
@@ -103,13 +113,42 @@ function put(job) {
   });
 }
 
-let done = 0, failed = 0, index = 0;
-function save() { writeFileSync(manifestFile, JSON.stringify(Object.fromEntries(Object.entries(manifest).sort()), null, 0) + "\n"); }
+let done = 0, failed = 0, index = 0, cooldownUntil = 0;
+function save() {
+  const payload = JSON.stringify(Object.fromEntries(Object.entries(manifest).sort()), null, 0) + "\n";
+  if (localManifestFile) {
+    writeFileSync(localManifestFile, payload);
+    if (!process.env.CI) writeFileSync(manifestFile, payload);
+  } else {
+    writeFileSync(manifestFile, payload);
+  }
+}
+async function putWithBackoff(job) {
+  let result = { ok: false, err: "" };
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const wait = cooldownUntil - Date.now();
+    if (wait > 0) await sleep(wait);
+    result = await put(job);
+    if (result.ok) return result;
+    if (attempt === maxRetries) break;
+    const throttled = isRateLimit(result.err);
+    const delayMs = throttled ? Math.min(90_000, 20_000 * (attempt + 1)) : Math.min(15_000, 2_000 * (attempt + 1));
+    if (throttled) {
+      const nextUntil = Date.now() + delayMs;
+      if (nextUntil > cooldownUntil) {
+        cooldownUntil = nextUntil;
+        console.warn(`R2 API 속도 제한 감지 — ${Math.round(delayMs / 1000)}초 대기 후 재시도 (${done}/${todo.length})`);
+      }
+    } else {
+      await sleep(delayMs);
+    }
+  }
+  return result;
+}
 async function worker() {
   while (index < todo.length) {
     const job = todo[index++];
-    let result = await put(job);
-    if (!result.ok) result = await put(job);
+    const result = await putWithBackoff(job);
     if (result.ok) manifest[`${job.bucket}/${job.key}`] = job.md5;
     else { failed++; console.error(`실패 ${job.bucket}/${job.key}: ${result.err.slice(-300)}`); }
     if (++done % 100 === 0) { save(); console.log(`${done}/${todo.length} (실패 ${failed})`); }

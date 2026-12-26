@@ -78,5 +78,6 @@ supabase/.temp/
 /.r2-shards/
 /.r2-code-data/
 /.r2-next-static.json
+/.r2-manifest-local.json
 /cloudflare/data-groups.json
 /cloudflare/route-info.json
