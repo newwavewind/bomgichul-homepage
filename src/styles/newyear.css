@@ -131,6 +131,11 @@
   border-radius: inherit;
 }
 
+.ny-hero-sky-ext {
+  display: none;
+}
+
+.ny-hero-art-wrap,
 .ny-hero-img,
 .ny-hero-fx {
   position: absolute;
@@ -168,7 +173,8 @@
     );
 }
 
-[data-theme="dark"] .ny-hero-img {
+[data-theme="dark"] .ny-hero-img,
+[data-theme="dark"] .ny-hero-sky-ext {
   filter: brightness(0.76) contrast(1.06) saturate(1.06);
 }
 
@@ -467,55 +473,95 @@
   }
 
   [data-newyear] .noel-hero {
-    min-height: 0;
+    min-height: clamp(470px, 126vw, 540px);
     display: flex;
     flex-direction: column;
+    justify-content: flex-start;
     align-items: stretch;
-    padding: 20px 16px 0;
-    background: linear-gradient(
-      180deg,
-      light-dark(#eaf3ff, #14263a) 0%,
-      light-dark(#fff9ee, #182332) 55%,
-      light-dark(#dff0f8, #16283a) 100%
-    );
+    padding: 58px 16px 240px;
   }
 
   [data-newyear] .noel-copy {
     width: 100%;
     max-width: 100%;
     text-align: left;
-    order: -1;
-    padding-bottom: 14px;
   }
 
   [data-newyear] #platform-home-heading {
+    margin-top: 10px;
     font-size: calc(clamp(25px, 6.8vw, 33px) * var(--reading-font-scale));
-    text-shadow: none;
   }
 
-  [data-newyear] .ny-message {
-    text-shadow: none;
+  [data-newyear] .noel-copy p {
+    margin-top: 10px;
+    font-size: calc(0.92rem * var(--reading-font-scale));
+    line-height: 1.5;
+  }
+
+  [data-newyear] .noel-copy form[role="search"] {
+    margin-top: 14px;
   }
 
   [data-newyear] .ny-hero-stage {
-    position: relative;
-    inset: auto;
-    margin: 2px -16px 0;
-    width: calc(100% + 32px);
-    aspect-ratio: 16 / 9;
-    border-radius: 0 0 14px 14px;
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+
+  [data-newyear] .ny-hero-sky-ext {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 16% 0%;
+  }
+
+  [data-newyear] .ny-hero-art-wrap {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: clamp(270px, 74vw, 330px);
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      rgba(0, 0, 0, 0.55) 14%,
+      black 34%,
+      black 100%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      rgba(0, 0, 0, 0.55) 14%,
+      black 34%,
+      black 100%
+    );
   }
 
   [data-newyear] .ny-hero-img {
-    object-position: center bottom;
+    object-position: 96% bottom;
   }
 
   [data-newyear] .ny-hero-scrim {
-    background: linear-gradient(
-      180deg,
-      light-dark(rgba(255, 249, 238, 0.45), rgba(20, 35, 52, 0.4)) 0%,
-      transparent 22%
-    );
+    background:
+      radial-gradient(
+        ellipse 96% 52% at 50% 34%,
+        rgba(255, 252, 244, 0.84) 0%,
+        rgba(255, 251, 242, 0.54) 60%,
+        rgba(255, 251, 242, 0) 100%
+      );
+  }
+
+  [data-theme="dark"][data-newyear] .ny-hero-scrim {
+    background:
+      radial-gradient(
+        ellipse 98% 54% at 50% 34%,
+        rgba(14, 24, 38, 0.88) 0%,
+        rgba(15, 27, 42, 0.62) 60%,
+        rgba(15, 27, 42, 0) 100%
+      );
   }
 
   .ny-pdf-accent {

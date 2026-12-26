@@ -183,6 +183,7 @@ export function NewYearHeroBackdrop() {
 
   return (
     <div className="ny-hero-stage" aria-hidden="true">
+      {/* Mobile-only real oil-pastel sky & fairy-lights backdrop (reuses cached hero-2027.webp) */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/holiday/newyear/hero-2027.webp"
@@ -190,15 +191,25 @@ export function NewYearHeroBackdrop() {
         width={1344}
         height={756}
         decoding="async"
-        fetchPriority="high"
-        className="ny-hero-img"
+        className="ny-hero-sky-ext"
       />
-      <svg
-        viewBox="0 0 1344 756"
-        preserveAspectRatio="xMaxYMid slice"
-        className="ny-hero-fx"
-        focusable="false"
-      >
+      <div className="ny-hero-art-wrap">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/holiday/newyear/hero-2027.webp"
+          alt=""
+          width={1344}
+          height={756}
+          decoding="async"
+          fetchPriority="high"
+          className="ny-hero-img"
+        />
+        <svg
+          viewBox="0 0 1344 756"
+          preserveAspectRatio="xMaxYMid slice"
+          className="ny-hero-fx"
+          focusable="false"
+        >
         <defs>
           <radialGradient id="ny-hero-sun-halo" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#fff7bf" stopOpacity="0.82" />
@@ -263,7 +274,8 @@ export function NewYearHeroBackdrop() {
           <circle cx="712" cy="196" r="3.5" fill="#59b589" opacity=".62" />
           <circle cx="1138" cy="166" r="4" fill="#f59892" opacity=".68" />
         </g>
-      </svg>
+        </svg>
+      </div>
       <div className="ny-hero-scrim" />
     </div>
   );
