@@ -67,14 +67,19 @@ export async function serveStatic(request: Request, key: string, bucket: R2Bucke
   }
   if (!bucket) return null;
 
-  const object = await bucket.get(key, { range: request.headers, onlyIf: request.headers });
+  // 내용 해시가 든 불변 파일(_next/static·japanese/assets)이 R2 까지 왔다면 브라우저가 실제 본문을 필요로 하는 상황이다.
+  // If-Modified-Since 등으로 빈 304 를 돌려주면 iOS Safari 의 깨진 캐시가 복구되지 않으므로 항상 200 본문을 내준다.
+  const isImmutable = key.startsWith(NEXT_STATIC) || key.startsWith("japanese/assets/");
+  const object = await bucket.get(key, {
+    range: request.headers,
+    onlyIf: isImmutable ? undefined : request.headers,
+  });
   if (!object) return key.startsWith("exam/") || key.startsWith(NEXT_STATIC) ? null : notFound();
 
   const headers = new Headers();
   headers.set("ETag", object.httpEtag);
   headers.set("Accept-Ranges", "bytes");
   // _next/static·japanese/assets 는 내용 해시가 있어 영구 캐시, HTML 엔트리는 브라우저 재검증, 그 외 미디어·PDF·데이터는 엣지 1일 캐시.
-  const isImmutable = key.startsWith(NEXT_STATIC) || key.startsWith("japanese/assets/");
   const isSpaHtml = key === "japanese/index.html";
   headers.set(
     "Cache-Control",

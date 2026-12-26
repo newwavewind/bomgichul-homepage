@@ -66,7 +66,7 @@ function mark(response: Response, cacheState: string): Response {
     /\bs-maxage=/.test(cacheControl) &&
     !/\b(?:no-cache|no-store|private)\b/i.test(cacheControl)
   ) {
-    marked.headers.set("cache-control", "public, max-age=0, must-revalidate");
+    marked.headers.set("cache-control", "public, no-cache, max-age=0, must-revalidate");
   }
   return marked;
 }

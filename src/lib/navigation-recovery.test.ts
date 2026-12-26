@@ -90,11 +90,9 @@ describe("page navigation", () => {
     expect(fine.reload).not.toHaveBeenCalled();
   });
 
-  it("recovers on iOS Safari pageshow bfcache restore and when a broken stylesheet has zero rules", () => {
+  it("recovers on iOS Safari pageshow restore and when a broken stylesheet has zero rules", () => {
     const emptySheet = { ...sheet, sheet: { cssRules: [] } };
     const bfcache = runRecovery([emptySheet]);
-    bfcache.on.pageshow({ persisted: false });
-    expect(bfcache.reload).not.toHaveBeenCalled();
     bfcache.on.pageshow({ persisted: true });
     expect(bfcache.reload).toHaveBeenCalledTimes(1);
 
@@ -104,25 +102,73 @@ describe("page navigation", () => {
     expect(healthy.reload).not.toHaveBeenCalled();
   });
 
-  it("checks on DOMContentLoaded and bypasses Safari HTML cache via fetch reload when href is available", async () => {
+  it("heals missing globals.css in-place by fetching fresh HTML and injecting live CSS links", async () => {
+    vi.useFakeTimers();
     const sessionStorage = session();
     const reload = vi.fn();
-    const fetchMock = vi.fn(() => Promise.resolve({ ok: true }));
+    const appended: Array<{ rel?: string; href?: string; attrs: Record<string, string> }> = [];
+    const removed: object[] = [];
+    const brokenLink = {
+      ...sheet,
+      parentNode: { removeChild: (n: object) => removed.push(n) },
+    };
+    const healthyWebStudy = {
+      tagName: "LINK",
+      rel: "stylesheet",
+      href: "https://www.bomgichul.com/_next/static/css/webstudy.css?dpl=bom-old",
+      sheet: { cssRules: [{ cssText: ".x{}" }] },
+    };
+    let pageMaxWidth = "";
+    vi.stubGlobal("getComputedStyle", () => ({
+      getPropertyValue: (name: string) => (name === "--page-max-width" ? pageMaxWidth : ""),
+    }));
+    const fetchMock = vi.fn(() =>
+      Promise.resolve({
+        ok: true,
+        text: () =>
+          Promise.resolve(
+            '<link rel="stylesheet" href="/_next/static/css/newglobals.css?dpl=bom-new"/>' +
+              '<link rel="stylesheet" href="/_next/static/css/webstudy.css?dpl=bom-new"/>',
+          ),
+      }),
+    );
     vi.stubGlobal("fetch", fetchMock);
     const on: Record<string, (event: object) => void> = {};
+    const docListeners: Record<string, (event: object) => void> = {};
+    const links: object[] = [brokenLink, healthyWebStudy];
     new Function("addEventListener", "document", "location", "sessionStorage", "navigator", stylesheetRecoveryScript)(
       (type: string, listener: (event: object) => void) => { on[type] = listener; },
-      { querySelectorAll: () => [sheet] },
-      { href: "https://www.bomgichul.com/history", reload },
+      {
+        readyState: "complete",
+        visibilityState: "visible",
+        documentElement: {},
+        head: {
+          appendChild: (node: { rel?: string; href?: string; attrs: Record<string, string> }) => {
+            appended.push(node);
+            pageMaxWidth = "1200px";
+          },
+        },
+        createElement: () => ({
+          attrs: {} as Record<string, string>,
+          setAttribute(k: string, v: string) { this.attrs[k] = v; },
+        }),
+        querySelectorAll: () => links.filter((l) => !removed.includes(l)),
+        addEventListener: (type: string, fn: (event: object) => void) => { docListeners[type] = fn; },
+      },
+      { href: "https://www.bomgichul.com/history/exam/simhwa/2026/80/1", reload },
       sessionStorage,
       { onLine: true },
     );
-    on.DOMContentLoaded({});
-    await Promise.resolve();
-    expect(fetchMock).toHaveBeenCalledWith("https://www.bomgichul.com/history", {
-      cache: "reload",
-      credentials: "same-origin",
-    });
-    expect(reload).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 6; i += 1) await Promise.resolve();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain("_bom_r=");
+    expect(removed).toContain(brokenLink);
+    expect(appended.some((l) => l.href?.includes("/_next/static/css/newglobals.css?dpl=bom-new&_cssr="))).toBe(true);
+    // Because in-place healing restored --page-max-width, hard reload is NOT needed!
+    vi.advanceTimersByTime(4000);
+    expect(reload).not.toHaveBeenCalled();
+    // Subsequent visibilitychange sees healthy CSS and does not refetch!
+    docListeners.visibilitychange({});
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

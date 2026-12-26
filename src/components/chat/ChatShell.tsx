@@ -46,7 +46,7 @@ function LightweightChatFab({
       aria-label="채팅 열기"
       aria-busy={busy || undefined}
       title="봄기출 채팅"
-      className="fixed bottom-5 right-5 z-[60] flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#3b63f6] to-[#6366f1] text-white shadow-[0_12px_28px_-6px_rgba(59,99,246,0.52)] transition-transform duration-150 hover:-translate-y-0.5 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b63f6]"
+      className="web-chat-launcher fixed bottom-5 right-5 z-[60] flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#3b63f6] to-[#6366f1] text-white shadow-[0_12px_28px_-6px_rgba(59,99,246,0.52)] transition-transform duration-150 hover:-translate-y-0.5 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b63f6]"
     >
       <svg
         width="24"

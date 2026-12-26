@@ -390,9 +390,10 @@ async function handle(request: Request, env: Env, ctx: Ctx): Promise<Response> {
 /** 엣지 캐시를 거쳐 처리한다(cloudflare/edge-cache.ts). */
 async function handleWithEdgeCache(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   // 앞단 Worker(cloudflare/front.ts)가 이미 엣지 캐시를 맡았으면 여기서는 다시 캐시하지 않는다.
-  if (env.EDGE_CACHE === "off" || request.headers.has(FRONT_HEADER) || !requestUsesEdgeCache(request)) {
+  const fromFront = request.headers.has(FRONT_HEADER);
+  if (env.EDGE_CACHE === "off" || fromFront || !requestUsesEdgeCache(request)) {
     const response = await handle(request, env, ctx);
-    return mark(response, "BYPASS");
+    return mark(response, "BYPASS", fromFront);
   }
   const cache = (caches as unknown as { default: Cache }).default;
   const key = await edgeCacheKey(request, env.CF_VERSION_METADATA?.id ?? "dev");
@@ -414,21 +415,25 @@ async function handleWithEdgeCache(request: Request, env: Env, ctx: Ctx): Promis
   return mark(response, "MISS");
 }
 
-function mark(response: Response, cacheState: string): Response {
+function mark(response: Response, cacheState: string, fromFront = false): Response {
   // 전환 뒤 어느 쪽이 응답했는지 확인용(정적 자산은 _headers 가 같은 머리를 단다).
   const marked = new Response(response.body, response);
   marked.headers.set("X-Bomgichul-Origin", "cloudflare");
   marked.headers.set("X-Bomgichul-Cache", cacheState);
   // Next 내부 머리(미들웨어가 넘긴 쿠키 사본). Vercel 은 밖으로 내지 않는다.
   marked.headers.delete("x-middleware-set-cookie");
-  const contentType = marked.headers.get("content-type") ?? "";
-  const cacheControl = marked.headers.get("cache-control") ?? "";
-  if (
-    contentType.includes("text/html") &&
-    /\bs-maxage=/.test(cacheControl) &&
-    !/\b(?:no-cache|no-store|private)\b/i.test(cacheControl)
-  ) {
-    marked.headers.set("cache-control", "public, max-age=0, must-revalidate");
+  // 앞단 Worker(front.ts)가 부른 요청이면 s-maxage 를 그대로 넘겨 앞단 엣지 캐시·KV 에 저장되게 한다.
+  // 직접 본체로 들어온 브라우저 요청일 때만 브라우저 캐시 재검증 머리로 바꾼다.
+  if (!fromFront) {
+    const contentType = marked.headers.get("content-type") ?? "";
+    const cacheControl = marked.headers.get("cache-control") ?? "";
+    if (
+      contentType.includes("text/html") &&
+      /\bs-maxage=/.test(cacheControl) &&
+      !/\b(?:no-cache|no-store|private)\b/i.test(cacheControl)
+    ) {
+      marked.headers.set("cache-control", "public, no-cache, max-age=0, must-revalidate");
+    }
   }
   return marked;
 }

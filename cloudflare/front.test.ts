@@ -128,11 +128,11 @@ describe("앞단 지역 캐시와 전역 페이지 사본", () => {
       }),
     );
     const first = await front.fetch(request(), env, ctx);
-    expect(first.headers.get("cache-control")).toBe("public, max-age=0, must-revalidate");
+    expect(first.headers.get("cache-control")).toBe("public, no-cache, max-age=0, must-revalidate");
     await finish();
     const cached = await front.fetch(request(), env, ctx);
     expect(cached.headers.get("x-bomgichul-cache")).toBe("HIT");
-    expect(cached.headers.get("cache-control")).toBe("public, max-age=0, must-revalidate");
+    expect(cached.headers.get("cache-control")).toBe("public, no-cache, max-age=0, must-revalidate");
   });
 });
 
@@ -145,13 +145,18 @@ describe("지난 배포의 정적 파일", () => {
     } : null),
   });
 
-  it("지금 배포에 없는 옛 CSS 를 R2 에서 찾아 오래 보관하게 내준다", async () => {
+  it("지금 배포에 없는 옛 CSS 를 R2 에서 찾아 오래 보관하게 내준다(If-Modified-Since 에도 200 본문 반환)", async () => {
     const { env, ctx } = setup();
-    const response = await front.fetch(asset("/_next/static/css/old.css?dpl=bom-1"), { ...env, STATIC_BUCKET: bucket({ "_next/static/css/old.css": "body{}" }) }, ctx);
+    const store = bucket({ "_next/static/css/old.css": "body{}" });
+    const req = new Request("https://www.bomgichul.com/_next/static/css/old.css?dpl=bom-1", {
+      headers: { "If-Modified-Since": "Sat, 26 Dec 2026 02:00:00 GMT" },
+    });
+    const response = await front.fetch(req, { ...env, STATIC_BUCKET: store }, ctx);
     expect(response.status).toBe(200);
     expect(await response.text()).toBe("body{}");
     expect(response.headers.get("content-type")).toBe("text/css");
     expect(response.headers.get("cache-control")).toContain("immutable");
+    expect(store.get).toHaveBeenCalledWith("_next/static/css/old.css", expect.objectContaining({ onlyIf: undefined }));
     expect(env.BACKEND.fetch).not.toHaveBeenCalled();
   });
 
@@ -196,7 +201,7 @@ describe("지난 배포의 정적 파일", () => {
 
     const rootRes = await run("/japanese");
     expect(rootRes.status).toBe(200);
-    expect(rootRes.headers.get("cache-control")).toBe("public, max-age=0, must-revalidate");
+    expect(rootRes.headers.get("cache-control")).toBe("public, no-cache, max-age=0, must-revalidate");
     expect(await rootRes.text()).toContain("일본어 마스터");
 
     const slashRes = await run("/japanese/");
