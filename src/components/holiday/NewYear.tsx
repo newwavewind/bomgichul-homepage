@@ -121,7 +121,9 @@ export function NewYearTrim() {
       <div className="ny-trim-center">
         <div className="ny-trim-title-row">
           <span className="ny-trim-spark" aria-hidden="true">✦</span>
-          <span className="ny-greeting" aria-hidden="true">Happy New Year 2027</span>
+          <span className="ny-greeting" aria-hidden="true">
+            Happy New Year <em className="ny-greeting-year">2027</em>
+          </span>
           <span className="ny-trim-spark ny-trim-spark-b" aria-hidden="true">✦</span>
         </div>
         <span className="ny-trim-sub">2027년, 합격의 봄을 함께 열어요</span>

@@ -45,7 +45,7 @@
   position: absolute;
   top: -2px;
   left: -4px;
-  width: min(33vw, 390px);
+  width: min(34vw, 440px);
   transform-origin: 0% 0%;
 }
 
@@ -101,18 +101,16 @@
 }
 
 .ny-greeting {
-  font: 700 clamp(22px, 2.3vw, 31px) / 1 var(--font-caveat), cursive;
+  display: inline-block;
+  font: 700 clamp(22px, 2.3vw, 31px) / 1.05 var(--font-caveat), cursive;
   letter-spacing: 0.01em;
-  background: linear-gradient(
-    95deg,
-    light-dark(#265ca8, #8ec5ff) 0%,
-    light-dark(#d94635, #ff9682) 55%,
-    light-dark(#cf8516, #ffe078) 100%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: light-dark(#245aa8, #92c8ff);
   transform: rotate(-1.5deg);
+}
+
+.ny-greeting-year {
+  font-style: normal;
+  color: light-dark(#dc4534, #ff947e);
 }
 
 .ny-trim-sub {
@@ -217,7 +215,7 @@
     padding-top: clamp(14px, 2.2vw, 28px);
     background-image: radial-gradient(
       circle at 12% 4%,
-      light-dark(rgba(233, 243, 255, 0.65), rgba(24, 48, 76, 0.24)) 0%,
+      light-dark(rgba(233, 243, 255, 0.55), rgba(24, 48, 76, 0.22)) 0%,
       transparent 42%
     );
   }
