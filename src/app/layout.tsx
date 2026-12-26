@@ -4,7 +4,9 @@ import type { Metadata, Viewport } from "next";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { Outfit, Caveat } from "next/font/google";
 import { ChristmasSeason, ChristmasTrim, ChristmasFooter } from "@/components/holiday/Christmas";
+import { NewYearSeason, NewYearTrim, NewYearFooter } from "@/components/holiday/NewYear";
 import "@/styles/christmas.css";
+import "@/styles/newyear.css";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { ChatShell } from "@/components/chat/ChatShell";
@@ -196,6 +198,10 @@ export default function RootLayout({
         <script id="bom-winter-layout" dangerouslySetInnerHTML={{ __html:
           'if (/^12-2[45]$/.test(new Date(Date.now()+32400000).toISOString().slice(5,10))) document.documentElement.setAttribute("data-winter","")',
         }} />
+        {/* Reserve space before hydration during KST Dec 26 - Jan 15 for NewYearSeason. */}
+        <script id="bom-newyear-layout" dangerouslySetInnerHTML={{ __html:
+          'if (/^(12-(2[6-9]|3[01])|01-(0[1-9]|1[0-5]))$/.test(new Date(Date.now()+32400000).toISOString().slice(5,10))) document.documentElement.setAttribute("data-newyear","")',
+        }} />
       </head>
       <body className="flex min-h-full flex-col bg-paper text-ink">
         <script
@@ -205,11 +211,15 @@ export default function RootLayout({
           }}
         />
         <ChristmasSeason>
-          <Header />
-          <ChristmasTrim />
-          <main className="flex-1">{children}</main>
-          <ChristmasFooter />
-          <Footer />
+          <NewYearSeason>
+            <Header />
+            <ChristmasTrim />
+            <NewYearTrim />
+            <main className="flex-1">{children}</main>
+            <ChristmasFooter />
+            <NewYearFooter />
+            <Footer />
+          </NewYearSeason>
         </ChristmasSeason>
         <ChatShell />
         <VisitTracker /><WebStudyTracker />

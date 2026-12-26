@@ -1,6 +1,7 @@
 "use client";
 
 import { ChristmasCharm } from "@/components/holiday/Christmas";
+import { NewYearCharm } from "@/components/holiday/NewYear";
 import { englishStudyLinks } from "@/components/english/EnglishStudyLinks";
 import { historyLibraryLinks } from "@/components/history/library/HistoryLibraryLinks";
 import { HubFavoriteToggle } from "@/components/study/HubFavoriteToggle";
@@ -194,7 +195,7 @@ export function HomeExamSelection({ exams }: { exams: readonly HomeExamCard[] })
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-display text-[13px] font-semibold tracking-[0.04em] text-fog">
-                      <ChristmasCharm index={index} />{exam.eyebrow}
+                      <ChristmasCharm index={index} /><NewYearCharm index={index} />{exam.eyebrow}
                     </p>
                     <h2 className="mt-2 break-keep font-display text-[clamp(26px,7.2vw,34px)] font-semibold tracking-tight text-ink md:text-[40px]">
                       {exam.title}

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
+import { NewYearPdfAccent } from "@/components/holiday/NewYear";
 import {
   PAST_EXAM_SCOPE_OPTIONS,
   PAST_EXAM_YEAR_OPTIONS,
@@ -152,6 +153,7 @@ export function PastExamPdfSearch() {
       className="mx-auto mb-10 max-w-5xl scroll-mt-24 rounded-[28px] border-[1.5px] border-carbon/15 bg-gradient-to-br from-[color:light-dark(#f7fbff,var(--color-paper))] to-[color:light-dark(#eef5ff,color-mix(in_srgb,var(--color-paper)_90%,#eef5ff))]/70 p-5 dark:from-surface dark:to-paper shadow-[var(--shadow-card)] md:p-8"
       aria-label="기출 문제·정답 PDF"
     >
+      <NewYearPdfAccent />
       <div className="max-w-2xl">
         <p className="font-display text-[13px] font-semibold tracking-[0.05em] text-[color:light-dark(#0A84FF,var(--color-carbon))] dark:text-carbon">
           기출 원본 PDF
