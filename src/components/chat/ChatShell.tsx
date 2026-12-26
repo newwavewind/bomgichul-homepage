@@ -46,22 +46,9 @@ function LightweightChatFab({
       aria-label="채팅 열기"
       aria-busy={busy || undefined}
       title="봄기출 채팅"
-      className="web-chat-launcher fixed bottom-5 right-5 z-[60] flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#3b63f6] to-[#6366f1] text-white shadow-[0_12px_28px_-6px_rgba(59,99,246,0.52)] transition-transform duration-150 hover:-translate-y-0.5 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b63f6]"
+      className="web-chat-launcher fixed bottom-5 right-5 z-[60] flex h-14 w-14 items-center justify-center rounded-full border-[1.5px] border-carbon bg-paper text-2xl shadow-[0_10px_28px_-8px_rgba(29,78,216,0.28)] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:shadow-[0_14px_32px_-8px_rgba(29,78,216,0.38)] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-carbon"
     >
-      <svg
-        width="24"
-        height="24"
-        viewBox="0 0 20 20"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.65"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M16.5 9.5a6.5 6.5 0 0 1-6.5 6.5H6.5L3 18v-5.2A6.5 6.5 0 1 1 16.5 9.5Z" />
-        <path d="M7 8.3h6M7 11.2h4" />
-      </svg>
+      💬
       {unreadTotal > 0 ? (
         <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#ef4444] px-1 font-display text-[10px] font-bold text-white shadow-sm">
           {unreadTotal > 9 ? "9+" : unreadTotal}
