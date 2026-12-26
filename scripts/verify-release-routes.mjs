@@ -16,7 +16,7 @@ for(const route of required)if(!paths[route])throw Error(`Release route missing:
 
 const studyTraceOwners = [
   [/\/data\/history-source-previews\.json\.gz$/, ['/api/exam-sources/route']],
-  [/\/data\/history-library\/catalogue\.json\.gz$/, ['/history/library/page']],
+  [/\/data\/history-library\/catalogue\.json\.gz$/, ['/history/library/page', '/api/pc-access/history-library/route']],
   [/\/data\/history-library\/records\.json\.gz$/, ['/history/library/page', '/api/pc-access/history-library/route']],
   [/\/data\/history-library\/media\/[^/]+$/, ['/api/pc-access/history-figures/[file]/route']],
   [/\/data\/pc-pro-study\/[^/]+\.json\.gz$/, ['/api/pc-access/study/route']],

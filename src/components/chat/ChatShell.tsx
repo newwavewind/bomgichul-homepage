@@ -109,10 +109,10 @@ export function ChatShell() {
     };
   }, []);
 
-  // 로그인 회원은 초기 페인트가 끝난 유휴 시점(4초 뒤)에 ChatWidget을 마운트해 전역 수신 토스트를 유지한다.
+  // 로그인 회원은 초기 페인트가 끝난 유휴 시점(1.5초 뒤)에 ChatWidget을 마운트해 전역 수신 알림과 접속 중 표시를 유지한다.
   useEffect(() => {
     if (mounted || state.status !== "user") return;
-    const timer = window.setTimeout(() => setMounted(true), 4000);
+    const timer = window.setTimeout(() => setMounted(true), 1500);
     return () => window.clearTimeout(timer);
   }, [mounted, state.status]);
 

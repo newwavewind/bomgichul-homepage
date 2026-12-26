@@ -4432,7 +4432,7 @@ export function ChatWidget({
   }, [searchQuery, view]);
 
   useEffect(() => {
-    if ((!open && !isFullscreen) || !isSupabaseConfigured()) return;
+    if (!isSupabaseConfigured()) return;
     const supabase = createClient();
     let channel: RealtimeChannel | null = null;
 
@@ -4486,7 +4486,7 @@ export function ChatWidget({
       document.removeEventListener("visibilitychange", onVisibility);
       disconnect();
     };
-  }, [isFullscreen, open, user]);
+  }, [user.avatar_url, user.id, user.nickname]);
 
   // Active thread Realtime: single-row append + real-time KakaoTalk read receipts (same channel, $0 extra connections)
   const activeConversationId = activeConversation?.id ?? null;
