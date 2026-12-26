@@ -183,13 +183,13 @@ export function NewYearHeroBackdrop() {
 
   return (
     <div className="ny-hero-stage" aria-hidden="true">
-      {/* Mobile-only real oil-pastel sky & fairy-lights backdrop (reuses cached hero-2027.webp) */}
+      {/* Mobile-only pure oil-pastel sky & fairy-lights backdrop (strictly no sun/shop) */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/holiday/newyear/hero-2027.webp"
+        src="/holiday/newyear/hero-sky-2027.webp"
         alt=""
-        width={1344}
-        height={756}
+        width={660}
+        height={440}
         decoding="async"
         className="ny-hero-sky-ext"
       />
