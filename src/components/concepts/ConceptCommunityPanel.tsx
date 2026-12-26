@@ -1,14 +1,32 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { Textarea } from "@/components/ui/Input";
 import { PrimaryButton, OutlineButton } from "@/components/ui/Button";
-import { ConceptCommunityEditor } from "@/components/concepts/ConceptCommunityEditor";
 import { fetchMe, useMe, requestRevalidate } from "@/lib/client-session";
+
+const ConceptCommunityEditor = dynamic(
+  () =>
+    import("@/components/concepts/ConceptCommunityEditor").then(
+      (mod) => mod.ConceptCommunityEditor
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        className="min-h-[7.5rem] rounded-xl border border-mist bg-paper/70 px-3.5 py-3 font-display text-body-sm text-fog"
+        aria-hidden
+      >
+        편집기를 불러오는 중…
+      </div>
+    ),
+  }
+);
 import type { ConceptCommunityComment, ConceptCommunityPost } from "@/types/database";
 import { formatKstDateTimeShort } from "@/lib/datetime";
 import { sanitizeConceptCommunityHtml } from "@/lib/concept-community-html";

@@ -9,6 +9,12 @@ import {
 } from "@/lib/pattern-books/catalog";
 import { buildPageMetadata } from "@/lib/seo";
 
+export const revalidate = 86400;
+
+export function generateStaticParams() {
+  return [...new Set(patternBookCatalog.map((book) => book.site))].map((site) => ({ site }));
+}
+
 /**
  * 시험마다 제목·canonical 을 따로 단다. 예전에는 모든 시험이 「과목별 패턴 기본서」 한 제목에
  * canonical 이 없어 /pattern-books/police 와 /pattern-books/firefighter 가 검색에서 구별되지 않았다(12-10 검수).

@@ -157,7 +157,17 @@ export function ChatShell() {
   }, [state]);
 
   if (pathname === "/chat" || pathname?.startsWith("/chat/")) return null;
-  if (state.status === "pending") return <LightweightChatFab busy />;
+  if (state.status === "pending") {
+    return (
+      <LightweightChatFab
+        onClick={() => {
+          setMounted(true);
+          setForceOpen(true);
+          setOpenNonce((n) => n + 1);
+        }}
+      />
+    );
+  }
 
   if (!mounted) {
     return (

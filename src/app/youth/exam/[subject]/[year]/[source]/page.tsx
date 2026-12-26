@@ -5,7 +5,7 @@ import {
   TrackExamSessionPage,
   trackExamSessionMetadata,
   trackSessionStaticParams,
-} from "@/lib/exam-track/pages";
+} from "@/lib/exam-track/exam-pages";
 
 const api = {
   getSubject: getYouthSubject,

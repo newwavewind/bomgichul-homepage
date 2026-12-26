@@ -1,3 +1,4 @@
+import "@/styles/exam-explanation.css";
 import { ChristmasCharm } from "@/components/holiday/Christmas";
 import type { PcQuestionAccess } from "@/lib/pc-access/study-features";
 import { CitedText } from "@/components/exam/CitedText";

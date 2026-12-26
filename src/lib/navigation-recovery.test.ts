@@ -161,9 +161,10 @@ describe("page navigation", () => {
     );
     for (let i = 0; i < 6; i += 1) await Promise.resolve();
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain("_bom_r=");
+    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toBe("https://www.bomgichul.com/history/exam/simhwa/2026/80/1");
     expect(removed).toContain(brokenLink);
     expect(appended.some((l) => l.href?.includes("/_next/static/css/newglobals.css?dpl=bom-new&_cssr="))).toBe(true);
+    expect(appended.some((l) => l.href?.includes("webstudy.css"))).toBe(false);
     // Because in-place healing restored --page-max-width, hard reload is NOT needed!
     vi.advanceTimersByTime(4000);
     expect(reload).not.toHaveBeenCalled();

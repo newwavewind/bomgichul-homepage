@@ -86,7 +86,7 @@ export async function serveStatic(request: Request, key: string, bucket: R2Bucke
     isImmutable
       ? IMMUTABLE
       : isSpaHtml
-        ? "public, max-age=0, s-maxage=300, must-revalidate"
+        ? "public, max-age=0, s-maxage=86400, must-revalidate"
         : "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
   );
   headers.set("X-Content-Type-Options", "nosniff");

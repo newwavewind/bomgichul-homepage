@@ -55,18 +55,31 @@ export function DailyQuestionStem({
 
   if (boxLines.length === 0) {
     return (
-      <Heading className="mt-3 whitespace-pre-line text-[1.0625rem] font-semibold leading-7 text-ink">
+      <Heading className="mt-3 whitespace-pre-line break-keep [overflow-wrap:break-word] text-[1.0625rem] font-semibold leading-7 text-ink">
         {renderUnderlinedText(cleanStem, underlines)}
       </Heading>
     );
   }
 
   const groups = toBoxGroups(boxLines);
+  const lineOffsets: number[][] = [];
   let lineCursor = intro.length;
+  for (const group of groups) {
+    const offsets: number[] = [];
+    for (const line of group.lines) {
+      const trimmed = line.trim();
+      const offset = underlines?.length
+        ? cleanStem.indexOf(trimmed, lineCursor)
+        : -1;
+      offsets.push(offset);
+      if (offset >= 0) lineCursor = offset + trimmed.length;
+    }
+    lineOffsets.push(offsets);
+  }
 
   return (
     <>
-      <Heading className="mt-3 whitespace-pre-line text-[1.0625rem] font-semibold leading-7 text-ink">
+      <Heading className="mt-3 whitespace-pre-line break-keep [overflow-wrap:break-word] text-[1.0625rem] font-semibold leading-7 text-ink">
         {renderUnderlinedText(intro, underlines)}
       </Heading>
       {given ? (
@@ -87,16 +100,13 @@ export function DailyQuestionStem({
               const trimmed = line.trim();
               const match = trimmed.match(/^([ㄱ-ㅎ]\.)\s*(.*)$/);
               const sub = trimmed.startsWith("-") || /^[가-힣]\.\s/.test(trimmed);
-              const offset = underlines?.length
-                ? cleanStem.indexOf(trimmed, lineCursor)
-                : -1;
-              if (offset >= 0) lineCursor = offset + trimmed.length;
+              const offset = lineOffsets[groupIndex]?.[index] ?? -1;
               const body =
                 offset >= 0
                   ? renderUnderlinedText(trimmed, underlines, offset)
                   : trimmed;
               return match ? (
-                <p key={index} className="flex gap-2 text-[1.0625rem] leading-7 text-ink">
+                <p key={index} className="flex gap-2 break-keep [overflow-wrap:break-word] text-[1.0625rem] leading-7 text-ink">
                   <span className="shrink-0 font-semibold">{match[1]}</span>
                   <span>
                     {offset >= 0
@@ -111,7 +121,7 @@ export function DailyQuestionStem({
               ) : (
                 <p
                   key={index}
-                  className={`whitespace-pre-line text-[1.0625rem] leading-7 text-ink${sub ? " pl-4" : ""}`}
+                  className={`whitespace-pre-line break-keep [overflow-wrap:break-word] text-[1.0625rem] leading-7 text-ink${sub ? " pl-4" : ""}`}
                 >
                   {body}
                 </p>

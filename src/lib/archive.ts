@@ -1,4 +1,5 @@
-import { createClient } from "@/lib/supabase/server";
+import { cache } from "react";
+import { createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { POSTS_PER_PAGE } from "@/lib/constants";
 import type { SortOption } from "@/lib/constants";
@@ -28,6 +29,10 @@ interface GetArchiveOptions {
   scope?: CommunityScope;
 }
 
+function sanitizeOrSearch(raw: string): string {
+  return raw.trim().replace(/[(),.]/g, " ").replace(/\s+/g, " ").trim();
+}
+
 export async function getArchivePosts({
   page = 1,
   search = "",
@@ -43,7 +48,7 @@ export async function getArchivePosts({
     return emptyPaginated(page);
   }
 
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const from = (page - 1) * POSTS_PER_PAGE;
   const to = from + POSTS_PER_PAGE - 1;
 
@@ -94,8 +99,9 @@ export async function getArchivePosts({
     query = query.ilike("title", `%${trackOpt.titleMatch}%`);
   }
 
-  if (search.trim()) {
-    query = query.or(`title.ilike.%${search}%,content.ilike.%${search}%`);
+  const safeSearch = sanitizeOrSearch(search);
+  if (safeSearch) {
+    query = query.or(`title.ilike.%${safeSearch}%,content.ilike.%${safeSearch}%`);
   }
 
   if (sort === "popular") {
@@ -138,17 +144,17 @@ export async function getArchivePosts({
   };
 }
 
-export async function getArchivePost(id: string): Promise<Post | null> {
+export const getArchivePost = cache(async (id: string): Promise<Post | null> => {
   if (!isSupabaseConfigured()) return null;
 
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .from("posts")
     .select("*, profiles:profiles!posts_author_id_fkey(nickname, avatar_url), post_attachments(*)")
     .eq("id", id)
     .eq("category", "resource")
-    .single();
+    .maybeSingle();
 
-  if (error) return null;
+  if (error || !data) return null;
   return data as Post;
-}
+});

@@ -6,6 +6,7 @@ import { hasNativeEnterAction } from "@/lib/question-shortcuts";
 import type { WordDetail, WordRow } from "@/lib/english-study-types";
 import { EnglishWordbookRank, type RankAccess } from "./EnglishWordbookRank";
 import { fetchEnglishStudy, isStudyShortcut, speakStudyEnglish, toggleStudyId, useStudyProgress } from "./english-study-client";
+import { useMe } from "@/lib/client-session";
 import { randomId } from "@/lib/random-id";
 
 const initialProgress = { known: [] as string[], wrong: [] as string[] };
@@ -155,7 +156,10 @@ function WordQuizCard({ row, index, direction, words, combo, answer, headingRef,
   </div>;
 }
 
-export function EnglishWordbook({ rankAccess }: { rankAccess: RankAccess }) {
+export function EnglishWordbook({ rankAccess: rankAccessProp }: { rankAccess?: RankAccess }) {
+  const me = useMe();
+  const rankAccess: RankAccess =
+    rankAccessProp ?? (me.user?.usernameSet ? "ready" : me.user ? "profile" : "login");
   const [progress, save] = useStudyProgress("bom-english-wordbook-v1", initialProgress);
   const [catalogue, setCatalogue] = useState<WordRow[]>();
   const [failed, setFailed] = useState(false);

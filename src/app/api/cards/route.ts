@@ -68,17 +68,30 @@ export async function POST(req:Request){
   const card=exhibit && cards.find(c=>c.key===exhibit.card_key);
   const memory=card && Object.hasOwn(study,exhibit.app)
     ? study[exhibit.app as keyof typeof study][Number(card.no)-1] : undefined;
-  const liked=uid&&entries.length?must(await hearts().select("post_id").eq("user_id",uid).in("post_id",entries.map(e=>e.id)))||[]:[];
-  const thread=id&&entries.length?must(await comments().select("user_id,id,parent_id,body,created_at").eq("post_id",id).eq("hidden",false).order("created_at"))||[]:[];
-  const users=[...new Set([...entries,...thread].map(e=>e.user_id))];
-  const people=users.length?must(await db.from("profiles").select("id,nickname").in("id",users))||[]:[];
-  const author=(v:string)=>({name:people.find(p=>p.id===v)?.nickname||"봄기출 회원",mine:uid===v});
-  return reply(req,{more:list.length>18,posts:entries.map(p=>({
-    id:p.id,key:p.card_key,app:p.app,memory,views:p.view_count??null,likes:p.likes,replies:p.replies,liked:liked.some(l=>l.post_id===p.id),
-    time:p.created_at,...author(p.user_id)
-  })),comments:thread.filter(c=>!excluded.has(c.user_id)).map(c=>({
-    id:c.id,parent:c.parent_id,body:c.body,time:c.created_at,...author(c.user_id)
-  }))});
+  const [liked, thread] = await Promise.all([
+    uid && entries.length
+      ? hearts().select("post_id").eq("user_id", uid).in("post_id", entries.map(e => e.id)).then(must)
+      : Promise.resolve([]),
+    id && entries.length
+      ? comments().select("user_id,id,parent_id,body,created_at").eq("post_id", id).eq("hidden", false).order("created_at").limit(300).then(must)
+      : Promise.resolve([]),
+  ]);
+  const likedSet = new Set((liked || []).map(l => l.post_id));
+  const safeThread = thread || [];
+  const users = [...new Set([...entries, ...safeThread].map(e => e.user_id))];
+  const people = users.length ? must(await db.from("profiles").select("id,nickname").in("id", users)) || [] : [];
+  const peopleById = new Map(people.map(p => [p.id, p.nickname]));
+  const author = (v: string) => ({ name: peopleById.get(v) || "봄기출 회원", mine: uid === v });
+  return reply(req, {
+    more: list.length > 18,
+    posts: entries.map(p => ({
+      id: p.id, key: p.card_key, app: p.app, memory, views: p.view_count ?? null, likes: p.likes, replies: p.replies, liked: likedSet.has(p.id),
+      time: p.created_at, ...author(p.user_id),
+    })),
+    comments: safeThread.filter(c => !excluded.has(c.user_id)).map(c => ({
+      id: c.id, parent: c.parent_id, body: c.body, time: c.created_at, ...author(c.user_id),
+    })),
+  });
  }
  if(!uid||!uuid(id))return fail("전시 번호를 확인해 주세요.");
  const target=b.kind==="comment"?comments():posts();

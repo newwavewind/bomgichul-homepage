@@ -4,7 +4,7 @@ import { getMullyuSubject, getMullyuConcept, getMullyuExam, getMullyuExamSession
 import {
   TrackExamDetailPage,
   trackExamDetailMetadata,
-} from "@/lib/exam-track/pages";
+} from "@/lib/exam-track/exam-pages";
 
 const api = {
   getSubject: getMullyuSubject,

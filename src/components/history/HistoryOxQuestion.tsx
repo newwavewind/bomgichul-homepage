@@ -161,7 +161,7 @@ function ChoiceRow({
         <span className="mt-0.5 inline-grid size-6 shrink-0 place-items-center rounded-full border border-carbon/30 bg-snow font-display text-[12px] font-semibold text-ink">
           {item.key}
         </span>
-        <p className="min-w-0 flex-1 font-system text-[15px] leading-[1.65] text-ink">
+        <p className="min-w-0 flex-1 break-keep [overflow-wrap:break-word] font-system text-[15px] leading-[1.65] text-ink">
           {item.text}
         </p>
         <span className="flex shrink-0 gap-1.5">
@@ -216,7 +216,10 @@ function OxButton({
   graded: boolean;
   onClick: () => void;
 }) {
-  const tone = verdict === "O" ? "ios-blue" : "coral";
+  const hoverTone =
+    verdict === "O"
+      ? "hover:border-ios-blue hover:text-ios-blue"
+      : "hover:border-coral hover:text-coral";
   // 채점 뒤에는 「내가 고른 것」과 「정답」이 한눈에 갈려야 한다.
   const style = picked
     ? verdict === "O"
@@ -226,7 +229,7 @@ function OxButton({
       ? verdict === "O"
         ? "border-ios-blue bg-ios-blue/12 text-ios-blue"
         : "border-coral bg-coral/12 text-coral"
-      : `border-mist bg-paper text-fog ${graded ? "" : `hover:border-${tone} hover:text-${tone}`}`;
+      : `border-mist bg-paper text-fog ${graded ? "" : hoverTone}`;
 
   return (
     <button

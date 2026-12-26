@@ -101,14 +101,24 @@ export function TrackLearningTools({
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, ExamAnswerState>>({});
-  const [personalDataLoaded, setPersonalDataLoaded] = useState(false);
+  const [loadedPersonalKey, setLoadedPersonalKey] = useState<string | null>(null);
   const [selectedMockSession, setSelectedMockSession] = useState<string>("");
   const [mockHistory, setMockHistory] = useState<MockHistoryEntry[]>([]);
   const [sessionPool, setSessionPool] = useState<{ mode: Mode; exams: ExamTrackExam[] } | null>(null);
   const allExams = useMemo(() => initialExams ?? fetchedExams ?? [], [fetchedExams, initialExams]);
+  const prefix = `${scope}:${subjectId}:`;
+  const personalKey = userId ? `${userId}:${prefix}` : null;
+  const personalDataLoaded = Boolean(personalKey) && loadedPersonalKey === personalKey;
+  const activeAttempts = useMemo(
+    () => (personalDataLoaded ? attempts : []),
+    [attempts, personalDataLoaded],
+  );
+  const activeBookmarks = useMemo(
+    () => (personalDataLoaded ? bookmarks : []),
+    [bookmarks, personalDataLoaded],
+  );
   const canLoadPersonalData = Boolean(userId) && isSupabaseConfigured();
   const loading = Boolean(mode) && (examsLoading || (canLoadPersonalData && mode !== "random" && mode !== "mock" && !personalDataLoaded));
-  const prefix = `${scope}:${subjectId}:`;
   const mockHistoryKey = `bom:track-mock-history:${scope}:${subjectId}`;
   const loginHref = `/login?next=${encodeURIComponent(`${basePath}/exam/${subjectId}`)}`;
 
@@ -162,23 +172,31 @@ export function TrackLearningTools({
 
   // 개인 풀이/북마크 기록도 학습 도구 모드를 실제로 열었을 때만 조회한다(초기 진입 쿼리 절감).
   useEffect(() => {
-    if (!mode || pending || !userId || !canLoadPersonalData || personalDataLoaded) return;
+    if (!mode || pending || !userId || !personalKey || !canLoadPersonalData || personalDataLoaded) return;
     let active = true;
     const supabase = createClient();
     void Promise.all([
-      supabase.from("question_attempts").select("subject,year,question_no,result").eq("user_id", userId).like("subject", `${prefix}%`),
-      supabase.from("question_bookmarks").select("subject,year,question_no").eq("user_id", userId).like("subject", `${prefix}%`),
-    ]).then(([{ data: attemptRows }, { data: bookmarkRows }]) => {
-      if (!active) return;
-      setAttempts((attemptRows ?? []) as Attempt[]);
-      setBookmarks((bookmarkRows ?? []) as Bookmark[]);
-      setPersonalDataLoaded(true);
-    });
+      supabase.from("question_attempts").select("subject,year,question_no,result").eq("user_id", userId).like("subject", `${prefix}%`).limit(5000),
+      supabase.from("question_bookmarks").select("subject,year,question_no").eq("user_id", userId).like("subject", `${prefix}%`).limit(5000),
+    ])
+      .then(([attemptRes, bookmarkRes]) => {
+        if (!active) return;
+        setAttempts(attemptRes.error ? [] : ((attemptRes.data ?? []) as Attempt[]));
+        setBookmarks(bookmarkRes.error ? [] : ((bookmarkRes.data ?? []) as Bookmark[]));
+        setLoadedPersonalKey(personalKey);
+      })
+      .catch(() => {
+        if (active) {
+          setAttempts([]);
+          setBookmarks([]);
+          setLoadedPersonalKey(personalKey);
+        }
+      });
     return () => { active = false; };
-  }, [canLoadPersonalData, mode, pending, personalDataLoaded, prefix, userId]);
+  }, [canLoadPersonalData, mode, pending, personalDataLoaded, personalKey, prefix, userId]);
 
-  const attemptMap = useMemo(() => new Map(attempts.map((row) => [rowKey(row), row.result])), [attempts]);
-  const bookmarkSet = useMemo(() => new Set(bookmarks.map(rowKey)), [bookmarks]);
+  const attemptMap = useMemo(() => new Map(activeAttempts.map((row) => [rowKey(row), row.result])), [activeAttempts]);
+  const bookmarkSet = useMemo(() => new Set(activeBookmarks.map(rowKey)), [activeBookmarks]);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
 
   const objectiveExams = useMemo(
@@ -260,10 +278,11 @@ export function TrackLearningTools({
     if (!userId || !isSupabaseConfigured()) return;
     const subject = storageSubject(scope, subjectId, exam.sourceCode);
     const supabase = createClient();
-    await supabase.from("question_attempts").upsert(
+    const { error } = await supabase.from("question_attempts").upsert(
       { user_id: userId, subject, year: exam.year, question_no: exam.questionNo, result },
       { onConflict: "user_id,subject,year,question_no" },
     );
+    if (error) return;
     setAttempts((rows) => [...rows.filter((row) => rowKey(row) !== examKey(exam)), { subject, year: exam.year, question_no: exam.questionNo, result }]);
   };
 
@@ -295,9 +314,10 @@ export function TrackLearningTools({
       question_no: exam.questionNo,
       result,
     }));
-    await createClient()
+    const { error } = await createClient()
       .from("question_attempts")
       .upsert(payload, { onConflict: "user_id,subject,year,question_no" });
+    if (error) return;
     const updatedKeys = new Set(rows.map((r) => examKey(r.exam)));
     setAttempts((prev) => [
       ...prev.filter((row) => !updatedKeys.has(rowKey(row))),
@@ -311,10 +331,12 @@ export function TrackLearningTools({
     const active = bookmarkSet.has(examKey(exam));
     const supabase = createClient();
     if (active) {
-      await supabase.from("question_bookmarks").delete().eq("user_id", userId).eq("subject", subject).eq("year", exam.year).eq("question_no", exam.questionNo);
+      const { error } = await supabase.from("question_bookmarks").delete().eq("user_id", userId).eq("subject", subject).eq("year", exam.year).eq("question_no", exam.questionNo);
+      if (error) return;
       setBookmarks((rows) => rows.filter((row) => rowKey(row) !== examKey(exam)));
     } else {
-      await supabase.from("question_bookmarks").insert({ user_id: userId, subject, year: exam.year, question_no: exam.questionNo });
+      const { error } = await supabase.from("question_bookmarks").insert({ user_id: userId, subject, year: exam.year, question_no: exam.questionNo });
+      if (error) return;
       setBookmarks((rows) => [...rows, { subject, year: exam.year, question_no: exam.questionNo }]);
     }
   };

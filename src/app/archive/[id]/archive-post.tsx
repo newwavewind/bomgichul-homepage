@@ -38,7 +38,7 @@ export async function generateMetadata({
 }: ArchiveDetailPageProps): Promise<Metadata> {
   const { id } = await params;
   const post = await getArchivePost(id);
-  if (!post) return {};
+  if (!post) notFound();
 
   const description = truncateDescription(post.content);
   const subjectLabel = post.subject ? ARCHIVE_SUBJECT_MAP[post.subject] : null;
@@ -75,7 +75,11 @@ export async function ArchivePostDetailPage({
   expectedScope,
 }: ArchiveDetailPageProps & { expectedScope?: CommunityScope }) {
   const { id } = await params;
-  const [post, user] = await Promise.all([getArchivePost(id), getUser()]);
+  const [post, user, comments] = await Promise.all([
+    getArchivePost(id),
+    getUser(),
+    getComments(id),
+  ]);
 
   if (!post) notFound();
 
@@ -85,8 +89,6 @@ export async function ArchivePostDetailPage({
     redirect(`${base}/${id}`);
   }
 
-  await incrementViewCount(id);
-  const comments = await getComments(id);
   const attachments = post.post_attachments ?? [];
   const authorIds = [post.author_id, ...comments.map((comment) => comment.author_id)];
   const [authorActivity, likeState] = await Promise.all([
@@ -96,6 +98,7 @@ export async function ArchivePostDetailPage({
       comments.map((comment) => comment.id),
       user?.id,
     ),
+    incrementViewCount(id),
   ]);
   const detailHref = `${base}/${id}`;
   const loginHref = `/login?next=${encodeURIComponent(detailHref)}`;

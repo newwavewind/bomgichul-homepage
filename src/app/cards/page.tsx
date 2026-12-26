@@ -29,7 +29,7 @@ export default function Cards(){
  const [sort,sortBy]=useState("latest"),[page,turn]=useState(0);
  const [busy,wait]=useState(false),[message,say]=useState("");
  const [text,write]=useState(""),[parent,reply]=useState<Note|null>(null);
- const [sample,select]=useState<Card|null>(null),[logged,login]=useState(false);
+ const [sample,select]=useState<Card|null>(null),[logged,login]=useState<boolean|null>(null);
  const box=useRef<HTMLTextAreaElement>(null),gen=useRef(0);
  const load=useCallback(async()=>{
   const current=++gen.current;
@@ -45,7 +45,8 @@ export default function Cards(){
   return()=>{window.removeEventListener("popstate",nav);data.subscription.unsubscribe()};
  },[]);
  useEffect(()=>{
-  const timer=window.setTimeout(()=>{say("");set(null);void load()},0);
+  if(logged===null)return;
+  const timer=window.setTimeout(()=>{say("");void load()},0);
   return ()=>window.clearTimeout(timer);
  },[load,logged]);
  // Count a visible detail once per tab session. Never count catalog previews,

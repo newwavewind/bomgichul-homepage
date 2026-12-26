@@ -9,9 +9,11 @@ import {
 } from "@/components/platform/HomeExamSelection";
 import { AdRail } from "@/components/ads/AdRail";
 import { isPublicExamPathVisible } from "@/lib/public-exam-visibility";
+import { hasExamPrintEditions } from "@/lib/exam-print";
 import {
   isFreePatternVolume,
   patternBookCatalog,
+  patternBookHref,
   patternBookSubjectCount,
 } from "@/lib/pattern-books/catalog";
 
@@ -193,7 +195,20 @@ const exams = [
   },
 ] as const satisfies readonly HomeExamCard[];
 
-const visibleExams = exams.filter((exam) => isPublicExamPathVisible(exam.learnHref));
+const examsWithPatternBooks = new Set(patternBookCatalog.map((book) => book.site));
+const visibleExams: HomeExamCard[] = exams
+  .filter((exam) => isPublicExamPathVisible(exam.learnHref))
+  .map((exam) => {
+    const examId = exam.learnHref.slice(1);
+    return {
+      ...exam,
+      canPrint: examId !== "japanese" && hasExamPrintEditions(examId),
+      patternBookHref:
+        examId !== "japanese" && examsWithPatternBooks.has(examId)
+          ? patternBookHref(examId)
+          : undefined,
+    };
+  });
 const visibleNationalExamCount = visibleExams.filter((exam) => exam.learnHref !== "/japanese").length;
 const patternBookSites = new Set(patternBookCatalog.map((book) => book.site)).size;
 const patternBookSubjects = patternBookSubjectCount(patternBookCatalog);
@@ -220,7 +235,7 @@ export function PlatformHome() {
               기출문제와 해설,
               <br className="sm:hidden" /> 봄기출
             </h1>
-            <p className="mt-6 max-w-4xl text-[length:calc(1rem*var(--reading-font-scale))] font-normal leading-[1.6] tracking-[-0.007em] text-[#595959] dark:text-smoke sm:text-[length:calc(1.125rem*var(--reading-font-scale))] sm:leading-[1.5]">
+            <p className="mt-6 max-w-4xl break-keep [overflow-wrap:break-word] text-[length:calc(1rem*var(--reading-font-scale))] font-normal leading-[1.6] tracking-[-0.007em] text-[#595959] dark:text-smoke sm:text-[length:calc(1.125rem*var(--reading-font-scale))] sm:leading-[1.5]">
               <span className="noel-message">메리 크리스마스!<br />올 한 해도 정말 수고 많으셨습니다.</span>
               <span className="noel-original">기출문제는 과거의 시험지가 아니다. 출제자가 무엇을 중요하게 생각하는지 오랜 시간에 걸쳐 기록해 놓은 지도이다.</span>
             </p>

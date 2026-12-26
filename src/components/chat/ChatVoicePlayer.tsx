@@ -132,6 +132,22 @@ export function ChatVoicePlayer({
             const rect = event.currentTarget.getBoundingClientRect();
             seekToRatio((event.clientX - rect.left) / rect.width);
           }}
+          onKeyDown={(event) => {
+            if (!duration) return;
+            if (event.key === "ArrowLeft") {
+              event.preventDefault();
+              seekToRatio((currentTime - 5) / duration);
+            } else if (event.key === "ArrowRight") {
+              event.preventDefault();
+              seekToRatio((currentTime + 5) / duration);
+            } else if (event.key === "Home") {
+              event.preventDefault();
+              seekToRatio(0);
+            } else if (event.key === "End") {
+              event.preventDefault();
+              seekToRatio(1);
+            }
+          }}
         >
           {bars.map((heightPct, i) => {
             const active = i / bars.length <= progress;

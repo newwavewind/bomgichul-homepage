@@ -40,11 +40,12 @@ export function requestUsesEdgeCache(request: Request): boolean {
   if (request.headers.has("authorization")) return false;
   // ISR 다시 그리기 요청(OpenNext 큐가 x-prerender-revalidate 로 부른다)은 반드시 Next 까지 가야 한다.
   if (request.headers.has("x-prerender-revalidate") || request.headers.has("x-isr")) return false;
-  const { pathname } = new URL(request.url);
+  const { pathname, searchParams } = new URL(request.url);
   // 누구에게나 같은 그림·공개 과목 JSON(쿠키를 읽지 않음)은 로그인 쿠키가 있어도 캐시를 쓴다.
-  if (isSharedApiPath(pathname)) return true;
+  if (isSharedApiPath(pathname, searchParams)) return true;
   const cookie = request.headers.get("cookie") ?? "";
   if (/(?:^|;\s*)sb-[^=;]*=/.test(cookie)) return false;
+  if (GUEST_CACHEABLE_API_PATHS.has(pathname)) return true;
   if (pathname.startsWith("/api/") || pathname.startsWith("/_next/") || AUTH_PATH.test(pathname)) return false;
   return true;
 }
@@ -62,17 +63,38 @@ export const SHARED_API_PATHS = new Set([
   "/api/exam-track/english-syntax",
   "/api/history/question-preview",
   "/api/lectures/view",
+  "/api/print-exams",
+  "/api/support-contact",
 ]);
 
-export function isSharedApiPath(pathname: string): boolean {
+/** 비로그인 게스트에게만 동일한 공개 JSON 을 돌려주는 API — 로그인 쿠키가 없을 때만 엣지 캐시를 쓴다. */
+export const GUEST_CACHEABLE_API_PATHS = new Set([
+  "/api/exam/my-memos",
+]);
+
+/** 전역 KV 사본까지 둘 정도로 키 공간이 제한된 공유 API(임의 검색어 ?q= 등은 지역 Cache API 만 사용). */
+const KV_SHARED_API_PATHS = new Set([
+  "/api/daily-share-card",
+  "/api/exam-sources",
+  "/api/exam-track/english-study",
+  "/api/exam-track/english-syntax",
+  "/api/print-exams",
+  "/api/support-contact",
+]);
+
+export function isSharedApiPath(pathname: string, searchParams?: URLSearchParams): boolean {
+  if (pathname === "/api/chat/share-catalog") {
+    return (searchParams?.get("kind") ?? "subjects") !== "wrongs";
+  }
   return SHARED_API_PATHS.has(pathname) || pathname.startsWith("/api/te/");
 }
 
-/** 주소가 고정된 문서와 공유 API 에 전역 사본을 둔다. RSC와 쿼리별 응답은 지역 캐시에서 처리한다. */
+/** 주소가 고정된 문서와 키 공간이 제한된 공유 API 에 전역 사본을 둔다. RSC와 검색 질의별 응답은 지역 캐시에서 처리한다. */
 export function requestUsesPageKv(request: Request): boolean {
   if (VARY_HEADERS.some(name => request.headers.has(name))) return false;
   const url = new URL(request.url);
-  return isSharedApiPath(url.pathname) || (!url.search && !url.pathname.endsWith(".rsc"));
+  if (url.pathname.startsWith("/api/te/") || KV_SHARED_API_PATHS.has(url.pathname)) return true;
+  return !url.search && !url.pathname.endsWith(".rsc") && !url.pathname.startsWith("/api/");
 }
 
 /**
@@ -98,13 +120,17 @@ export function withMetadataCaching(request: Request, response: Response): Respo
  */
 export function freshSecondsFor(requestUrl: string, response?: Response): number {
   const url = new URL(requestUrl);
-  if (url.pathname === "/api/daily-share-card") return /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get("date") ?? "") ? 86400 : 600;
-  if (url.pathname.startsWith("/api/te/")) return 86400;
-  if (METADATA_PATHS.has(url.pathname)) return 3600;
-  if (response && !MUTABLE_CONTENT_PATH.test(url.pathname) && sharedCacheSeconds(response) === STATIC_MAX_AGE) {
+  const sMaxAge = response ? sharedCacheSeconds(response) : 0;
+  const cap = (seconds: number) => (sMaxAge > 0 ? Math.min(seconds, sMaxAge) : seconds);
+  if (url.pathname === "/api/daily-share-card") {
+    return cap(/^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get("date") ?? "") ? 86400 : 600);
+  }
+  if (url.pathname.startsWith("/api/te/")) return cap(86400);
+  if (METADATA_PATHS.has(url.pathname)) return cap(3600);
+  if (response && !MUTABLE_CONTENT_PATH.test(url.pathname) && sMaxAge === STATIC_MAX_AGE) {
     return BUILD_PAGE_FRESH_SECONDS;
   }
-  return FRESH_SECONDS;
+  return cap(FRESH_SECONDS);
 }
 
 /** Next 응답을 공유 캐시에 둘 수 있는가. 둘 수 있으면 Cache API 보관 초(s-maxage)를, 아니면 0. */

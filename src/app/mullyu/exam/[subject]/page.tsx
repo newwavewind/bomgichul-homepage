@@ -5,7 +5,7 @@ import {
   TrackExamSubjectPage,
   trackExamSubjectMetadata,
   trackSubjectStaticParams,
-} from "@/lib/exam-track/pages";
+} from "@/lib/exam-track/exam-pages";
 
 const api = {
   getSubject: getMullyuSubject,

@@ -37,7 +37,7 @@ export function FullScreenChatPage() {
 
   if (state.status === "loading") {
     return (
-      <div className="flex h-[calc(100dvh-64px)] items-center justify-center bg-[var(--color-cream)]">
+      <div className="flex h-[calc(100dvh-53px)] items-center justify-center bg-[var(--color-cream)] md:h-[calc(100dvh-69px)]">
         <p className="font-display text-sm text-fog">봄기출 메신저를 불러오는 중…</p>
       </div>
     );
@@ -45,7 +45,7 @@ export function FullScreenChatPage() {
 
   if (state.status === "guest") {
     return (
-      <div className="flex h-[calc(100dvh-64px)] items-center justify-center bg-[var(--color-cream)] p-6">
+      <div className="flex h-[calc(100dvh-53px)] items-center justify-center bg-[var(--color-cream)] p-6 md:h-[calc(100dvh-69px)]">
         <div className="chat-panel max-w-md rounded-[28px] p-8 text-center">
           <span className="chat-empty-icon mx-auto">
             <ChatGlyph name="message" />
@@ -76,7 +76,7 @@ export function FullScreenChatPage() {
   }
 
   return (
-    <div className="h-[calc(100dvh-64px)] w-full overflow-hidden">
+    <div className="h-[calc(100dvh-53px)] w-full overflow-hidden md:h-[calc(100dvh-69px)]">
       <ChatWidget
         mode="fullscreen"
         user={{

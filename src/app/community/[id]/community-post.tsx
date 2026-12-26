@@ -73,8 +73,11 @@ export async function CommunityPostDetailPage({
   expectedScope,
 }: PostDetailPageProps & { expectedScope?: CommunityScope }) {
   const { id } = await params;
-  const post = await getPost(id);
-  const user = await getUser();
+  const [post, user, comments] = await Promise.all([
+    getPost(id),
+    getUser(),
+    getComments(id),
+  ]);
 
   if (!post) notFound();
 
@@ -92,8 +95,6 @@ export async function CommunityPostDetailPage({
     redirect(canonicalHref);
   }
 
-  await incrementViewCount(id);
-  const comments = await getComments(id);
   const authorIds = [
     post.author_id,
     ...comments.map((c) => c.author_id),
@@ -101,6 +102,7 @@ export async function CommunityPostDetailPage({
   const [authorActivity, likeState] = await Promise.all([
     getUserActivityScores(authorIds),
     getCommunityLikeState(id, comments.map((comment) => comment.id), user?.id),
+    incrementViewCount(id),
   ]);
   const boardHref = communityBaseHref(scopeFromPost(post.community_scope));
   const postHref = `${boardHref}/${id}`;

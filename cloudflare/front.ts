@@ -79,8 +79,8 @@ function mark(response: Response, cacheState: string): Response {
 // ---------------------------------------------------------------------------
 const KV_TTL_SECONDS = 3 * 24 * 3600;
 const KV_MAX_BYTES = 20 * 1024 * 1024;
-/** KV 에 함께 두는 응답 머리(메타데이터 1KB 한도 안). */
-const KV_HEADERS = ["content-type", "cache-control", "vary", "x-nextjs-cache", "x-nextjs-prerender", "x-nextjs-stale-time", "x-opennext", "access-control-allow-origin", "content-language", "link"];
+/** KV 에 함께 두는 응답 머리(메타데이터 1KB 한도 안). link 헤더는 HTML <head> 에 이미 있으므로 제외해 1KB 초과 탈락을 막는다. */
+const KV_HEADERS = ["content-type", "cache-control", "vary", "x-nextjs-cache", "access-control-allow-origin", "content-language"];
 
 async function kvKeyOf(cacheKey: Request): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(cacheKey.url));
@@ -121,8 +121,11 @@ async function storeShared(env: Env, cache: Cache, cacheKey: Request, response: 
       return value === null ? [] : [[name, value] as [string, string]];
     });
     const metadata: PageMeta = { t: now, h };
-    if (JSON.stringify(metadata).length < 1000) {
+    const serializedLen = JSON.stringify(metadata).length;
+    if (serializedLen < 1000) {
       await env.PAGE_KV.put(kvKey, body, { expirationTtl: KV_TTL_SECONDS, metadata }).catch(error => console.warn("page kv put failed", String(error)));
+    } else {
+      console.warn("page kv metadata too large", serializedLen, cacheKey.url);
     }
   }
   return true;

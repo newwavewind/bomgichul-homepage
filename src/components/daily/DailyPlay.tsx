@@ -49,13 +49,21 @@ function formatCompactNextDate(dateKey: string, todayDateKey: string) {
   return year === todayDateKey.slice(0, 4) ? monthDay : `${year}.${monthDay}`;
 }
 
+let memoryDeviceId: string | null = null;
+
 function deviceId() {
   const key = "bom_daily_device";
-  const saved = localStorage.getItem(key);
-  if (saved) return saved;
-  const created = randomId();
-  localStorage.setItem(key, created);
-  return created;
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved) return saved;
+    const created = memoryDeviceId ?? randomId();
+    memoryDeviceId = created;
+    localStorage.setItem(key, created);
+    return created;
+  } catch {
+    memoryDeviceId ??= randomId();
+    return memoryDeviceId;
+  }
 }
 
 export function DailyPlay({
@@ -235,6 +243,8 @@ export function DailyPlay({
       try {
         window.sessionStorage.setItem(timerStorageKey, started.timerToken);
       } catch {}
+    }).catch(() => {
+      // 오프라인·네트워크 지연 시 타이머 토큰만 생략하고 풀이는 계속 진행할 수 있게 둔다.
     });
     return () => {
       cancelled = true;

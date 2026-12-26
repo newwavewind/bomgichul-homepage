@@ -27,7 +27,8 @@ describe("한국사 Pro 학습 자료", () => {
   const original = new Request(endpoint + "?kind=sources&id=saryo-gojoseon-8jo");
   const figure = (file = "saryo-gojoseon-8jo-1.svg") => media(original, { params: Promise.resolve({ file }) });
   const recordRequest = (kind: string, id: string) => new Request(endpoint + "?" + new URLSearchParams({ kind, id }));
-  const openPage = async (view: string, id?: string) => renderToStaticMarkup(await HistoryLibraryPage({ searchParams: Promise.resolve({ view, id }) }));
+  const sessionRequest = () => new Request(endpoint + "?mode=session");
+  const openPage = async () => renderToStaticMarkup(await HistoryLibraryPage());
 
   it("사료, 인물, 왕조를 앱 정본에서 가져오고 중복 ID가 없다", async () => {
     const catalogue = await getHistoryCatalogue();
@@ -70,15 +71,30 @@ describe("한국사 Pro 학습 자료", () => {
       expect((await record(recordRequest(kind, catalogue[kind][10].id))).status).toBe(401);
     }
 
-    const sourcePage = await openPage("sources");
+    const sourcePage = await openPage();
     expect(sourcePage).toContain("662건");
     expect(sourcePage).toContain('aria-label="연천 전곡리 주먹도끼"');
     expect(sourcePage).toContain("반달 돌칼");
     expect(sourcePage).not.toContain("처음 10개 무료");
-    const personPage = await openPage("people");
+    const firstPerson = await findHistoryRecord("people", catalogue.people[0].id);
+    const personPage = renderToStaticMarkup(createElement(HistoryLibrary, {
+      catalogue,
+      access: "login",
+      previewIds: historyPreviewIds,
+      initialView: "people",
+      initialRecord: firstPerson,
+      initialId: catalogue.people[0].id,
+    }));
     expect(personPage).toContain("840명");
     expect(personPage).toContain('aria-label="단군왕검 인물 카드"');
-    const locked = await openPage("sources", catalogue.sources[10].id);
+    const locked = renderToStaticMarkup(createElement(HistoryLibrary, {
+      catalogue,
+      access: "login",
+      previewIds: historyPreviewIds,
+      initialView: "sources",
+      initialRecord: null,
+      initialId: catalogue.sources[10].id,
+    }));
     expect(locked).toContain("로그인하고 Pro 연결");
     expect(locked).not.toContain('aria-label="반달 돌칼"');
     expect((await figure("saryo-bandal-dolkal-1.webp")).status).toBe(401);
@@ -86,14 +102,43 @@ describe("한국사 Pro 학습 자료", () => {
 
   it("왕조 계보 목록은 공개하고 실제 재위 순서는 Pro 연결 후 그린다", async () => {
     vi.mocked(getPcViewer).mockResolvedValue(null);
-    const guest = await openPage("dynasties", "joseon");
+    const guestSession = await (await record(sessionRequest())).json();
+    expect(guestSession).toEqual({ access: "login" });
+
+    const guestHtml = await openPage();
+    expect(guestHtml).not.toContain("1392–1398");
+
+    const fullCatalogue = await getHistoryCatalogue();
+    const guestCatalogue = {
+      ...fullCatalogue,
+      dynasties: fullCatalogue.dynasties.map(({ id, name, era, kind, span, aliases, supplementary }) => ({
+        id, name, era, kind, span, aliases, supplementary, rulers: [], related: [], sources: [],
+      })),
+    };
+    const guest = renderToStaticMarkup(createElement(HistoryLibrary, {
+      catalogue: guestCatalogue,
+      access: "login",
+      previewIds: historyPreviewIds,
+      initialView: "dynasties",
+      initialRecord: null,
+      initialId: "joseon",
+    }));
     expect(guest).toContain("왕조 계보 목록");
     expect(guest).toContain("로그인하고 Pro 연결");
     expect(guest).not.toContain("1392–1398");
 
     vi.mocked(getPcViewer).mockResolvedValue(viewer);
     vi.mocked(hasPcPro).mockResolvedValue(true);
-    const pro = await openPage("dynasties", "joseon");
+    const proSession = await (await record(sessionRequest())).json();
+    expect(proSession.access).toBe("granted");
+    expect(proSession.catalogue.dynasties.length).toBe(63);
+    const pro = renderToStaticMarkup(createElement(HistoryLibrary, {
+      catalogue: proSession.catalogue,
+      access: "granted",
+      initialView: "dynasties",
+      initialRecord: null,
+      initialId: "joseon",
+    }));
     expect(pro).toContain('aria-label="조선 계보"');
     expect(pro).toContain("기출 연결 왕");
     expect(pro).toContain("1392–1398");

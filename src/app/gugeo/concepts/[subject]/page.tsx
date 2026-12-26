@@ -5,7 +5,7 @@ import {
   TrackConceptListPage,
   trackConceptListMetadata,
   trackSubjectStaticParams,
-} from "@/lib/exam-track/pages";
+} from "@/lib/exam-track/concept-pages";
 
 const api = {
   getSubject: getGugeoSubject,

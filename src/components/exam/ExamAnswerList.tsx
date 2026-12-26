@@ -10,7 +10,10 @@ import {
   ComboChoiceRows,
   StatementRows,
 } from "@/components/exam/ExamAnswerRows";
-import { isTableCompositeQuestion } from "@/lib/composite-exam";
+import {
+  isStatementCompositeQuestion,
+  isTableCompositeQuestion,
+} from "@/lib/composite-exam";
 import { enrichTableCompositeQuestion } from "@/lib/realestate-table-composites";
 import {
   bumpAnonAttemptCount,
@@ -20,12 +23,11 @@ import {
 import { trackEvent } from "@/lib/analytics";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import {
-  isStatementCompositeQuestion,
-  type ExamComboChoice,
-  type ExamQuestionItem,
-  type ExamReferenceEntry,
-  type ExamSubject,
+import type {
+  ExamComboChoice,
+  ExamQuestionItem,
+  ExamReferenceEntry,
+  ExamSubject,
 } from "@/lib/exam-questions";
 import type { AttemptResult } from "@/types/database";
 

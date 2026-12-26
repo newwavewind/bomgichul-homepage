@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { BackLink } from "@/components/ui/BackLink";
 import { EnglishWordbook } from "@/components/english/EnglishWordbook";
-import { getUser } from "@/lib/auth";
 import { buildPageMetadata } from "@/lib/seo";
 import "@/components/english/english-study.css";
+
+export const revalidate = 86400;
 
 export const metadata = buildPageMetadata({
   title: "공무원 영어 기출 단어장",
@@ -11,8 +12,7 @@ export const metadata = buildPageMetadata({
   path: "/english/wordbook",
 });
 
-export default async function Page() {
-  const user = await getUser();
+export default function Page() {
   return (
     <section className="es-page">
       <BackLink href="/english">공무원 영어</BackLink>
@@ -23,7 +23,7 @@ export default async function Page() {
         </div>
         <Link className="es-button" href="/english/concepts/gong9/practice">구문 암기 연습</Link>
       </header>
-      <EnglishWordbook rankAccess={user?.usernameSet ? "ready" : user ? "profile" : "login"} />
+      <EnglishWordbook />
     </section>
   );
 }

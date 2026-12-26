@@ -1,9 +1,17 @@
 import { historyLibraryAccess, isHistoryPreviewRecord } from "@/lib/history-library-access";
-import { findHistoryRecord } from "@/lib/history-library";
+import { findHistoryRecord, getHistoryCatalogue } from "@/lib/history-library";
 import { pcJson } from "@/lib/pc-access/session";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
+  if (searchParams.get("mode") === "session") {
+    const access = await historyLibraryAccess();
+    if (access === "granted") {
+      const catalogue = await getHistoryCatalogue();
+      return pcJson({ access, catalogue });
+    }
+    return pcJson({ access });
+  }
   const kind = searchParams.get("kind");
   const id = searchParams.get("id");
   if ((kind !== "sources" && kind !== "people") || !id || id.length > 160) {

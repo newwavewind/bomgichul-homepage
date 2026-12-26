@@ -5,7 +5,7 @@ import {
   TrackConceptDetailPage,
   trackConceptDetailMetadata,
   trackConceptStaticParams,
-} from "@/lib/exam-track/pages";
+} from "@/lib/exam-track/concept-pages";
 
 const api = {
   getSubject: getSocialWorkerSubject,

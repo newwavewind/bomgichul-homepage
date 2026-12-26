@@ -66,14 +66,21 @@ function AccountCluster({
   unread,
   compact = false,
   authPending = false,
+  pathname,
 }: {
   user: HeaderNavProps["user"];
   unread: number;
   compact?: boolean;
   authPending?: boolean;
+  pathname: string | null;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const id = window.setTimeout(() => setMenuOpen(false), 0);
+    return () => window.clearTimeout(id);
+  }, [pathname]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -198,6 +205,11 @@ function SiteHeader({
   const hidden = useHideHeaderOnScroll();
   const [open, setOpen] = useState(false);
 
+  useEffect(() => {
+    const id = window.setTimeout(() => setOpen(false), 0);
+    return () => window.clearTimeout(id);
+  }, [pathname]);
+
   return (
     <header
       className={`sticky top-0 z-50 border-b border-mist bg-paper/95 backdrop-blur-xl transition-transform duration-300 ease-out motion-reduce:transition-none ${
@@ -209,7 +221,7 @@ function SiteHeader({
         <SiteMenu user={user} unread={unread} open={open} setOpen={setOpen} pathname={pathname} />
         <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
           <div className="hidden md:block">
-            <AccountCluster user={user} unread={unread} authPending={authPending} />
+            <AccountCluster user={user} unread={unread} authPending={authPending} pathname={pathname} />
           </div>
           {!user && !authPending && (
             <Link href="/login" className="hidden min-h-11 items-center px-1 text-[13px] font-medium text-ink min-[360px]:inline-flex md:hidden">
@@ -225,7 +237,6 @@ function SiteHeader({
 
 
 export function HeaderNav({ user, unreadCount = 0, authPending = false }: HeaderNavProps) {
-  const pathname = usePathname();
   const [polledUnread, setPolledUnread] = useState<number | null>(null);
   const unread = user ? (polledUnread ?? unreadCount) : 0;
 
@@ -270,5 +281,5 @@ export function HeaderNav({ user, unreadCount = 0, authPending = false }: Header
     };
   }, [user]);
 
-  return <SiteHeader key={pathname} user={user} unread={unread} authPending={authPending} />;
+  return <SiteHeader user={user} unread={unread} authPending={authPending} />;
 }

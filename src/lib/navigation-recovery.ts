@@ -22,12 +22,13 @@ export function reserveNavigationReload(error: Error): boolean {
 }
 
 /**
- * CSS(특히 218KB globals.css)를 못 받아 글자만 있는 화면이 남는 현상을 원천 복구한다.
+ * CSS(특히 globals.css)를 못 받아 글자만 있는 화면이 남는 현상을 원천 복구한다.
  * - 단순 link.sheet 검사뿐 아니라 globals.css 전용 CSS 변수(--page-max-width) 실제 적용 여부까지 확인한다.
- * - 1단계(즉시 인플레이스 치유): location.reload() 에 의존하지 않고 현재 경로의 최신 HTML 을 cache:"no-store" + 쿼리 버스터로 받아
+ * - 1단계(즉시 인플레이스 치유): 현재 경로의 최신 HTML 을 cache:"no-store" 로 받아(엣지 캐시 히트 유지)
  *   최신 /_next/static/css/*.css 링크를 <head> 에 직접 꽂아 깨진 화면을 ~150ms 만에 원복한다(깨진 구 link 제거 포함).
  * - 2단계(최후 폴백): 3.5초 뒤에도 여전히 미적용이면 60초 한도 안에서 한 번만 location.reload() 한다.
- * - load · pageshow · visibilitychange(전화/백그라운드 복귀) · online · DOMContentLoaded+1.2초까지 모두 감시한다.
+ * - 느린 모바일 망(3G/LTE)에서 다운로드 중인 CSS 를 1.2초 만에 성급히 끊지 않도록 load·error·pageshow·visibilitychange·online
+ *   및 DOMContentLoaded+4.5초(여전히 미적용일 때만) 기준으로 안전하게 감시한다.
  */
 export const stylesheetRecoveryScript = `(function(){
 var healing=false;
@@ -77,6 +78,7 @@ function injectCss(urls,ts){
     var u=urls[i];
     var p=u.split("?")[0];
     if(!needAll&&healthy[p])continue;
+    if(needAll&&healthy[p])continue;
     var sep=u.indexOf("?")>=0?"&":"?";
     var link=document.createElement("link");
     link.rel="stylesheet";
@@ -93,8 +95,7 @@ function heal(){
   healing=true;
   var ts=Date.now();
   var u=location.href.split("#")[0];
-  var bust=u+(u.indexOf("?")>=0?"&":"?")+"_bom_r="+ts;
-  fetch(bust,{cache:"no-store",credentials:"same-origin"})
+  fetch(u,{cache:"no-store",credentials:"same-origin"})
     .then(function(r){return r&&r.ok&&typeof r.text==="function"?r.text():""})
     .then(function(html){
       var m=html?html.match(/\\/_next\\/static\\/css\\/[a-zA-Z0-9._-]+\\.css(?:\\?[^"'\\s<>\\\\]*)?/g):null;
@@ -117,6 +118,8 @@ addEventListener("online",function(){if(document.readyState==="complete")check()
 if(document.addEventListener)document.addEventListener("visibilitychange",function(){
   if(document.visibilityState==="visible"&&document.readyState==="complete")check();
 });
-addEventListener("DOMContentLoaded",function(){setTimeout(check,1200)});
+addEventListener("DOMContentLoaded",function(){
+  setTimeout(function(){if(document.readyState==="complete"||!themeOk())check()},4500);
+});
 if(document.readyState==="complete")check();
 })()`;

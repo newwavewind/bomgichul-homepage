@@ -37,6 +37,7 @@ export type MePayload = {
 const HINT_KEY = "bomgichul:signed-in";
 
 let mePromise: Promise<MePayload> | null = null;
+const meListeners = new Set<() => void>();
 
 export function fetchMe(): Promise<MePayload> {
   mePromise ??= fetch("/api/me", { cache: "no-store" })
@@ -61,6 +62,7 @@ export function fetchMe(): Promise<MePayload> {
 
 export function invalidateMe() {
   mePromise = null;
+  for (const listener of meListeners) listener();
 }
 
 /** 마지막 방문에서 로그인돼 있었는가 — 깜빡임 방지용 그리기 힌트 */
@@ -96,11 +98,16 @@ export function useMe(): { pending: boolean; user: MeUser | null } {
   });
   reactUseEffect(() => {
     let alive = true;
-    void fetchMe().then((me) => {
-      if (alive) setState({ pending: false, user: me.user });
-    });
+    const sync = () => {
+      void fetchMe().then((me) => {
+        if (alive) setState({ pending: false, user: me.user });
+      });
+    };
+    sync();
+    meListeners.add(sync);
     return () => {
       alive = false;
+      meListeners.delete(sync);
     };
   }, []);
   return state;

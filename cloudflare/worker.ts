@@ -400,7 +400,7 @@ async function handleWithEdgeCache(request: Request, env: Env, ctx: Ctx): Promis
   const stored = await cache.match(key);
   if (stored) {
     const { response, ageSeconds } = fromStored(stored);
-    if (ageSeconds > freshSecondsFor(request.url)) {
+    if (ageSeconds > freshSecondsFor(request.url, response)) {
       // 오래됐으면 캐시 판을 주고 뒤에서 갈아 끼운다.
       ctx.waitUntil((async () => {
         const fresh = await handle(new Request(request.url, { headers: request.headers }), env, ctx);

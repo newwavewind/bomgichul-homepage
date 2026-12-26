@@ -131,6 +131,20 @@ type FriendRow = Friendship & { requester: ProfileRow; addressee: ProfileRow };
 type ShareMode = "none" | "exam" | "wrong" | "timer" | "poll" | "mock" | "note" | "live";
 type ListFilter = "all" | "dm" | "topic" | "unread" | "mention" | "archived";
 
+function LocalImagePreview({ file, className }: { file: File; className?: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    const objectUrl = URL.createObjectURL(file);
+    const frame = window.requestAnimationFrame(() => setUrl(objectUrl));
+    return () => {
+      window.cancelAnimationFrame(frame);
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [file]);
+  if (!url) return null;
+  return <img src={url} alt="" className={className} />;
+}
+
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 const MAX_FILES = 6;
@@ -3309,28 +3323,33 @@ export function ChatWidget({
     const threadRootSnapshot = threadRoot;
     const nowIso = new Date().toISOString();
     const tempId = `opt-${randomId()}`;
-    const optimisticAttachments: DmAttachment[] = filesToSend.map((file, idx) => ({
-      id: `${tempId}-att-${idx}`,
-      message_id: tempId,
-      conversation_id: convId,
-      uploader_id: user.id,
-      file_path: "",
-      file_name: file.name,
-      mime_type: file.type || "application/octet-stream",
-      file_size: file.size,
-      kind: file.type.startsWith("image/")
-        ? "image"
-        : file.type.startsWith("video/")
-          ? "video"
-          : file.type.startsWith("audio/")
-            ? "audio"
-            : "file",
-      width: null,
-      height: null,
-      duration_seconds: null,
-      signed_url: file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined,
-      created_at: nowIso,
-    }));
+    const optimisticBlobUrls: string[] = [];
+    const optimisticAttachments: DmAttachment[] = filesToSend.map((file, idx) => {
+      const previewUrl = file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined;
+      if (previewUrl) optimisticBlobUrls.push(previewUrl);
+      return {
+        id: `${tempId}-att-${idx}`,
+        message_id: tempId,
+        conversation_id: convId,
+        uploader_id: user.id,
+        file_path: "",
+        file_name: file.name,
+        mime_type: file.type || "application/octet-stream",
+        file_size: file.size,
+        kind: file.type.startsWith("image/")
+          ? "image"
+          : file.type.startsWith("video/")
+            ? "video"
+            : file.type.startsWith("audio/")
+              ? "audio"
+              : "file",
+        width: null,
+        height: null,
+        duration_seconds: null,
+        signed_url: previewUrl,
+        created_at: nowIso,
+      };
+    });
 
     const optimisticMsg: LocalDmMessage = {
       id: tempId,
@@ -3519,6 +3538,7 @@ export function ChatWidget({
 
       if (reservations.length > 0 || share.kind === "poll") {
         await fetchSingleMessage(convId, realId, tempId);
+        optimisticBlobUrls.forEach((u) => URL.revokeObjectURL(u));
       } else {
         const finalized: LocalDmMessage = {
           ...optimisticMsg,
@@ -3574,7 +3594,13 @@ export function ChatWidget({
   };
 
   const removeFailedMessage = useCallback((tempId: string) => {
-    setMessages((prev) => prev.filter((m) => m.id !== tempId));
+    setMessages((prev) => {
+      const target = prev.find((m) => m.id === tempId);
+      target?.attachments?.forEach((att) => {
+        if (att.signed_url?.startsWith("blob:")) URL.revokeObjectURL(att.signed_url);
+      });
+      return prev.filter((m) => m.id !== tempId);
+    });
   }, []);
 
   const retryOptimisticMessage = async (failedMsg: LocalDmMessage) => {
@@ -6983,9 +7009,8 @@ export function ChatWidget({
                     className="relative flex h-16 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[var(--chat-border-strong)] bg-[var(--chat-surface-soft)] px-1 text-center text-[9.5px] text-smoke"
                   >
                     {file.type.startsWith("image/") ? (
-                      <img
-                        src={URL.createObjectURL(file)}
-                        alt=""
+                      <LocalImagePreview
+                        file={file}
                         className="h-full w-full object-cover"
                       />
                     ) : (

@@ -134,6 +134,25 @@ describe("앞단 지역 캐시와 전역 페이지 사본", () => {
     expect(cached.headers.get("x-bomgichul-cache")).toBe("HIT");
     expect(cached.headers.get("cache-control")).toBe("public, no-cache, max-age=0, must-revalidate");
   });
+
+  it("link 헤더가 1KB 를 넘어도 메타데이터 한도를 넘지 않고 PAGE_KV 에 정상 저장된다", async () => {
+    const { env, ctx, finish } = setup();
+    const hugeLink = Array.from({ length: 12 }, (_, i) => `</_next/static/css/chunk-${i}-abcdef0123456789.css>; rel=preload; as="style"`).join(", ");
+    env.BACKEND.fetch.mockResolvedValueOnce(
+      new Response("<html>ok</html>", {
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "s-maxage=31536000, stale-while-revalidate=2592000",
+          link: hugeLink,
+        },
+      }),
+    );
+    await front.fetch(request(), env, ctx);
+    await finish();
+    expect(env.PAGE_KV.put).toHaveBeenCalledTimes(1);
+    const putOpts = env.PAGE_KV.put.mock.calls[0]?.[2];
+    expect(JSON.stringify(putOpts?.metadata).length).toBeLessThan(1000);
+  });
 });
 
 describe("지난 배포의 정적 파일", () => {

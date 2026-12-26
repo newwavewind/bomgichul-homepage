@@ -9,7 +9,7 @@ const nextConfig: NextConfig = {
     "/api/exam-track/english-wordbook-rank": ["./data/english-study/wordbook.json.gz"],
     "/english/concepts/gong9/**": ["./data/english-study/syntax-practice.json.gz"],
     "/history/library": ["./data/history-library/*.json.gz"],
-    "/api/pc-access/history-library": ["./data/history-library/records.json.gz"],
+    "/api/pc-access/history-library": ["./data/history-library/records.json.gz", "./data/history-library/catalogue.json.gz"],
     "/api/pc-access/history-figures/**": ["./data/history-library/media/*"],
     "/pattern-books/**": ["./data/pattern-books/*.json.gz"],
     "/api/pc-access/pattern-book-figures/**": ["./data/pattern-books/firefighter--*.json.gz", "./data/pattern-books/media/**/*"],
@@ -23,7 +23,7 @@ const nextConfig: NextConfig = {
   outputFileTracingExcludes: {
     "/api/exam-sources": ["./data/history-library/**", "./data/pc-pro-*/**", "./data/pc-pro-question-traps.json.gz"],
     "/history/library": ["./data/history-library/media/**"],
-    "/api/pc-access/history-library": ["./data/history-library/media/**", "./data/history-library/catalogue.json.gz"],
+    "/api/pc-access/history-library": ["./data/history-library/media/**"],
     "/api/pc-access/history-figures/**": ["./data/history-library/*.json.gz"],
   },
   async rewrites() {
@@ -148,6 +148,11 @@ const nextConfig: NextConfig = {
       { pathname: "/**", search: "" },
       { pathname: "/ranks/**", search: "?v=2" },
     ],
+  },
+  experimental: {
+    // pattern-book.module.css(46KB) 같은 페이지 전용 CSS 모듈이 공용 글로벌 CSS 청크로
+    // 합쳐져 홈·기출 상세 등 무관한 라우트로 새어 나가는 현상을 원천 차단한다.
+    cssChunking: false,
   },
   // Prefer webpack for local preview: nested large trees + Turbopack watch can
   // hit EMFILE and make every route resolve as 404.

@@ -1,12 +1,22 @@
 import 'server-only';
+import { cache } from 'react';
+import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { isSupabaseConfigured } from '@/lib/supabase/env';
 import { pcTesterAllowed } from './store';
 import { isApplePrivateRelayEmail, loginProviderLabel } from '@/lib/auth-providers';
 
-export async function getPcViewer() {
+export const getPcViewer = cache(async () => {
   if (!isSupabaseConfigured()) return null;
+  const cookieStore = await cookies();
+  const hasAuthCookie = cookieStore.getAll().some(
+    (c) =>
+      c.name.includes('auth-token') ||
+      (c.name.startsWith('sb-') && (c.name.includes('token') || c.name.includes('auth'))),
+  );
+  if (!hasAuthCookie) return null;
+
   const auth = (await createClient()).auth;
   const { data: { user } } = await auth.getUser();
   if (!user) return null;
@@ -21,7 +31,7 @@ export async function getPcViewer() {
   const raw = email?.split('@')[0] || user.user_metadata?.full_name || user.user_metadata?.name;
   const alias = typeof raw === 'string' ? Array.from(raw.trim())[0] : '';
   return { id: user.id, sessionId, beta: pcTesterAllowed(user), label: `${label} · ${alias ? `${alias}○○` : user.id.slice(-4)} 계정` };
-}
+});
 
 export const validQrToken = (value: unknown): value is string => typeof value === 'string' && /^[a-zA-Z0-9_-]{43}$/.test(value);
 

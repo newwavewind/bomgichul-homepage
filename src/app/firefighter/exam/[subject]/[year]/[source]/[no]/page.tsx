@@ -4,7 +4,7 @@ import { getFirefighterSubject, getFirefighterConcept, getFirefighterExam, getFi
 import {
   TrackExamDetailPage,
   trackExamDetailMetadata,
-} from "@/lib/exam-track/pages";
+} from "@/lib/exam-track/exam-pages";
 
 const api = {
   getSubject: getFirefighterSubject,

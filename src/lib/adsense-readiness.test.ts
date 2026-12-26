@@ -6,7 +6,7 @@ import { PUBLISHER_CONTACT_EMAIL } from "@/lib/constants";
 import { buildExplanationOverview } from "@/components/exam/ExamQuestionSeoExplanations";
 import { ExamSeoExplanationDetails } from "@/components/exam/ExamSeoExplanationDetails";
 import { metadata as cardsMetadata } from "@/app/cards/layout";
-import { generateMetadata as printExamsMetadata } from "@/app/print-exams/page";
+import { metadata as printExamsMetadata } from "@/app/print-exams/page";
 import { generateMetadata as pcProSiteMetadata } from "@/app/pc-pro/[site]/page";
 import { buildDiaryMetadata } from "@/app/diary/diary-board";
 import { dailyRanksMetadata, dailyResultMetadata } from "@/components/daily/DailyScreens";
@@ -29,7 +29,7 @@ describe("AdSense content and indexing readiness", () => {
   it("marks thin interactive tools, CSR gallery, paywall linkers, and empty diaries noindex", async () => {
     expect(cardsMetadata.robots).toMatchObject({ index: false, follow: true });
 
-    const printMeta = await printExamsMetadata({ searchParams: Promise.resolve({ exam: "police" }) });
+    const printMeta = printExamsMetadata;
     expect(printMeta.robots).toMatchObject({ index: false, follow: true });
     expect(printMeta.alternates?.canonical).toBe("/print-exams");
 

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { POSTS_PER_PAGE } from "@/lib/constants";
@@ -21,6 +22,10 @@ interface GetPostsOptions {
   authorId?: string;
   /** `"all"`이면 시험 트랙 구분 없이 조회 (프로필 등) */
   scope?: CommunityScope | "all";
+}
+
+function sanitizeOrSearch(raw: string): string {
+  return raw.trim().replace(/[(),.]/g, " ").replace(/\s+/g, " ").trim();
 }
 
 export async function getPosts({
@@ -60,8 +65,9 @@ export async function getPosts({
     query = query.eq("category", category);
   }
 
-  if (search.trim()) {
-    query = query.or(`title.ilike.%${search}%,content.ilike.%${search}%`);
+  const safeSearch = sanitizeOrSearch(search);
+  if (safeSearch) {
+    query = query.or(`title.ilike.%${safeSearch}%,content.ilike.%${safeSearch}%`);
   }
 
   if (authorId) {
@@ -109,7 +115,7 @@ export async function getPosts({
   };
 }
 
-export async function getPost(id: string): Promise<Post | null> {
+export const getPost = cache(async (id: string): Promise<Post | null> => {
   if (!isSupabaseConfigured()) return null;
 
   const supabase = createPublicClient();
@@ -121,8 +127,8 @@ export async function getPost(id: string): Promise<Post | null> {
     .eq("id", id)
     .maybeSingle();
 
-  if (!withFiles.error && withFiles.data) {
-    return withFiles.data as Post;
+  if (!withFiles.error) {
+    return (withFiles.data as Post | null) ?? null;
   }
 
   // 관계 조회 실패 시 본문만이라도 표시 (로그인 없이 피드백/오류글 열람)
@@ -139,7 +145,7 @@ export async function getPost(id: string): Promise<Post | null> {
 
   if (!basic.data) return null;
   return { ...basic.data, post_attachments: [] } as Post;
-}
+});
 
 export async function incrementViewCount(id: string) {
   if (!isSupabaseConfigured()) return;

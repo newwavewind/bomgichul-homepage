@@ -81,8 +81,8 @@ export function ExamQuestionJumpBar({
     const scroller = scrollerRef.current;
     const chip = currentRef.current;
     if (!scroller || !chip) return;
-    const left = chip.offsetLeft - (scroller.clientWidth - chip.offsetWidth) / 2;
-    scroller.scrollTo({ left: Math.max(0, left) });
+    const rawLeft = chip.offsetLeft - (scroller.clientWidth - chip.offsetWidth) / 2;
+    scroller.scrollTo({ left: rawLeft < 24 ? 0 : rawLeft });
   }, [current, questionNos]);
 
   if (questionNos.length <= 1) return null;
@@ -119,7 +119,7 @@ export function ExamQuestionJumpBar({
       </div>
       <div
         ref={scrollerRef}
-        className="flex gap-1 overflow-x-auto overscroll-x-contain py-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="relative flex gap-1 overflow-x-auto overscroll-x-contain px-1 py-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         role="list"
       >
         {questionNos.map((no) => {

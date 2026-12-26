@@ -5,9 +5,7 @@ import { englishStudyLinks } from "@/components/english/EnglishStudyLinks";
 import { historyLibraryLinks } from "@/components/history/library/HistoryLibraryLinks";
 import { HubFavoriteToggle } from "@/components/study/HubFavoriteToggle";
 import { HubFavoritesEmpty, HubViewTabs } from "@/components/study/HubViewTabs";
-import { hasExamPrintEditions } from "@/lib/exam-print";
 import { isHubExamId, type HubExamId } from "@/lib/hub-favorites";
-import { patternBookCatalog, patternBookHref } from "@/lib/pattern-books/catalog";
 import { useHomeExamFavorites } from "@/lib/use-home-exam-favorites";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -21,9 +19,9 @@ export type HomeExamCard = {
   accentFrom: string;
   accentTo: string;
   cta: string;
+  canPrint?: boolean;
+  patternBookHref?: string;
 };
-
-const examsWithPatternBooks = new Set(patternBookCatalog.map((book) => book.site));
 
 function ExamCardAction({
   href,
@@ -170,7 +168,7 @@ export function HomeExamSelection({ exams }: { exams: readonly HomeExamCard[] })
           {visible.map((exam, index) => {
             const lectureHref = exam.lectureHref;
             const examId = exam.learnHref.slice(1);
-            const canPrint = hasExamPrintEditions(examId);
+            const canPrint = Boolean(exam.canPrint);
             const hubExamId: HubExamId | null = isHubExamId(examId) ? examId : null;
 
             return (
@@ -189,7 +187,7 @@ export function HomeExamSelection({ exams }: { exams: readonly HomeExamCard[] })
                     <p className="font-display text-[13px] font-semibold tracking-[0.04em] text-fog">
                       <ChristmasCharm index={index} />{exam.eyebrow}
                     </p>
-                    <h2 className="mt-2 font-display text-[34px] font-semibold tracking-tight text-ink md:text-[40px]">
+                    <h2 className="mt-2 break-keep font-display text-[clamp(26px,7.2vw,34px)] font-semibold tracking-tight text-ink md:text-[40px]">
                       {exam.title}
                     </h2>
                   </div>
@@ -276,9 +274,9 @@ export function HomeExamSelection({ exams }: { exams: readonly HomeExamCard[] })
                             />
                           ))
                         : null}
-                      {examsWithPatternBooks.has(examId) ? (
+                      {exam.patternBookHref ? (
                         <ExamCardAction
-                          href={patternBookHref(examId)}
+                          href={exam.patternBookHref}
                           label="패턴 기본서"
                           examTitle={exam.title}
                           prefetch={false}

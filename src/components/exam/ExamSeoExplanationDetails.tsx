@@ -85,7 +85,7 @@ export function ExamSeoExplanationDetails({
     .join(" · ");
 
   return (
-    <div className="mt-10 border-t border-mist/60 pt-6">
+    <div className="exam-seo-explanations-wrap mt-10 border-t border-mist/60 pt-6">
       {overview ? (
         <section
           aria-label="문항 해설 구성 안내"

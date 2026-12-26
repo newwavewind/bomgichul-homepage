@@ -3,10 +3,17 @@
 import Link from "next/link";
 import { Fragment, useDeferredValue, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { HistoryLibraryAccess } from "@/lib/history-library-access";
+import { useMe } from "@/lib/client-session";
 import { questionShortcutTarget } from "@/lib/question-shortcuts";
-import type {
-  HistoryCatalogue, HistoryDynasty, HistoryRecord,
-  LibraryView, PersonSummary, RecordKind, SourceSummary,
+import {
+  libraryView,
+  type HistoryCatalogue,
+  type HistoryDynasty,
+  type HistoryRecord,
+  type LibraryView,
+  type PersonSummary,
+  type RecordKind,
+  type SourceSummary,
 } from "@/lib/history-library-model";
 import { HistoryPersonCard, HistorySourceCard, ReferenceLinks } from "./HistoryLibraryCards";
 
@@ -20,13 +27,35 @@ const tabs = ["sources", "people", "dynasties"] as const;
 const normalize = (value: string) => value.normalize("NFKC").toLocaleLowerCase("ko").replace(/\s/g, "");
 const isSource = (entry: SourceSummary | PersonSummary): entry is SourceSummary => "no" in entry;
 
-export function HistoryLibrary({ catalogue, access, previewIds, initialView, initialRecord, initialId }: Props) {
+export function HistoryLibrary({ catalogue: initialCatalogue, access: initialAccess, previewIds, initialView, initialRecord, initialId }: Props) {
+  const me = useMe();
+  const [sessionState, setSessionState] = useState<{
+    userId: string;
+    access: HistoryLibraryAccess;
+    catalogue?: HistoryCatalogue;
+  } | null>(null);
+  const currentUserId = me.user?.id ?? null;
+  const matchedSession = currentUserId && sessionState?.userId === currentUserId ? sessionState : null;
+  const catalogue = matchedSession?.catalogue ?? initialCatalogue;
+  const access: HistoryLibraryAccess =
+    initialAccess === "granted"
+      ? "granted"
+      : !currentUserId
+        ? "login"
+        : (matchedSession?.access ?? initialAccess);
+  const checkingPro = initialAccess !== "granted" && !me.pending && Boolean(currentUserId) && !matchedSession;
+
   const [view, setView] = useState(initialView);
   const [selection, setSelection] = useState<Selection | null>(() => {
     const id = initialRecord?.id ?? initialId;
     return initialView !== "dynasties" && id ? { kind: initialView, id, value: initialRecord ?? undefined } : null;
   });
-  const [dynasty, setDynasty] = useState(() => catalogue.dynasties.find(entry => entry.id === initialId) ?? catalogue.dynasties[0]);
+  const [selectedDynastyId, setSelectedDynastyId] = useState<string | undefined>(initialId);
+  const dynasty = useMemo(
+    () => catalogue.dynasties.find(entry => entry.id === selectedDynastyId) ?? catalogue.dynasties[0],
+    [catalogue.dynasties, selectedDynastyId],
+  );
+  const setDynasty = (entry: HistoryDynasty) => setSelectedDynastyId(entry.id);
   const [query, setQuery] = useState("");
   const [period, setPeriod] = useState("");
   const [theme, setTheme] = useState("");
@@ -40,6 +69,70 @@ export function HistoryLibrary({ catalogue, access, previewIds, initialView, ini
   const dynastiesById = useMemo(() => new Map(catalogue.dynasties.map(entry => [entry.id, entry])), [catalogue.dynasties]);
   const selectedId = view === "dynasties" ? dynasty?.id ?? initialId : selection?.id;
   const locked = !!selectedId && isLocked(view, selectedId);
+
+  // 정적 셸에서 URL 쿼리(?view=...&id=...) 복원
+  const urlSyncedRef = useRef(false);
+  useEffect(() => {
+    if (urlSyncedRef.current) return;
+    urlSyncedRef.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const reqView = libraryView(params.get("view") ?? undefined);
+    const rawId = params.get("id");
+    const reqId = rawId && rawId.length <= 160 ? rawId : undefined;
+    if (reqView === initialView && (!reqId || reqId === initialId)) return;
+    const frame = window.requestAnimationFrame(() => {
+      if (reqView === "dynasties") {
+        setView("dynasties");
+        if (reqId) setSelectedDynastyId(reqId);
+      } else {
+        const list = catalogue[reqView];
+        const target = list.find(item => item.id === reqId) ?? (!reqId ? list[0] : undefined);
+        setView(reqView);
+        if (target) {
+          setSelection({ kind: reqView, id: target.id });
+          if (access === "granted" || previewIds?.[reqView].includes(target.id)) {
+            void load(reqView, target.id).then(
+              value => setSelection(current => current?.id === target.id && current.kind === reqView ? { kind: reqView, id: target.id, value } : current),
+              error => setSelection(current => current?.id === target.id && current.kind === reqView ? { kind: reqView, id: target.id, error: error.message } : current),
+            );
+          }
+        } else if (reqId) {
+          setSelection({ kind: reqView, id: reqId });
+        }
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 로그인 사용자만 Pro 연결·전체 카탈로그를 클라이언트에서 조회(게스트는 엣지 캐시 정적 셸만으로 완료)
+  useEffect(() => {
+    if (initialAccess === "granted" || me.pending || !currentUserId) return;
+    if (sessionState?.userId === currentUserId) return;
+    let alive = true;
+    void fetch("/api/pc-access/history-library?mode=session", { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(String(res.status));
+        return (await res.json()) as { access: HistoryLibraryAccess; catalogue?: HistoryCatalogue };
+      })
+      .then((data) => {
+        if (!alive) return;
+        setSessionState({ userId: currentUserId, access: data.access, catalogue: data.catalogue });
+      })
+      .catch(() => {
+        if (alive) setSessionState({ userId: currentUserId, access: "unavailable" });
+      });
+    return () => { alive = false; };
+  }, [currentUserId, initialAccess, me.pending, sessionState?.userId]);
+
+  // Pro 권한이 확인되면 잠겨 있던 현재 선택 자료를 즉시 불러온다.
+  useEffect(() => {
+    if (access !== "granted" || view === "dynasties" || !selection || selection.value || selection.error) return;
+    const { kind, id } = selection;
+    void load(kind, id).then(
+      value => setSelection(current => current?.id === id && current.kind === kind ? { kind, id, value } : current),
+      error => setSelection(current => current?.id === id && current.kind === kind ? { kind, id, error: error.message } : current),
+    );
+  }, [access, view, selection?.id, selection?.kind, selection?.value, selection?.error]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const results = useMemo(() => {
     const words = deferredQuery.trim().split(/\s+/).filter(Boolean).map(normalize);
@@ -215,8 +308,13 @@ export function HistoryLibrary({ catalogue, access, previewIds, initialView, ini
           {results.length === 0 && <p className="hl-empty">검색 결과가 없어요.</p>}
         </aside>
         <div className="hl-detail" ref={detail}>
-          {access !== "granted" && locked ? <HistoryLibraryPro access={access} view={view} id={selectedId}/>
-            : view === "dynasties" && dynasty ? <DynastyCard key={dynasty.id} dynasty={dynasty} people={peopleById}
+          {access !== "granted" && locked ? (
+            checkingPro ? (
+              <div className="hl-empty" role="status">Pro 연결 상태를 확인하는 중이에요…</div>
+            ) : (
+              <HistoryLibraryPro access={access} view={view} id={selectedId}/>
+            )
+          ) : view === "dynasties" && dynasty ? <DynastyCard key={dynasty.id} dynasty={dynasty} people={peopleById}
               dynasties={dynastiesById} openDynasty={openDynasty} openPerson={id => openRecord("people", id)}/>
             : selection?.kind === view && selection.value ? "no" in selection.value
               ? <HistorySourceCard key={selection.value.id} item={selection.value}/>

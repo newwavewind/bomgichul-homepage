@@ -49,6 +49,13 @@ export function getComboColumnCells(choice: ExamComboChoice): string[] {
   return parts.length ? parts : [choice.text ?? ""];
 }
 
+/** ㄱ·ㄴ·ㄷ 보기 + ①②③ 조합 선지 형태의 조합형 문항 */
+export function isStatementCompositeQuestion(
+  question: Pick<ExamQuestion, "questionType" | "comboChoices">
+): boolean {
+  return question.questionType === "composite" && question.comboChoices.length > 0;
+}
+
 export function isTableCompositeQuestion(
   question: Pick<ExamQuestion, "compositeLayout" | "comboChoices"> & { stem?: string }
 ): boolean {

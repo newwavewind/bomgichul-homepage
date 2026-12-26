@@ -1486,8 +1486,9 @@ export async function getCumulativeBoard(
       { nickname: string; points: number; days: number; total: number; fromApp: boolean }
     >();
     const pageSize = 1000;
-    const maxPages = 5;
-    for (let pageIndex = 0; pageIndex < maxPages; pageIndex += 1) {
+    const maxPages = 3;
+
+    const fetchPage = async (pageIndex: number) => {
       const from = pageIndex * pageSize;
       const { data: lightPage, error: lightError } = await admin
         .from("daily_challenge_attempts")
@@ -1499,63 +1500,67 @@ export async function getCumulativeBoard(
         .range(from, from + pageSize - 1);
 
       if (!lightError && lightPage) {
-        const rows = lightPage as Array<{
+        return (lightPage as Array<{
           nickname: string;
           identity_key: string;
           correct: number;
           total: number;
           first_client?: string | null;
-        }>;
-        for (const row of rows) {
-          const fromApp = row.identity_key.startsWith("nick:") || row.first_client === "app";
-          const current = grouped.get(row.identity_key);
-          if (!current) {
-            grouped.set(row.identity_key, {
-              nickname: row.nickname,
-              points: row.correct,
-              days: 1,
-              total: row.total,
-              fromApp,
-            });
-          } else {
-            current.points += row.correct;
-            current.days += 1;
-            current.fromApp = current.fromApp || fromApp;
-          }
+        }>).map((row) => ({
+          nickname: row.nickname,
+          identity_key: row.identity_key,
+          correct: row.correct,
+          total: row.total,
+          fromApp: row.identity_key.startsWith("nick:") || row.first_client === "app",
+        }));
+      }
+
+      const { data, error } = await admin
+        .from("daily_challenge_attempts")
+        .select("nickname, identity_key, correct, total, answers")
+        .eq("exam_slug", exam)
+        .eq("subject_id", subject)
+        .eq("mode", "ranked")
+        .order("quiz_date", { ascending: false })
+        .range(from, from + pageSize - 1);
+      if (error || !data) return [];
+      return (data as Pick<
+        AttemptRow,
+        "nickname" | "identity_key" | "correct" | "total" | "answers"
+      >[]).map((row) => ({
+        nickname: row.nickname,
+        identity_key: row.identity_key,
+        correct: row.correct,
+        total: row.total,
+        fromApp: solvedInApp(row.identity_key, row.answers),
+      }));
+    };
+
+    const firstPage = await fetchPage(0);
+    const pages = [firstPage];
+    if (firstPage.length === pageSize && maxPages > 1) {
+      const extraPages = await Promise.all(
+        Array.from({ length: maxPages - 1 }, (_, i) => fetchPage(i + 1)),
+      );
+      pages.push(...extraPages);
+    }
+
+    for (const rows of pages) {
+      for (const row of rows) {
+        const current = grouped.get(row.identity_key);
+        if (!current) {
+          grouped.set(row.identity_key, {
+            nickname: row.nickname,
+            points: row.correct,
+            days: 1,
+            total: row.total,
+            fromApp: row.fromApp,
+          });
+        } else {
+          current.points += row.correct;
+          current.days += 1;
+          current.fromApp = current.fromApp || row.fromApp;
         }
-        if (rows.length < pageSize) break;
-      } else {
-        const { data, error } = await admin
-          .from("daily_challenge_attempts")
-          .select("nickname, identity_key, correct, total, answers")
-          .eq("exam_slug", exam)
-          .eq("subject_id", subject)
-          .eq("mode", "ranked")
-          .order("quiz_date", { ascending: false })
-          .range(from, from + pageSize - 1);
-        if (error) break;
-        const rows = (data ?? []) as Pick<
-          AttemptRow,
-          "nickname" | "identity_key" | "correct" | "total" | "answers"
-        >[];
-        for (const row of rows) {
-          const fromApp = solvedInApp(row.identity_key, row.answers);
-          const current = grouped.get(row.identity_key);
-          if (!current) {
-            grouped.set(row.identity_key, {
-              nickname: row.nickname,
-              points: row.correct,
-              days: 1,
-              total: row.total,
-              fromApp,
-            });
-          } else {
-            current.points += row.correct;
-            current.days += 1;
-            current.fromApp = current.fromApp || fromApp;
-          }
-        }
-        if (rows.length < pageSize) break;
       }
     }
 

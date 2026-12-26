@@ -135,5 +135,15 @@ describe("12-10 검수: http 넘김·공유 API·메타데이터 캐시", async 
     expect(freshSecondsFor("https://www.bomgichul.com/police/exam/subject/2026/a/1", shared())).toBe(FRESH_SECONDS);
     expect(freshSecondsFor("https://www.bomgichul.com/concepts/subject/name", shared())).toBe(FRESH_SECONDS);
     expect(freshSecondsFor("https://www.bomgichul.com/history", shared({ "cache-control": "s-maxage=86400" }))).toBe(FRESH_SECONDS);
+    expect(freshSecondsFor("https://www.bomgichul.com/api/past-exam-pdfs?q=민법", shared({ "cache-control": "public, s-maxage=60" }))).toBe(60);
+  });
+
+  it("검색어 질의 API 는 KV 폭증을 막기 위해 지역 캐시만 쓰고, 게스트 메모·공개 공유 목록은 안전하게 캐시한다", () => {
+    expect(requestUsesEdgeCache(new Request("https://www.bomgichul.com/api/past-exam-pdfs?q=민법"))).toBe(true);
+    expect(requestUsesPageKv(new Request("https://www.bomgichul.com/api/past-exam-pdfs?q=민법"))).toBe(false);
+    expect(requestUsesEdgeCache(new Request("https://www.bomgichul.com/api/exam/my-memos?subject=a&year=2025&no=1"))).toBe(true);
+    expect(requestUsesEdgeCache(new Request("https://www.bomgichul.com/api/exam/my-memos?subject=a&year=2025&no=1", { headers: { cookie: "sb-x-auth-token=1" } }))).toBe(false);
+    expect(requestUsesEdgeCache(new Request("https://www.bomgichul.com/api/chat/share-catalog?kind=subjects", { headers: { cookie: "sb-x-auth-token=1" } }))).toBe(true);
+    expect(requestUsesEdgeCache(new Request("https://www.bomgichul.com/api/chat/share-catalog?kind=wrongs"))).toBe(false);
   });
 });

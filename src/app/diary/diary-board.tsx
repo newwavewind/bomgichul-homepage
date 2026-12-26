@@ -85,9 +85,11 @@ export async function DiaryBoard({
     Number.isFinite(requested) ? Math.trunc(requested) : todayDDay,
   );
 
-  const todayDiary = user ? await getTodayDiary(user.id, scope) : null;
-  const streak = user ? await getUserDiaryStreak(user.id, scope) : 0;
-  const diaries = await getDiariesByDDay(selectedDDay, scope);
+  const [todayDiary, streak, diaries] = await Promise.all([
+    user ? getTodayDiary(user.id, scope) : Promise.resolve(null),
+    user ? getUserDiaryStreak(user.id, scope) : Promise.resolve(0),
+    getDiariesByDDay(selectedDDay, scope),
+  ]);
   const yearGroups = groupDiariesByExamYear(diaries);
   const authorActivity = await getUserActivityScores(
     diaries.map((diary) => diary.author_id),

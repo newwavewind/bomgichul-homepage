@@ -26,11 +26,11 @@ function StemHeading({
 }) {
   const body = renderUnderlinedText(text, underlines, baseOffset);
   if (questionNo == null) {
-    return <h1 className={className}><ChristmasCharm index={0} />{body}</h1>;
+    return <h1 className={`break-keep [overflow-wrap:break-word] ${className}`}><ChristmasCharm index={0} />{body}</h1>;
   }
 
   return (
-    <h1 className={`flex gap-x-2 ${className}`}>
+    <h1 className={`flex gap-x-2 break-keep [overflow-wrap:break-word] ${className}`}>
       <span className="shrink-0 select-none tabular-nums"><ChristmasCharm index={questionNo} />{questionNo}.</span>
       <span className="min-w-0 flex-1 whitespace-pre-line">{body}</span>
     </h1>
@@ -248,7 +248,7 @@ export function QuestionStem({
               return (
                 <p
                   key={i}
-                  className={`whitespace-pre-line font-display leading-relaxed ${
+                  className={`whitespace-pre-line break-keep [overflow-wrap:break-word] font-display leading-relaxed ${
                     isJamoItem
                       ? "mt-1.5 text-body text-ink first:mt-0"
                       : isSubItem

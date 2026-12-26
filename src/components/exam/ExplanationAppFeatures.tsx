@@ -1,5 +1,6 @@
 "use client";
 
+import "@/styles/exam-explanation.css";
 import { createContext, useContext, useId, useRef, useState, type ReactNode } from "react";
 import { ExamExplanationAiMenu } from "@/components/exam/ExamExplanationAiMenu";
 import { HistoryNotebookPreview } from "@/components/history/HistoryNotebookPreview";
