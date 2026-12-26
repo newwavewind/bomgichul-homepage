@@ -112,22 +112,8 @@ function FestoonGarland({ right = false }: { right?: boolean }) {
 
 export function NewYearTrim() {
   const active = useContext(NewYear);
-  const [still, setStill] = useState(() => {
-    try {
-      return localStorage.getItem("bom-newyear-still") === "1";
-    } catch {
-      return false;
-    }
-  });
-
-  useEffect(() => {
-    document.documentElement.toggleAttribute("data-newyear-still", still);
-    return () => document.documentElement.removeAttribute("data-newyear-still");
-  }, [still]);
 
   if (!active) return <div className="ny-trim ny-reserve" aria-hidden="true" />;
-
-  const label = still ? "새해 모션 켜기" : "새해 모션 멈추기";
 
   return (
     <div className="ny-trim">
@@ -138,35 +124,7 @@ export function NewYearTrim() {
           <span className="ny-greeting" aria-hidden="true">Happy New Year 2027</span>
           <span className="ny-trim-spark ny-trim-spark-b" aria-hidden="true">✦</span>
         </div>
-        <div className="ny-trim-sub-row">
-          <span className="ny-trim-sub">2027년, 합격의 봄을 함께 열어요</span>
-          <button
-            className="ny-motion-btn"
-            type="button"
-            aria-label={label}
-            title={label}
-            aria-pressed={still}
-            onClick={() => {
-              const next = !still;
-              setStill(next);
-              try {
-                localStorage.setItem("bom-newyear-still", next ? "1" : "0");
-              } catch {}
-            }}
-          >
-            {still ? (
-              <svg aria-hidden="true" viewBox="0 0 20 20" width="13" height="13" fill="currentColor">
-                <path d="M6.5 4.7a1 1 0 0 1 1.5-.86l7.5 4.8a1 1 0 0 1 0 1.72l-7.5 4.8A1 1 0 0 1 6.5 14.3V4.7Z" />
-              </svg>
-            ) : (
-              <svg aria-hidden="true" viewBox="0 0 20 20" width="13" height="13" fill="currentColor">
-                <rect x="5" y="4" width="3.5" height="12" rx="1.2" />
-                <rect x="11.5" y="4" width="3.5" height="12" rx="1.2" />
-              </svg>
-            )}
-            <span>{still ? "모션 켜기" : "모션 끄기"}</span>
-          </button>
-        </div>
+        <span className="ny-trim-sub">2027년, 합격의 봄을 함께 열어요</span>
       </div>
       <FestoonGarland right />
     </div>
