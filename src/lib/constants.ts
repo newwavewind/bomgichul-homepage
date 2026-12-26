@@ -402,20 +402,6 @@ export const BROKER_EXAM_SCHEDULE = [
   },
 ] as const;
 
-export const DIARY_MOODS = [
-  { value: "great", label: "최고", emoji: "🔥" },
-  { value: "good", label: "좋음", emoji: "😊" },
-  { value: "okay", label: "보통", emoji: "😐" },
-  { value: "tired", label: "피곤", emoji: "😴" },
-  { value: "hard", label: "힘듦", emoji: "😓" },
-] as const;
-
-export type DiaryMood = (typeof DIARY_MOODS)[number]["value"];
-
-export const DIARY_MOOD_MAP = Object.fromEntries(
-  DIARY_MOODS.map((m) => [m.value, m.label]),
-) as Record<DiaryMood, string>;
-
 export const ARCHIVE_RESOURCE_TYPES = [
   { value: "all", label: "전체" },
   { value: "past_exam", label: "기출" },

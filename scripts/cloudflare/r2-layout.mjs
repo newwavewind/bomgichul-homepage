@@ -9,6 +9,7 @@ export const STATIC_PREFIXES = [
   "audio",
   "lecture-boards",
   "japanese",
+  "bible-english",
 ];
 
 // data/ 전체는 비공개 버킷(DATA_BUCKET)에 같은 상대 경로로 둔다. 유료 자료가 섞여 있어 공개 주소를 열지 않는다.

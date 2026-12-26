@@ -7,7 +7,7 @@ import type { OceanRank } from "@/lib/ocean-ranks";
 import { useEffect, useId, useRef, useState } from "react";
 import {
   archiveBaseHref, communityBaseHref, communityScopeLabel, communityScopes,
-  diaryBaseHref, faqBaseHref, scopeFromPathname, trackHubHref,
+  faqBaseHref, scopeFromPathname, trackHubHref,
 } from "@/lib/exam-track/community";
 import { isPublicCommunityScopeVisible } from "@/lib/public-exam-visibility";
 
@@ -15,7 +15,6 @@ const exams = communityScopes.filter(isPublicCommunityScopeVisible);
 const icons = {
   chat: "M6 18H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-7l-6 4z M7 9h10M7 13h6",
   archive: "M3 8V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v11H3z M3 10h18",
-  pen: "M13 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8 M18 2l4 4-11 11H7v-4z",
   book: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
   help: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M9 9a3 3 0 1 1 5 2c-1 1-2 1-2 3 M12 17v.2",
   grid: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
@@ -31,6 +30,7 @@ type MenuLink = [label: string, href: string, icon: keyof typeof icons];
 const shortcuts: MenuLink[] = [
   ["전체 시험", "/", "grid"],
   ["일본어 마스터", "/japanese", "book"],
+  ["바이블 잉글리시", "/bible-english", "book"],
   ["기출 검색", "/search", "search"],
   ["카드 전시관", "/cards", "cards"],
   ["패턴 기본서", "/pattern-books", "book"],
@@ -99,7 +99,6 @@ export function SiteMenu({ pathname, user, unread, open, setOpen }: Props) {
   const examLinks: MenuLink[] = [
     ["커뮤니티", communityBaseHref(scope), "chat"],
     ["자료실", archiveBaseHref(scope), "archive"],
-    ["수험일기", diaryBaseHref(scope), "pen"],
     ["학습 홈", trackHubHref(scope), "book"],
     ["이용 안내", faqBaseHref(scope), "help"],
   ];
@@ -125,7 +124,7 @@ export function SiteMenu({ pathname, user, unread, open, setOpen }: Props) {
         </svg>}
       </>
     );
-    if (href === "/japanese") {
+    if (href === "/japanese" || href === "/bible-english") {
       return (
         <a key={href} href={href} onClick={() => setOpen(false)} className={className}>
           {inner}

@@ -38,6 +38,14 @@ const nextConfig: NextConfig = {
           destination: "/japanese/index.html",
         },
         {
+          source: "/bible-english",
+          destination: "/bible-english/index.html",
+        },
+        {
+          source: "/bible-english/",
+          destination: "/bible-english/index.html",
+        },
+        {
           source: "/api/pc-access/study",
           destination: "/api/pc-access/question-data",
           has: [{ type: "query", key: "feature", value: "(?:question|glossary|term-exam|notebook)" }],
@@ -185,6 +193,7 @@ const nextConfig: NextConfig = {
           "**/.next/**",
           "**/ox-quiz-app/**",
           "**/public/japanese/**",
+          "**/public/bible-english/**",
         ],
       };
     }

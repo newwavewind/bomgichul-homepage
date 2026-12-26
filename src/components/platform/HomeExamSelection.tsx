@@ -72,15 +72,24 @@ const JAPANESE_APP_ACTIONS = [
   { href: "/japanese#lens", label: "사진·통역" },
 ] as const;
 
+const BIBLE_ENGLISH_APP_ACTIONS = [
+  { href: "/bible-english#bible", label: "성경 읽기" },
+  { href: "/bible-english#daily10", label: "매일 10구절" },
+  { href: "/bible-english#allu", label: "성경 영어" },
+  { href: "/bible-english#words", label: "단어장" },
+  { href: "/bible-english#search", label: "성경 검색" },
+] as const;
+
 type ViewMode = "all" | "mine" | "공무원" | "전문자격" | "어학·한국사";
 
 const EXAM_GROUP_BY_ID: Record<string, Exclude<ViewMode, "all" | "mine">> = {
   "public-service": "공무원",
   police: "공무원",
   firefighter: "공무원",
+  english: "공무원",
   gugeo: "공무원",
-  english: "어학·한국사",
   japanese: "어학·한국사",
+  "bible-english": "어학·한국사",
   history: "어학·한국사",
   "real-estate": "전문자격",
   housing: "전문자격",
@@ -213,6 +222,25 @@ export function HomeExamSelection({ exams }: { exams: readonly HomeExamCard[] })
                         hardLink
                       />
                       {JAPANESE_APP_ACTIONS.map(({ href, label }) => (
+                        <ExamCardAction
+                          key={href}
+                          href={href}
+                          label={label}
+                          examTitle={exam.title}
+                          hardLink
+                        />
+                      ))}
+                    </>
+                  ) : examId === "bible-english" ? (
+                    <>
+                      <ExamCardAction
+                        href="/bible-english"
+                        label="학습 시작"
+                        examTitle={exam.title}
+                        primary
+                        hardLink
+                      />
+                      {BIBLE_ENGLISH_APP_ACTIONS.map(({ href, label }) => (
                         <ExamCardAction
                           key={href}
                           href={href}

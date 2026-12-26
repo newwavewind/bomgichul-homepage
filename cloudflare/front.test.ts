@@ -234,4 +234,47 @@ describe("지난 배포의 정적 파일", () => {
     expect(idxRes.status).toBe(200);
     expect(idxRes.headers.get("cache-control")).toContain("s-maxage=86400");
   });
+
+  it("바이블 잉글리시(/bible-english·/bible-english/·assets·cardbg)를 본체 없이 R2 에서 직접 제공한다", async () => {
+    const store = {
+      get: vi.fn(async (key: string) => {
+        const files: Record<string, { body: string; type: string }> = {
+          "bible-english/index.html": { body: "<!doctype html><title>바이블 잉글리시</title>", type: "text/html; charset=utf-8" },
+          "bible-english/assets/index-abc.js": { body: "console.log(1)", type: "text/javascript" },
+          "bible-english/cardbg/thumb/sample.webp": { body: "webp", type: "image/webp" },
+        };
+        const hit = files[key];
+        if (!hit) return null;
+        return {
+          body: new Response(hit.body).body!,
+          size: hit.body.length,
+          httpEtag: '"b"',
+          uploaded: new Date(),
+          writeHttpMetadata: (headers: Headers) => headers.set("content-type", hit.type),
+        };
+      }),
+    };
+    const run = async (path: string) => {
+      const { env, ctx } = setup();
+      const res = await front.fetch(asset(path), { ...env, STATIC_BUCKET: store }, ctx);
+      expect(env.BACKEND.fetch).not.toHaveBeenCalled();
+      return res;
+    };
+
+    const rootRes = await run("/bible-english");
+    expect(rootRes.status).toBe(200);
+    expect(rootRes.headers.get("cache-control")).toBe("public, no-cache, max-age=0, must-revalidate");
+    expect(await rootRes.text()).toContain("바이블 잉글리시");
+
+    const slashRes = await run("/bible-english/");
+    expect(slashRes.status).toBe(200);
+
+    const jsRes = await run("/bible-english/assets/index-abc.js");
+    expect(jsRes.status).toBe(200);
+    expect(jsRes.headers.get("cache-control")).toContain("immutable");
+
+    const thumbRes = await run("/bible-english/cardbg/thumb/sample.webp");
+    expect(thumbRes.status).toBe(200);
+    expect(thumbRes.headers.get("cache-control")).toContain("s-maxage=86400");
+  });
 });

@@ -38,27 +38,3 @@ export const hasPublicListingContent = cache(async function hasPublicListingCont
     return null;
   }
 });
-
-/**
- * Check whether an exam's public study diary has at least one published entry.
- * Confirmed empty diaries are marked noindex until study entries are posted.
- */
-export const hasPublicDiaryContent = cache(async function hasPublicDiaryContent(
-  scope: CommunityScope,
-): Promise<boolean | null> {
-  if (!isSupabaseConfigured()) return null;
-
-  try {
-    const supabase = createPublicClient();
-    const { data, error } = await supabase
-      .from("study_diaries")
-      .select("id")
-      .eq("community_scope", scope)
-      .limit(1);
-
-    if (error || data === null) return null;
-    return data.length > 0;
-  } catch {
-    return null;
-  }
-});

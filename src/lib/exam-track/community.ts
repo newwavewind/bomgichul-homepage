@@ -184,47 +184,6 @@ export function archiveBaseHref(scope: CommunityScope): string {
   }
 }
 
-export function diaryBaseHref(scope: CommunityScope): string {
-  switch (scope) {
-    case "public_service":
-      return "/public-service/diary";
-    case "police":
-      return `${POLICE_TRACK.basePath}/diary`;
-    case "firefighter":
-      return `${FIREFIGHTER_TRACK.basePath}/diary`;
-    case "housing":
-      return `${HOUSING_TRACK.basePath}/diary`;
-    case "social_worker":
-      return `${SOCIAL_WORKER_TRACK.basePath}/diary`;
-    case "history":
-      return `${HISTORY_TRACK.basePath}/diary`;
-    case "english":
-      return `${ENGLISH_TRACK.basePath}/diary`;
-    case "gugeo":
-      return `${GUGEO_TRACK.basePath}/diary`;
-    case "haengjeongsa":
-      return `${HAENGJEONGSA_TRACK.basePath}/diary`;
-    case "semusa":
-      return `${SEMUSA_TRACK.basePath}/diary`;
-    case "sanan":
-      return `${SANAN_TRACK.basePath}/diary`;
-    case "sonhae":
-      return `${SONHAE_TRACK.basePath}/diary`;
-    case "nomusa":
-      return `${NOMUSA_TRACK.basePath}/diary`;
-    case "gyeongbi":
-      return `${GYEONGBI_TRACK.basePath}/diary`;
-    case "gamjeong":
-      return `${GAMJEONG_TRACK.basePath}/diary`;
-    case "mullyu":
-      return `${MULLYU_TRACK.basePath}/diary`;
-    case "youth":
-      return `${YOUTH_TRACK.basePath}/diary`;
-    default:
-      return "/diary";
-  }
-}
-
 export function faqBaseHref(scope: CommunityScope): string {
   switch (scope) {
     case "public_service":
@@ -387,14 +346,6 @@ export function archiveEyebrow(scope: CommunityScope): string {
     default:
       return "공인중개사 수험 자료 공유";
   }
-}
-
-export function diaryTitle(scope: CommunityScope): string {
-  return `${communityScopeLabel(scope)} 수험일기`;
-}
-
-export function diaryEyebrow(scope: CommunityScope): string {
-  return `${communityScopeLabel(scope)} 공개 수험 기록`;
 }
 
 export function faqTitle(scope: CommunityScope): string {

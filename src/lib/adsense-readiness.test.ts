@@ -1,32 +1,26 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { PUBLISHER_CONTACT_EMAIL } from "@/lib/constants";
 import { buildExplanationOverview } from "@/components/exam/ExamQuestionSeoExplanations";
 import { ExamSeoExplanationDetails } from "@/components/exam/ExamSeoExplanationDetails";
 import { metadata as cardsMetadata } from "@/app/cards/layout";
 import { metadata as printExamsMetadata } from "@/app/print-exams/page";
 import { generateMetadata as pcProSiteMetadata } from "@/app/pc-pro/[site]/page";
-import { buildDiaryMetadata } from "@/app/diary/diary-board";
 import { dailyRanksMetadata, dailyResultMetadata } from "@/components/daily/DailyScreens";
-import { hasPublicDiaryContent } from "@/lib/exam-track/public-listing-content";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/exam-track/public-listing-content", () => ({
   hasPublicListingContent: vi.fn().mockResolvedValue(true),
-  hasPublicDiaryContent: vi.fn(),
 }));
 vi.mock("@/lib/supabase/env", () => ({ isSupabaseConfigured: () => false }));
 
 beforeAll(() => vi.stubGlobal("React", React));
 afterAll(() => vi.unstubAllGlobals());
-beforeEach(() => {
-  vi.mocked(hasPublicDiaryContent).mockReset().mockResolvedValue(false);
-});
 
 describe("AdSense content and indexing readiness", () => {
-  it("marks thin interactive tools, CSR gallery, paywall linkers, and empty diaries noindex", async () => {
+  it("marks thin interactive tools, CSR gallery, and paywall linkers noindex", async () => {
     expect(cardsMetadata.robots).toMatchObject({ index: false, follow: true });
 
     const printMeta = printExamsMetadata;
@@ -45,19 +39,6 @@ describe("AdSense content and indexing readiness", () => {
 
     const resultMeta = await dailyResultMetadata("police", Promise.resolve({}));
     expect(resultMeta.robots).toMatchObject({ index: false, follow: true });
-
-    const emptyDiary = await buildDiaryMetadata({
-      searchParams: Promise.resolve({}),
-      scope: "police",
-    });
-    expect(emptyDiary.robots).toMatchObject({ index: false, follow: true });
-
-    vi.mocked(hasPublicDiaryContent).mockResolvedValueOnce(true);
-    const activeDiary = await buildDiaryMetadata({
-      searchParams: Promise.resolve({}),
-      scope: "police",
-    });
-    expect(activeDiary.robots).toBeUndefined();
   });
 
   it("renders non-spoiler editorial overview and clickable summary on question pages", () => {

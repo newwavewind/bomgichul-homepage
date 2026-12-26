@@ -19,6 +19,73 @@ export function GuestChatWidget({
   const [open, setOpen] = useState(forceOpen || openNonce !== 0);
   const [onlineUsers, setOnlineUsers] = useState<OnlineUser[]>([]);
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const mq = window.matchMedia("(max-width: 639px)");
+    const html = document.documentElement;
+    const body = document.body;
+    let locked = false;
+    let prevHtmlOverflow = "";
+    let prevBodyOverflow = "";
+    let prevBodyOverscroll = "";
+    const lock = () => {
+      if (locked) return;
+      locked = true;
+      prevHtmlOverflow = html.style.overflow;
+      prevBodyOverflow = body.style.overflow;
+      prevBodyOverscroll = body.style.overscrollBehavior;
+      html.style.overflow = "hidden";
+      body.style.overflow = "hidden";
+      body.style.overscrollBehavior = "none";
+    };
+    const unlock = () => {
+      if (!locked) return;
+      locked = false;
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      body.style.overscrollBehavior = prevBodyOverscroll;
+    };
+    const sync = () => {
+      if (mq.matches) lock();
+      else unlock();
+    };
+    sync();
+    mq.addEventListener("change", sync);
+    return () => {
+      mq.removeEventListener("change", sync);
+      unlock();
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey) return;
+      const target = event.target as HTMLElement | null;
+      const scrollable = target?.closest<HTMLElement>(".chat-scroll-body");
+      if (scrollable && panel.contains(scrollable)) {
+        const atTop = scrollable.scrollTop <= 0 && event.deltaY < 0;
+        const atBottom =
+          scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 1 &&
+          event.deltaY > 0;
+        if (atTop || atBottom || scrollable.scrollHeight <= scrollable.clientHeight + 1) {
+          event.preventDefault();
+        }
+        return;
+      }
+      const fallbackScroll = panel.querySelector<HTMLElement>(".chat-scroll-body");
+      if (fallbackScroll && Math.abs(event.deltaY) >= Math.abs(event.deltaX)) {
+        fallbackScroll.scrollTop += event.deltaY;
+        event.preventDefault();
+      }
+    };
+    panel.addEventListener("wheel", onWheel, { passive: false });
+    return () => panel.removeEventListener("wheel", onWheel);
+  }, [open]);
 
   const [openRequest, setOpenRequest] = useState({ forceOpen, openNonce });
   if (openRequest.forceOpen !== forceOpen || openRequest.openNonce !== openNonce) {
@@ -61,6 +128,7 @@ export function GuestChatWidget({
 
       {open ? (
         <section
+          ref={panelRef}
           aria-label="봄기출 채팅"
           className="chat-panel chat-panel--guest chat-panel-enter fixed inset-0 z-[60] flex flex-col overflow-hidden sm:inset-auto sm:bottom-24 sm:right-5 sm:h-[min(82dvh,720px)] sm:w-[min(92vw,440px)] sm:rounded-[28px]"
           onTouchStart={(event) => {
@@ -107,7 +175,7 @@ export function GuestChatWidget({
             </header>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          <div className="chat-scroll-body min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
             <div className="chat-guest-card rounded-[22px] p-4">
               <p className="chat-section-heading flex items-center gap-2 font-display text-[13px] font-bold">
                 <ChatGlyph name="friends" className="h-4 w-4 text-[var(--chat-accent)]" />

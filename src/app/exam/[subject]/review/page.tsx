@@ -12,8 +12,7 @@ import type { ExamSubject } from "@/lib/exam-questions";
 import { getWrongAttemptsForSubject } from "@/lib/attempts";
 import { getBookmarksForUser } from "@/lib/bookmarks";
 import { buildDailyReviewQueue } from "@/lib/daily-review";
-import { getTodayDiary } from "@/lib/diary";
-import { getKSTDateString } from "@/lib/exam";
+import { getExamCountdown, getKSTDateString } from "@/lib/exam";
 import { getAttemptsForSubject, buildSubjectStudyStats, type SubjectStudyStats } from "@/lib/study-analytics";
 import { getUser } from "@/lib/auth";
 
@@ -55,14 +54,13 @@ export default async function DailyReviewPage({ params }: ReviewPageProps) {
   let studyStats: SubjectStudyStats | null = null;
 
   if (user) {
-    const [todayDiary, bookmarks, wrongAttempts, attempts] = await Promise.all([
-      getTodayDiary(user.id),
+    const [bookmarks, wrongAttempts, attempts] = await Promise.all([
       getBookmarksForUser(user.id),
       getWrongAttemptsForSubject(user.id, subject),
       getAttemptsForSubject(user.id, subject),
     ]);
 
-    daysUntilExam = todayDiary?.days_until_exam ?? null;
+    daysUntilExam = getExamCountdown().days;
     studyStats = buildSubjectStudyStats(subject, attempts);
     const subjectBookmarks = bookmarks.filter((b) => b.subject === subject);
 

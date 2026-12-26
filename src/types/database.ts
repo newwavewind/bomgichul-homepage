@@ -403,23 +403,6 @@ export interface PaginatedResult<T> {
   totalPages: number;
 }
 
-export type DiaryMood = "great" | "good" | "okay" | "tired" | "hard";
-
-export interface StudyDiary {
-  id: string;
-  author_id: string;
-  diary_date: string;
-  days_until_exam: number;
-  community_scope: CommunityScope;
-  content: string;
-  mood: DiaryMood | null;
-  study_minutes: number;
-  is_public: boolean;
-  created_at: string;
-  updated_at: string;
-  profiles?: Pick<Profile, "nickname" | "avatar_url">;
-}
-
 export interface MockExamSession {
   id: string;
   user_id: string;

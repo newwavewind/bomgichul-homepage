@@ -4798,9 +4798,91 @@ export function ChatWidget({
                             : "메시지";
 
   // 탭 전환 시 스크롤 영역을 맨 위로 맞춘다
+  const panelRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    document.querySelector(".chat-scroll-body")?.scrollTo(0, 0);
+    panelRef.current?.querySelector(".chat-scroll-body")?.scrollTo(0, 0);
   }, [view, hubTab]);
+
+  // 모바일/좁은 화면(<640px) 전체화면 시트일 때 뒷배경 스크롤을 완전히 잠근다.
+  useEffect(() => {
+    if (isFullscreen || !open) return;
+    const mq = window.matchMedia("(max-width: 639px)");
+    const html = document.documentElement;
+    const body = document.body;
+    let locked = false;
+    let prevHtmlOverflow = "";
+    let prevBodyOverflow = "";
+    let prevBodyOverscroll = "";
+
+    const lock = () => {
+      if (locked) return;
+      locked = true;
+      prevHtmlOverflow = html.style.overflow;
+      prevBodyOverflow = body.style.overflow;
+      prevBodyOverscroll = body.style.overscrollBehavior;
+      html.style.overflow = "hidden";
+      body.style.overflow = "hidden";
+      body.style.overscrollBehavior = "none";
+    };
+    const unlock = () => {
+      if (!locked) return;
+      locked = false;
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      body.style.overscrollBehavior = prevBodyOverscroll;
+    };
+    const sync = () => {
+      if (mq.matches) lock();
+      else unlock();
+    };
+    sync();
+    mq.addEventListener("change", sync);
+    return () => {
+      mq.removeEventListener("change", sync);
+      unlock();
+    };
+  }, [isFullscreen, open]);
+
+  // 채팅 패널 안(헤더·탭·경계 포함)에서 휠 스크롤이 뒷배경 페이지로 새어 나가는 현상을 차단한다.
+  useEffect(() => {
+    if (isFullscreen || !open) return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey) return;
+      const target = event.target as HTMLElement | null;
+      const scrollable = target?.closest<HTMLElement>(
+        ".chat-scroll-body, .chat-info-panel, .chat-sheet, textarea, [data-chat-scroll]",
+      );
+      if (scrollable && panel.contains(scrollable)) {
+        if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+        const canScrollY = scrollable.scrollHeight > scrollable.clientHeight + 1;
+        if (!canScrollY) {
+          event.preventDefault();
+          return;
+        }
+        const atTop = scrollable.scrollTop <= 0 && event.deltaY < 0;
+        const atBottom =
+          scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 1 &&
+          event.deltaY > 0;
+        if (atTop || atBottom) {
+          event.preventDefault();
+        }
+        return;
+      }
+      // 헤더·탭 등 비스크롤 영역에서 휠할 때는 뒷배경 대신 해당 영역의 채팅 목록을 스크롤한다.
+      const pane = target?.closest<HTMLElement>(".chat-split-left, .chat-split-right") ?? panel;
+      const fallbackScroll =
+        pane.querySelector<HTMLElement>(".chat-scroll-body") ??
+        panel.querySelector<HTMLElement>(".chat-scroll-body");
+      if (fallbackScroll && Math.abs(event.deltaY) >= Math.abs(event.deltaX)) {
+        fallbackScroll.scrollTop += event.deltaY;
+        event.preventDefault();
+      }
+    };
+    panel.addEventListener("wheel", onWheel, { passive: false });
+    return () => panel.removeEventListener("wheel", onWheel);
+  }, [isFullscreen, open, view, hubTab]);
   const hubView = view === "list" || view === "friends" || view === "topics" || view === "communities";
   const activeHubTab: "friends" | "list" | "topics" = splitMode
     ? hubTab
@@ -5181,7 +5263,7 @@ export function ChatWidget({
 
   const friendsBody = (
     <div
-      className="chat-scroll-body chat-directory flex-1 overflow-y-auto"
+      className="chat-scroll-body chat-directory min-h-0 flex-1 overflow-y-auto overscroll-contain"
       onScroll={(event) => {
         if (!hasMoreMembers || memberLoadingRef.current || searchQuery.trim()) return;
         const el = event.currentTarget;
@@ -5545,7 +5627,7 @@ export function ChatWidget({
   );
 
   const topicsBody = (
-    <div className="chat-scroll-body chat-room-directory flex-1 overflow-y-auto">
+    <div className="chat-scroll-body chat-room-directory min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <div className="chat-topic-toolbar">
         <div className="relative">
           <ChatGlyph name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fog" />
@@ -7241,6 +7323,7 @@ export function ChatWidget({
 
       {open ? (
         <div
+          ref={panelRef}
           className={`chat-panel flex flex-col overflow-hidden ${
             isFullscreen
               ? "is-fullscreen relative h-full w-full"

@@ -11,6 +11,7 @@ export const HUB_EXAM_IDS = [
   "history",
   "english",
   "japanese",
+  "bible-english",
   "gugeo",
   "haengjeongsa",
   "semusa",

@@ -1,10 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import {
-  hasPublicDiaryContent,
-  hasPublicListingContent,
-} from "@/lib/exam-track/public-listing-content";
+import { hasPublicListingContent } from "@/lib/exam-track/public-listing-content";
 
 vi.mock("@/lib/supabase/public", () => ({ createPublicClient: vi.fn() }));
 vi.mock("@/lib/supabase/env", () => ({ isSupabaseConfigured: vi.fn() }));
@@ -49,16 +46,6 @@ describe("public listing content availability", () => {
     expect(query.eq).toHaveBeenCalledWith("category", "resource");
     expect(query.not).not.toHaveBeenCalled();
     expect(query.limit).toHaveBeenCalledWith(1);
-  });
-
-  it("checks public study diaries and fails open on errors", async () => {
-    const emptyQuery = mockResult([], null);
-    expect(await hasPublicDiaryContent("police")).toBe(false);
-    expect(emptyQuery.eq).toHaveBeenCalledWith("community_scope", "police");
-    mockResult([{ id: "diary-1" }], null);
-    expect(await hasPublicDiaryContent("police")).toBe(true);
-    mockResult([], { message: "db error" });
-    expect(await hasPublicDiaryContent("police")).toBeNull();
   });
 
   it("keeps errors, missing data, exceptions and absent configuration unknown", async () => {

@@ -413,27 +413,6 @@ const ARCHIVE_COPY: Record<
   ],
 };
 
-const DIARY_COPY: Record<VisualScope, string> = {
-  real_estate: "민법 계약해제 정리",
-  public_service: "행정법 하자·무효 정리",
-  police: "헌법 기본권 제한 정리",
-  firefighter: "연소 조건·소화 정리",
-  housing: "회계 분개 연습 정리",
-  social_worker: "인간발달 이론 비교 정리",
-  history: "고려 무신정권 연표 정리",
-  english: "기출 빈출 어휘 정리",
-  gugeo: "맞춤법·높임법 정리",
-  haengjeongsa: "민법 법률행위 정리",
-  semusa: "세법 소득세 과세표준 정리",
-  sanan: "산업안전보건법 교육시간 정리",
-  sonhae: "보험편 법적 성질 정리",
-  nomusa: "근로기준법 해고 제한 정리",
-  gyeongbi: "경비업법 허가·신고 정리",
-  gamjeong: "부동산학원론 감정평가 방식 정리",
-  mullyu: "인코텀즈 위험 이전 정리",
-  youth: "비행 중화 기술 다섯 가지 정리",
-};
-
 function PhoneFrame({
   children,
   caption,
@@ -646,27 +625,6 @@ export function ArchiveVisual({ scope = "real_estate" }: { scope?: VisualScope }
             </span>
           </div>
         ))}
-      </div>
-    </PhoneFrame>
-  );
-}
-
-export function DiaryVisual({ scope = "real_estate" }: { scope?: VisualScope }) {
-  return (
-    <PhoneFrame caption="수험일기" tint="lavender">
-      <div className="space-y-3">
-        <div className="rounded-xl border border-carbon/30 bg-paper px-3 py-2.5 text-center">
-          <p className="font-display text-[11px] text-smoke">시험까지</p>
-          <p className="font-display text-[22px] font-bold text-ink">D-109</p>
-        </div>
-        <div className="rounded-xl border border-carbon/30 bg-paper px-3 py-2.5">
-          <p className="font-display text-[11px] text-smoke">오늘의 기록</p>
-          <p className="mt-1 font-display text-[13px] font-semibold text-ink">
-            {DIARY_COPY[scope]}
-          </p>
-          <div className="mt-2 h-1.5 w-full rounded-full bg-mist" />
-          <div className="mt-1 h-1.5 w-2/3 rounded-full bg-mist" />
-        </div>
       </div>
     </PhoneFrame>
   );

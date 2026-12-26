@@ -136,7 +136,14 @@
   outline: none;
 }
 
-/* Bespoke sleek scrollbars */
+/* Bespoke sleek scrollbars & strict scroll containment */
+.chat-scroll-body,
+.chat-panel [class*="overflow-y-auto"] {
+  min-height: 0;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
 .chat-panel ::-webkit-scrollbar,
 .chat-sheet ::-webkit-scrollbar {
   width: 5px;
@@ -163,6 +170,7 @@
   position: relative;
   z-index: 25;
   flex: none;
+  touch-action: none;
   background: var(--chat-glass);
   backdrop-filter: blur(22px) saturate(175%);
   -webkit-backdrop-filter: blur(22px) saturate(175%);
@@ -574,6 +582,8 @@
   border: 1px solid var(--chat-border);
   box-shadow: var(--chat-shadow-card);
   min-width: 0;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 62px;
 }
 .chat-person-card--request {
   background: light-dark(linear-gradient(135deg, #fffdf7 0%, #fff7ed 100%), linear-gradient(135deg, #211d16 0%, #271e17 100%));
@@ -1390,7 +1400,7 @@
    KEYFRAMES & RESPONSIVE LAYOUT
    ========================================================= */
 .chat-panel-enter {
-  animation: chat-panel-in 340ms cubic-bezier(.22, 1, .36, 1) both;
+  animation: chat-panel-in 340ms cubic-bezier(.22, 1, .36, 1) backwards;
 }
 @keyframes chat-panel-in {
   from { opacity: 0; transform: translateY(16px) scale(0.975); }
@@ -2193,6 +2203,8 @@
 
 @media (max-width: 639px) {
   .chat-panel {
+    height: 100dvh;
+    max-height: 100dvh;
     border: 0;
     border-radius: 0;
     padding-top: env(safe-area-inset-top);

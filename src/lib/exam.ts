@@ -191,12 +191,6 @@ export function getDaysUntilExam(examDate: string, fromDate = getKSTDateString()
   return Math.round(diffMs / (1000 * 60 * 60 * 24));
 }
 
-export function formatDDay(days: number): string {
-  if (days > 0) return `D-${days}`;
-  if (days === 0) return "D-Day";
-  return `D+${Math.abs(days)}`;
-}
-
 /** 남은 일수용 라벨 — 카운트다운 UI에서는 항상 D- / D-Day만 쓴다 */
 export function formatCountdownLabel(days: number): string {
   if (days > 0) return `D-${days}`;
@@ -274,23 +268,4 @@ export function getExamCountdownForScope(
     examName: base.examName,
     scheduleUnconfirmed: Boolean(base.scheduleUnconfirmed),
   };
-}
-
-/** diary_date + days_until_exam → 시험 연도 */
-export function getExamYearFromDiary(
-  diaryDate: string,
-  daysUntilExam: number
-): number {
-  const [y, m, d] = diaryDate.split("-").map(Number);
-  const date = new Date(y, m - 1, d);
-  date.setDate(date.getDate() + daysUntilExam);
-  return date.getFullYear();
-}
-
-/** D-day 탐색 범위 (시험 전 1년 ~ 시험 후 30일) */
-export const DDAY_MIN = -30;
-export const DDAY_MAX = 365;
-
-export function clampDDay(days: number): number {
-  return Math.min(DDAY_MAX, Math.max(DDAY_MIN, days));
 }

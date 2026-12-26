@@ -75,6 +75,15 @@ const exams = [
     cta: "일본어 마스터 시작하기",
   },
   {
+    href: "/bible-english",
+    learnHref: "/bible-english",
+    eyebrow: "BSB 원어민 낭독 · 매일 10구절 · 성경 영어",
+    title: "바이블 잉글리시",
+    accentFrom: "#e6f6f5",
+    accentTo: "#f5fcfb",
+    cta: "바이블 잉글리시 시작하기",
+  },
+  {
     href: "/firefighter/intro",
     learnHref: "/firefighter",
     lectureHref: "/firefighter/lectures/sobang",
@@ -195,21 +204,25 @@ const exams = [
   },
 ] as const satisfies readonly HomeExamCard[];
 
+const STANDALONE_LANGUAGE_APP_IDS = new Set(["japanese", "bible-english"]);
 const examsWithPatternBooks = new Set(patternBookCatalog.map((book) => book.site));
 const visibleExams: HomeExamCard[] = exams
   .filter((exam) => isPublicExamPathVisible(exam.learnHref))
   .map((exam) => {
     const examId = exam.learnHref.slice(1);
+    const isStandaloneApp = STANDALONE_LANGUAGE_APP_IDS.has(examId);
     return {
       ...exam,
-      canPrint: examId !== "japanese" && hasExamPrintEditions(examId),
+      canPrint: !isStandaloneApp && hasExamPrintEditions(examId),
       patternBookHref:
-        examId !== "japanese" && examsWithPatternBooks.has(examId)
+        !isStandaloneApp && examsWithPatternBooks.has(examId)
           ? patternBookHref(examId)
           : undefined,
     };
   });
-const visibleNationalExamCount = visibleExams.filter((exam) => exam.learnHref !== "/japanese").length;
+const visibleNationalExamCount = visibleExams.filter(
+  (exam) => !STANDALONE_LANGUAGE_APP_IDS.has(exam.learnHref.slice(1)),
+).length;
 const patternBookSites = new Set(patternBookCatalog.map((book) => book.site)).size;
 const patternBookSubjects = patternBookSubjectCount(patternBookCatalog);
 const patternBookFreeSections = patternBookCatalog.reduce(

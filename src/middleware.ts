@@ -25,18 +25,16 @@ export async function middleware(request: NextRequest) {
     });
   }
 
-  // 이미지 최적화·API·일본어 마스터 정적 앱 경로는 미들웨어 세션/프로필 조회를 건너뛴다.
+  // 이미지 최적화·API·정적 어학 앱 경로는 미들웨어 세션/프로필 조회를 건너뛴다.
   if (
     pathname === "/_next/image" ||
     pathname.startsWith("/api/") ||
     pathname === "/japanese" ||
-    pathname.startsWith("/japanese/")
+    pathname.startsWith("/japanese/") ||
+    pathname === "/bible-english" ||
+    pathname.startsWith("/bible-english/")
   ) {
     return NextResponse.next();
-  }
-
-  if (pathname === "/diary-수험일기") {
-    return NextResponse.redirect(new URL("/diary", request.url), 308);
   }
 
   const legacyDestination = getLegacySeoRedirect(pathname);
