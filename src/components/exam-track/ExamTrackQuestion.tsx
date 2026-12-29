@@ -20,6 +20,7 @@ export function ExamTrackQuestion({
   exam,
   revealSubject,
   storageSubject,
+  originalPromptRendered,
   passageLead = [],
   passageLabel,
 }: {
@@ -27,6 +28,7 @@ export function ExamTrackQuestion({
   revealSubject?: string;
   subjectLabel?: string;
   storageSubject?: string;
+  originalPromptRendered?: boolean;
   passageLead?: string[];
   passageLabel?: string;
 }) {
@@ -63,6 +65,7 @@ export function ExamTrackQuestion({
   };
   return (
     <ExamOxQuestion
+      originalPromptRendered={originalPromptRendered}
       examId={exam.id}
       revealEvent={revealSubject ? {
         subject: revealSubject,

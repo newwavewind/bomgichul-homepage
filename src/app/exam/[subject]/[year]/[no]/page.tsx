@@ -13,7 +13,7 @@ import { examGlossaryTerms } from "@/lib/exam-glossary";
 import { plainCopyText } from "@/lib/study-text";
 import { ExamSeoExplanationDetails } from "@/components/exam/ExamSeoExplanationDetails";
 import { ExamQuestionJumpBar } from "@/components/exam/ExamQuestionJumpBar";
-import { RealtorQuestionMaterials } from "@/components/exam/RealtorQuestionMaterials";
+import { RealtorQuestionMaterials, originalShowsItems } from "@/components/exam/RealtorQuestionMaterials";
 import { getRealestateOriginalMaterial, withOriginalChoiceImages } from "@/lib/realestate-original-exam-materials";
 import { QuestionMemoPanel } from "@/components/exam/QuestionMemoPanel";
 import {
@@ -213,7 +213,7 @@ export default async function ExamQuestionPage({ params }: ExamQuestionPageProps
           <ExamOxQuestion
             examId={`${subject}-${year}-${questionNo}`}
             revealEvent={{ subject, year, questionNo }}
-            originalPromptRendered={originalMaterial?.includesItemLabels}
+            originalPromptRendered={originalShowsItems(question, originalMaterial)}
             items={withOriginalChoiceImages(question.items, originalMaterial)}
             correctChoice={Number(question.correctChoice)}
             correctChoices={question.correctChoices}

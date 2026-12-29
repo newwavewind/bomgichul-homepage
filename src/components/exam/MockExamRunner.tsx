@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
-import { RealtorQuestionMaterials } from "@/components/exam/RealtorQuestionMaterials";
+import { RealtorQuestionMaterials, originalShowsItems } from "@/components/exam/RealtorQuestionMaterials";
 import { getRealestateOriginalMaterial, withOriginalChoiceImages } from "@/lib/realestate-original-exam-materials";
 import { ExamReferenceList } from "@/components/exam/ExamReferenceList";
 import { plainStudyText } from "@/lib/study-text";
@@ -79,7 +79,7 @@ const MockQuestionCard = memo(function MockQuestionCard({
       {!submitted ? (
         isStatementComposite ? (
           <div className="space-y-4">
-            {!originalMaterial?.includesItemLabels ? <div className="space-y-2">
+            {!originalShowsItems(q, originalMaterial) ? <div className="space-y-2">
               {q.items.map((item) => (
                 <div
                   key={item.key}

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExamTrackQuestion } from "@/components/exam-track/ExamTrackQuestion";
 import { EnglishPassageNotes } from "@/components/english/EnglishPassageNotes";
+import { readingSource } from "@/lib/exam-track/reading";
+import { TrackPrompt } from "@/components/exam-track/TrackPrompt";
 import { ExamMaterialFigure } from "@/components/exam/ExamMaterialFigure";
 import { ExamStructuredMaterials } from "@/components/exam/ExamStructuredMaterials";
 import { ExamSubjectNotice } from "@/components/exam/ExamSubjectNotice";
@@ -426,6 +428,7 @@ export async function TrackExamDetailPage({
   };
   const { passageLead, passageLabel } = getTrackQuestionPresentation(exam);
   const paper = mullyuPaper(exam.id);
+  const reading = isSubjective ? undefined : readingSource(exam.id, paper ?? exam.material);
   return (
     <div className="bg-white px-4 py-8 md:py-12">
       <script
@@ -476,15 +479,17 @@ export async function TrackExamDetailPage({
           </div>
           <div className="mt-5">
             <ExamSubjectNotice notice={exam.notice} className="mb-4" />
-            <QuestionStem
-              stem={paper ? (exam.stem ?? "").split("\n")[0] : (isSubjective ? exam.prompt : exam.stem) ?? ""}
+            {reading ? <TrackPrompt source={reading} exam={exam} /> : <>
+<QuestionStem
+              stem={(isSubjective ? exam.prompt : exam.stem) ?? ""}
               questionNo={exam.questionNo}
               renderBox={passageLead.length === 0}
               underlines={exam.underlines ?? null}
               keepLineBreaks={exam.keepStemLines}
               subject={subjectId}
             />
-            {paper ? <div className="sr-only"><span>{exam.stem?.split("\n").slice(1).join(" ")}</span><ExamStructuredMaterials table={exam.table} /></div> : <ExamStructuredMaterials table={exam.table} stemTail={exam.stemTail} />}
+            <ExamStructuredMaterials table={exam.table} stemTail={exam.stemTail} />
+          </>}
           </div>
         </header>
         <div className="mt-6 web-question-layout">
@@ -512,8 +517,9 @@ export async function TrackExamDetailPage({
             </>
           ) : (
             <>
-              <ExamMaterialFigure material={paper ?? exam.material} questionNo={exam.questionNo} transcript={exam.passageText} />
+              {!reading && <ExamMaterialFigure material={exam.material} questionNo={exam.questionNo} transcript={exam.passageText} />}
               <ExamTrackQuestion
+          originalPromptRendered={Boolean(reading)}
                 exam={exam}
                 passageLead={passageLead}
                 passageLabel={passageLabel}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useReadingLens } from "./useReadingLens";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -162,6 +163,7 @@ export function ExamMaterialFigure({
   transcript?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const lens = useReadingLens(material?.image);
   const trigger = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => {
     setOpen(false);
@@ -179,7 +181,7 @@ export function ExamMaterialFigure({
   // 세로로 아주 긴 그림(높이가 폭의 1.8배 넘음)만 높이 1400px 에서 멈춘다.
   const small = Boolean(material.width && material.width < 480);
   const tall = Boolean(material.width && material.height && material.height / material.width > 1.8);
-  const figure = <Image src={material.image} alt={imageAlt} width={material.width ?? 1200} height={material.height ?? 900}
+  const figure = <Image draggable={false} src={material.image} alt={imageAlt} width={material.width ?? 1200} height={material.height ?? 900}
     unoptimized={original || passagePaper}
     className={original || passagePaper ? "block h-auto w-full"
       : small ? "mx-auto block h-auto max-w-full bg-[#fff]" : tall ? "mx-auto block h-auto max-h-[1400px] w-auto max-w-full bg-[#fff]" : "block h-auto w-full bg-[#fff]"}
@@ -193,7 +195,7 @@ export function ExamMaterialFigure({
         style={passagePaper && !bare ? { maxWidth: material.displayWidth } : undefined}
         data-exam-passage-image={passagePaper ? "" : undefined}
       >
-        {expandable ? <button ref={trigger} type="button" onClick={() => setOpen(true)} aria-label={`${alt} 크게 보기`} className={original ? "group block w-full cursor-zoom-in rounded-sm focus-visible:outline-2 focus-visible:outline-carbon" : "group relative block w-full cursor-zoom-in focus-visible:outline-2 focus-visible:outline-carbon"}>
+        {expandable ? <button ref={trigger} type="button" {...lens.handlers} onClick={e => { if (!e.detail || !lens.ignoreClick.current) setOpen(true); lens.ignoreClick.current = false; }} aria-label={`${alt} 크게 보기`} className={original ? "group block w-full cursor-zoom-in rounded-sm focus-visible:outline-2 focus-visible:outline-carbon" : "group relative block w-full cursor-zoom-in focus-visible:outline-2 focus-visible:outline-carbon"}>
           {figure}
           {/* 지문 그림은 마지막 줄 글자를 가리지 않게 「크게」를 그림 아래에 둔다 */}
           <span className={(original || passagePaper ? "ml-auto mt-1.5 flex w-fit " : "absolute bottom-2 right-2 inline-flex ") + "items-center gap-1 rounded-full border border-mist bg-white/95 px-2 py-1 font-display text-[11px] font-bold text-smoke shadow-sm transition group-hover:border-carbon group-hover:text-carbon"} aria-hidden>
@@ -203,6 +205,7 @@ export function ExamMaterialFigure({
         {material.pdf ? <a className="block w-fit text-xs font-medium text-smoke underline" target="_blank" rel="noopener" href={material.pdf}>원본 PDF 열기</a> : null}
         {spoken ? <figcaption className="sr-only">{spoken}</figcaption> : null}
       </figure>
+      {lens.overlay}
       {open ? <ZoomOverlay src={material.image} alt={alt} onClose={close} /> : null}
     </>
   );

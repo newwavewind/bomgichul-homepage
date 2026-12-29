@@ -21,7 +21,7 @@ describe("public service exam layout", () => {
     expect(exam.stem).toContain("POSDCoRB");
     const html = renderToStaticMarkup(React.createElement(PublicServiceQuestion, { exam }));
     expect(html).not.toContain("<fieldset");
-    expect(html.match(/aria-pressed="false"/g)).toHaveLength(4);
+    expect(html.replace(/<div class="study-modes".*?<\/div>/g, "").match(/aria-pressed="false"/g)).toHaveLength(4);
   });
 
   it("keeps the original accounting columns inside four separately selectable answers", () => {
@@ -29,7 +29,7 @@ describe("public service exam layout", () => {
     const paper = getPublicServiceOriginalPaper(exam.id)!;
     const html = renderToStaticMarkup(React.createElement(PublicServiceQuestion, { exam, originalChoices: paper, originalPromptRendered: true }));
     expect(html).toContain(paper.header!.src);
-    expect(html.match(/aria-pressed="false"/g)).toHaveLength(4);
+    expect(html.replace(/<div class="study-modes".*?<\/div>/g, "").match(/aria-pressed="false"/g)).toHaveLength(4);
     for (const image of paper.rows!) expect(html).toContain(image.src);
     expect(html).not.toContain("/_next/image");
   });

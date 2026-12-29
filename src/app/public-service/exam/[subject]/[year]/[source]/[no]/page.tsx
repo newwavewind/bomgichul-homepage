@@ -14,6 +14,8 @@ import { examGlossaryTerms } from "@/lib/exam-glossary";
 import { ExamSeoExplanationDetails } from "@/components/exam/ExamSeoExplanationDetails";
 import { QuestionStem } from "@/components/exam/QuestionStem";
 import { ExamQuestionJumpBar } from "@/components/exam/ExamQuestionJumpBar";
+import { readingSource } from "@/lib/exam-track/reading";
+import { TrackPrompt } from "@/components/exam-track/TrackPrompt";
 import { ExamMaterialFigure } from "@/components/exam/ExamMaterialFigure";
 import { BackLink } from "@/components/ui/BackLink";
 import { QuestionMemoPanel } from "@/components/exam/QuestionMemoPanel";
@@ -68,7 +70,7 @@ export default async function PublicServiceExamDetailPage({ params }: Props) {
   const exam = getPublicServiceExam(subjectId, Number(year), source, Number(no));
   if (!data || !exam) notFound();
   const paper = getPublicServiceOriginalPaper(exam.id);
-  const originalMaterial = originalPromptMaterial(paper);
+  const originalMaterial = readingSource(exam.id, originalPromptMaterial(paper));
   const originalChoices = paper && { header: paper.header, rows: paper.rows };
   const session = data.exams
     .filter((item) => item.year === Number(year) && item.sourceCode === source)
@@ -161,7 +163,7 @@ export default async function PublicServiceExamDetailPage({ params }: Props) {
           </div>
           {originalMaterial ? (
             <div className="mt-5">
-              <ExamMaterialFigure material={originalMaterial} questionNo={exam.questionNo} />
+              <TrackPrompt exam={exam} source={originalMaterial} />
             </div>
           ) : (
             <>

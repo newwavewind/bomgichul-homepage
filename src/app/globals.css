@@ -223,7 +223,7 @@ textarea,
 }
 
 .daily-page-background {
-  background: linear-gradient(180deg, light-dark(#f3f8ff, var(--color-cream)) 0%, var(--color-paper) 42%);
+  background: light-dark(white, var(--color-paper));
 }
 
 .font-display { font-family: var(--font-display); }
@@ -475,3 +475,18 @@ textarea,
   padding-right: 0;
   max-width: none;
 }
+
+.reading-prompt figure { margin-bottom: 0; }
+.reading-switch {
+  display: block; min-height: 40px; padding: 4px 6px;
+  font-size: .875rem; color: light-dark(black, white); font-weight: 400;
+}
+.reading-switch:hover { text-decoration: underline; }
+.reading-passage { margin: .75rem 0; padding: 1rem; border: 1px solid var(--color-mist); border-radius: 10px; white-space: pre-line; line-height: 1.8; }
+.study-modes {
+  display: inline-flex; flex-wrap: wrap; max-width: 100%; padding: 3px;
+  gap: 2px; border: 1px solid var(--color-mist); border-radius: 12px;
+  background: light-dark(#f5f7fa, #282d34); color: var(--color-smoke);
+}
+.study-modes button { padding: 6px clamp(6px, 2vw, 15px); min-height: 38px; font-size: .875rem; border-radius: 9px; font-weight: 500; }
+.study-modes button[aria-pressed=true] { background: light-dark(white, #444a52); color: var(--color-ink); box-shadow: 0 1px 4px #0001; font-weight: 650; }

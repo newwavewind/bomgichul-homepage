@@ -1,5 +1,7 @@
 "use client";
 
+import { readingSource } from "@/lib/exam-track/reading";
+import { TrackPrompt } from "@/components/exam-track/TrackPrompt";
 import { ExamMaterialFigure } from "@/components/exam/ExamMaterialFigure";
 import { ExamOxQuestion, type ExamAnswerState } from "@/components/exam/ExamOxQuestion";
 import { ExamStructuredMaterials } from "@/components/exam/ExamStructuredMaterials";
@@ -30,20 +32,24 @@ export function TrackPracticeQuestion({
 }) {
   const presentation = getTrackQuestionPresentation(exam);
   const paper = mullyuPaper(exam.id);
+  const source = readingSource(exam.id, paper ?? exam.material);
   return (
     <>
       <ExamSubjectNotice notice={exam.notice} className="mb-4" />
-      <QuestionStem
-        stem={paper ? (exam.stem ?? "").split("\n")[0] : exam.stem ?? ""}
+      {source ? <TrackPrompt source={source} exam={exam} /> : <>
+<QuestionStem
+        stem={exam.stem ?? ""}
         questionNo={exam.questionNo}
         underlines={exam.underlines ?? null}
         renderBox={presentation.passageLead.length === 0}
         keepLineBreaks={exam.keepStemLines}
       />
-      {paper ? <div className="sr-only"><span>{exam.stem?.split("\n").slice(1).join(" ")}</span><ExamStructuredMaterials table={exam.table} /></div> : <ExamStructuredMaterials table={exam.table} stemTail={exam.stemTail} />}
+      <ExamStructuredMaterials table={exam.table} stemTail={exam.stemTail} />
+          </>}
       <div className="mt-5">
-        <ExamMaterialFigure material={paper ?? exam.material} questionNo={exam.questionNo} transcript={exam.passageText} />
+        {!source && <ExamMaterialFigure material={exam.material} questionNo={exam.questionNo} transcript={exam.passageText} />}
         <ExamOxQuestion
+          originalPromptRendered={Boolean(source)}
           examId={exam.id}
           loginNext={loginNext}
           items={exam.items}

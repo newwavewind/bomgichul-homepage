@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { PcQuestionPractice, PcQuestionStudyProvider } from "@/components/pc-pro/PcStudyAction";
 import type { PcQuestionFeature } from "@/lib/pc-access/study-features";
+import { useStudyMode } from "./StudyMode";
 import { DailyChoiceBadge } from "@/components/daily/DailyChoiceBadge";
 import type { ExplanationOverview } from "@/components/exam/ExamQuestionSeoExplanations";
 
@@ -78,7 +79,8 @@ export function ExamSeoExplanationDetails({
     return () => window.removeEventListener(EVENT_NAME, handler as EventListener);
   }, [questionNo, subject, year]);
 
-  const hideSummary = externallyToggled && opened;
+  const reading = useStudyMode(externallyToggled) === "read";
+  const hideSummary = externallyToggled && (opened || reading);
   const sessionPrefix = overview?.sourceLabel ? ` ${overview.sourceLabel}` : "";
   const topicLabel = [overview?.category, overview?.subcategory && overview.subcategory !== overview.category ? overview.subcategory : null]
     .filter(Boolean)
@@ -123,7 +125,8 @@ export function ExamSeoExplanationDetails({
       ) : null}
       <details
         ref={detailsRef}
-        onToggle={(e) => setOpened(e.currentTarget.open)}
+        open={reading || opened}
+        onToggle={(e) => { if (!reading) setOpened(e.currentTarget.open); }}
         className="exam-seo-explanations open:pb-2"
       >
         <summary
@@ -136,8 +139,8 @@ export function ExamSeoExplanationDetails({
             </span>
           </span>
         </summary>
-        <div className="pt-2"><ExplanationChoiceSelection choice={choice}>
-          <PcQuestionStudyProvider question={opened ? practice?.question : undefined}>
+        <div className="pt-2"><ExplanationChoiceSelection choice={reading ? null : choice}>
+          <PcQuestionStudyProvider question={opened || reading ? practice?.question : undefined}>
             {practice?.features.length ? <PcQuestionPractice features={practice.features}>{children}</PcQuestionPractice> : children}
           </PcQuestionStudyProvider>
         </ExplanationChoiceSelection></div>

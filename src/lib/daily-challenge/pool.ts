@@ -1,5 +1,7 @@
 import { pcQuestionLocation, pcQuestionOffers, type PcQuestionLocation } from "@/lib/pc-access/study-context";
 import "server-only";
+import { readingSource } from "@/lib/exam-track/reading";
+import { getRealestateOriginalMaterial } from "@/lib/realestate-original-exam-materials";
 
 import { EXAM_SUBJECTS } from "@/lib/constants";
 import { CURRENT_NOTE } from "@/lib/current-note";
@@ -82,6 +84,7 @@ import { originalPromptMaterial } from "@/lib/exam-track/original-paper";
 export type { DailyChoice, DailyQuestion, DailyQuestionView };
 
 type LooseExam = {
+  subject?: string;
   id?: string;
   translation?: string;
   vocab?: import("@/lib/exam-track/types").ExamTrackVocabEntry[];
@@ -668,6 +671,7 @@ function fromTrackExam(
   const material = originalPromptMaterial(paper);
   if (material) presentation.material = material;
   if (slug === "mullyu") presentation.material = mullyuPaper(exam.id) ?? presentation.material;
+  if (material || presentation.material?.pdf) presentation.original = readingSource(exam.id, presentation.material);
   if (paper?.rows?.length) presentation.choiceHeaders = [];
   if (paper?.header) presentation.originalChoiceHeader = paper.header;
   const choices = paper?.rows?.length
@@ -798,7 +802,10 @@ function buildPresentation(
         })
       : [];
 
+  const realtor = !exam.id && exam.subject ? getRealestateOriginalMaterial({subject: exam.subject as ExamSubject, year: exam.year, questionNo: exam.questionNo}) : undefined;
+  const realtorPicture = realtor?.figure && !realtor.choiceImages ? { ...realtor.figure, originalPaper: false, displayWidth: realtor.figure.width } : undefined;
   return {
+    original: realtorPicture ? { pictures: [realtorPicture] } : readingSource(exam.id ?? (exam.subject + "-" + exam.year + "-q" + exam.questionNo), exam.material),
     promptItems,
     notice: exam.notice,
     passage: exam.passage,

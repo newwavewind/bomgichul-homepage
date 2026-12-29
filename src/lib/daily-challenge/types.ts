@@ -30,6 +30,7 @@ export type DailyTAccount = {
 };
 
 export type DailyQuestionPresentation = {
+  original?: import("@/lib/exam-track/reading").ReadingSource;
   promptItems: DailyChoice[];
   notice?: string;
   passage?: string;

@@ -1,5 +1,7 @@
 "use client";
 
+import { ReadingPrompt } from "@/components/exam/ReadingPrompt";
+import { splitReadingStem } from "@/lib/exam-track/reading";
 import Image from "next/image";
 import { DailyQuestionStem } from "@/components/daily/DailyQuestionStem";
 import { OriginalExamChoiceHeader, OriginalExamChoiceImage } from "@/components/exam/OriginalExamChoiceImage";
@@ -30,30 +32,29 @@ export function DailyQuestionBody({
   expandableFigures?: boolean;
   subjectId?: string;
 }) {
-  if (presentation.material?.originalPaper) {
-    return (
-      <>
-        <ExamSubjectNotice notice={presentation.notice} className="mt-4" />
-        <div className="mt-4">
-          <ExamMaterialFigure material={presentation.material} questionNo={questionNo} expandable={expandableFigures} bare />
-        </div>
-        {presentation.originalChoiceHeader ? <OriginalExamChoiceHeader image={presentation.originalChoiceHeader} compact /> : null}
-      </>
-    );
-  }
-  if (presentation.material?.pdf) {
-    const [title, ...details] = stem.split("\n");
+  // A daily set saved before the reading switch may only have the original material.
+  const m = presentation.material;
+  const original = presentation.original ?? (m?.originalPaper || m?.pdf || m?.passageTextIsTranscript
+    ? { pictures: [m], full: m.originalPaper, text: undefined } : undefined);
+  if (original) {
+    const [title, details] = splitReadingStem(stem, original);
+    const extra = !details && !presentation.passageText && !presentation.table && !presentation.promptItems.length ? original.text : undefined;
+    const canRead = details || extra || presentation.passageText || presentation.passage || presentation.table ||
+      presentation.tAccounts?.length || presentation.promptItems.length || presentation.leadEntries.length || presentation.stemTail;
     return <>
       <ExamSubjectNotice notice={presentation.notice} className="mt-4" />
-      <DailyQuestionStem stem={title} heading={heading} subjectId={subjectId} />
-      <div className="mt-4"><ExamMaterialFigure material={presentation.material} questionNo={questionNo} expandable={expandableFigures} bare /></div>
-      <div className="sr-only">{details.join(" ")}<ExamStructuredMaterials table={presentation.table} /></div>
+      <ReadingPrompt key={original.pictures[0].image} source={original} number={questionNo} expandable={expandableFigures}
+        heading={title && <DailyQuestionStem stem={title} heading={heading} subjectId={subjectId} underlines={presentation.underlines} />}>
+        {canRead ? <DailyQuestionBody stem={stem} questionNo={questionNo} subjectId={subjectId} heading={heading}
+          presentation={{ ...presentation, original: undefined, material: undefined, notice: undefined, originalChoiceHeader: undefined,
+            passageText: presentation.passageText ?? extra }} /> : null}
+      </ReadingPrompt>
+      {presentation.originalChoiceHeader && <OriginalExamChoiceHeader image={presentation.originalChoiceHeader} compact />}
     </>;
   }
-  const transcript = presentation.material?.passageTextIsTranscript ? presentation.passageText?.trim() : null;
   const passages = [presentation.passage, presentation.passageText]
     .map((value) => value?.trim() ?? "")
-    .filter((value, index, all) => value && value !== transcript && all.indexOf(value) === index);
+    .filter((value, index, all) => value && all.indexOf(value) === index);
 
   return (
     <>
@@ -98,7 +99,6 @@ export function DailyQuestionBody({
           />
         </div>
       ) : null}
-      {transcript && <p className="sr-only">{plainStudyText(transcript)}</p>}
       {presentation.leadEntries.length ? (
         <div className="mt-4">
           <ExamReferenceList

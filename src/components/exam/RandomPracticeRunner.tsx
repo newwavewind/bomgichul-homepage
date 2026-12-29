@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { RealtorQuestionMaterials } from "@/components/exam/RealtorQuestionMaterials";
+import { RealtorQuestionMaterials, originalShowsItems } from "@/components/exam/RealtorQuestionMaterials";
 import { getRealestateOriginalMaterial, withOriginalChoiceImages } from "@/lib/realestate-original-exam-materials";
 import { ExamOxQuestion, type ExamAnswerState } from "@/components/exam/ExamOxQuestion";
 import { PracticeQuestionFrame } from "@/components/exam/PracticeQuestionFrame";
@@ -104,7 +104,7 @@ export function RandomPracticeRunner({
       <ExamOxQuestion
         key={`${question.year}-${question.questionNo}`}
         examId={`${question.subject}-${question.year}-${question.questionNo}-random`}
-        originalPromptRendered={originalMaterial?.includesItemLabels}
+        originalPromptRendered={originalShowsItems(question, originalMaterial)}
         items={withOriginalChoiceImages(question.items, originalMaterial)}
         correctChoice={Number(question.correctChoice)}
         correctChoices={question.correctChoices}

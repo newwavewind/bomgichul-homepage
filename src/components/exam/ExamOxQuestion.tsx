@@ -1,5 +1,6 @@
 "use client";
 
+import { AnalyzeChoices, StudyModes, useStudyMode } from "./StudyMode";
 import { Fragment, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { DailyChoiceBadge } from "@/components/daily/DailyChoiceBadge";
@@ -149,9 +150,6 @@ export function ExamOxQuestion({
   const lastShortcut = shortcutNumbers[shortcutNumbers.length - 1];
   const hasShortcutRange = shortcutNumbers.length > 1 &&
     shortcutNumbers.every((choice, index) => choice === firstShortcut + index);
-  const showCompositePrompt = !originalPromptRendered && (
-    passageLead.length > 0 || (items.length > 0 && !itemsRepeatComboChoices(items, comboChoices))
-  );
   const oxComboTable = isComposite && !originalChoices?.rows?.length
     ? (() => {
         const headers = jamoHeadersFromItems(items);
@@ -163,7 +161,17 @@ export function ExamOxQuestion({
       })()
     : null;
   const [localAnswer, setLocalAnswer] = useState(UNANSWERED);
-  const { selected, revealed } = answerState ?? localAnswer;
+  const allowMode = !embedded && !deferReveal && items.length > 0;
+  const mode = useStudyMode(allowMode);
+  const reading = mode === "read";
+  const canAnalyze = items.every(item => item.text && !item.image);
+  const analyzing = mode === "analyze" && canAnalyze;
+  const attempt = answerState ?? localAnswer;
+  const selected = reading ? null : attempt.selected;
+  const revealed = reading || attempt.revealed;
+  const showCompositePrompt = (!originalPromptRendered || (renderExplanation && revealed)) && (
+    passageLead.length > 0 || (items.length > 0 && !itemsRepeatComboChoices(items, comboChoices))
+  );
   const updateAnswer = onAnswerStateChange ?? setLocalAnswer;
   const selectChoice = (choice: number) => {
     if (revealed) return;
@@ -193,7 +201,7 @@ export function ExamOxQuestion({
   const answerLabel = allAccepted ? "모든 번호(전항정답)" : `${acceptedChoices.join("·")}번`;
   const isCorrect = selected !== null && acceptedChoices.includes(selected);
   const answeredWrong =
-    revealed &&
+    revealed && !reading &&
     (selected === null
       ? initialAttemptResult === "wrong"
       : hasAnswerKey && !acceptedChoices.includes(selected));
@@ -248,6 +256,7 @@ export function ExamOxQuestion({
       return;
     }
 
+    if (mode !== "solve") return;
     if (key === "Enter") {
       // A focused control still gets its native Enter behavior.
       if (deferReveal || revealed || selected === null || hasNativeEnterAction(target)) return;
@@ -275,8 +284,16 @@ export function ExamOxQuestion({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [keyboardShortcuts]);
 
+  const controls = allowMode && <StudyModes mode={mode} />;
+  if (analyzing) return <div ref={choicesRef}>
+    {controls}
+    {passageLead.length > 0 && !originalPromptRendered && <div className="reading-passage">{passageLead.join("\n")}</div>}
+    <AnalyzeChoices key={examId} items={items} />
+  </div>;
   return (
     <div ref={choicesRef} className="space-y-4 web-question-choices">
+      {controls}
+      {mode === "analyze" && !canAnalyze && <p className="text-sm">그림 선지는 원문을 보며 판단해 주세요.</p>}
       {isComposite ? (
         <div className="space-y-3">
           {/*
@@ -292,7 +309,7 @@ export function ExamOxQuestion({
               </legend>
             ) : null}
             <div className={`space-y-2.5 ${passageLabel ? "pt-2" : "pt-4"}`}>
-              {passageLead.map((line, i) => (
+              {!originalPromptRendered && passageLead.map((line, i) => (
                 <p key={`${examId}-lead-${i}`} className="font-system text-[length:var(--text-body-sm)] leading-[1.85] text-ink">
                   {plainStudyText(line)}
                 </p>
@@ -302,9 +319,9 @@ export function ExamOxQuestion({
                   <span className="font-display font-semibold text-ink">
                     {item.label ?? item.key}
                   </span>
-                  <span className="flex-1 font-system text-[length:var(--text-body-sm)] leading-[1.85] text-ink">
+                  {!originalPromptRendered && <span className="flex-1 font-system text-[length:var(--text-body-sm)] leading-[1.85] text-ink">
                     {renderStudyText(item.text, item.underlines)}
-                  </span>
+                  </span>}
                   {revealed && item.answer ? (
                     <span
                       className={`font-display text-[13px] font-bold ${
@@ -595,10 +612,10 @@ export function ExamOxQuestion({
             </p>
           ) : (
             <span className="sr-only" role="status">
-              {hasAnswerKey && selected !== null ? (isCorrect ? "정답" : "오답") : "채점 완료"}
+              {hasAnswerKey && selected !== null ? (isCorrect ? "정답" : "오답") : reading ? "해설 읽기" : "채점 완료"}
             </span>
           )}
-          {isAnon && answeredWrong ? (
+          {!reading && isAnon && answeredWrong ? (
             <LoginSoftNudge
               title="오답노트에 넣어 두기"
               body="로그인하면 틀린 문항을 오답노트에 모아 다시 풀 수 있어요."
@@ -606,7 +623,7 @@ export function ExamOxQuestion({
               cta="로그인하고 저장"
             />
           ) : null}
-          {isAnon && showProgressNudge ? (
+          {!reading && isAnon && showProgressNudge ? (
             <LoginSoftNudge
               title="지금까지 푼 건 이 기기에만 남아 있어요"
               body="로그인하면 오답·북마크·최근 학습을 다른 기기에서도 이어갈 수 있어요."
