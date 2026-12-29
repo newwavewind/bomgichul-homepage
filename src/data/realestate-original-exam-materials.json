@@ -399,86 +399,102 @@
   "broker-law-2016-q22": {
     "file": "broker-law-2016-q22.png",
     "width": 2149,
-    "height": 1740
+    "height": 1740,
+    "promptLength": 35
   },
   "realestate-public-law-2016-q58": {
     "file": "realestate-public-law-2016-q58.png",
     "width": 2147,
-    "height": 840
+    "height": 840,
+    "promptLength": 101
   },
   "realestate-public-law-2018-q53": {
     "file": "realestate-public-law-2018-q53.png",
     "width": 2149,
-    "height": 627
+    "height": 627,
+    "promptLength": 66
   },
   "realestate-public-law-2023-q77": {
     "file": "realestate-public-law-2023-q77.png",
     "width": 2607,
-    "height": 1321
+    "height": 1321,
+    "promptLength": 102
   },
   "realestate-tax-2017-q30": {
     "file": "realestate-tax-2017-q30.png",
     "width": 2177,
-    "height": 907
+    "height": 907,
+    "promptLength": 44
   },
   "realestate-tax-2018-q30": {
     "file": "realestate-tax-2018-q30.png",
     "width": 2149,
-    "height": 1740
+    "height": 1740,
+    "promptLength": 59
   },
   "realestate-tax-2020-q29": {
     "file": "realestate-tax-2020-q29.png",
     "width": 2149,
-    "height": 701
+    "height": 701,
+    "promptLength": 63
   },
   "realestate-tax-2021-q36": {
     "file": "realestate-tax-2021-q36.png",
     "width": 2201,
-    "height": 993
+    "height": 993,
+    "promptLength": 90
   },
   "realestate-tax-2022-q31": {
     "file": "realestate-tax-2022-q31.png",
     "width": 2149,
-    "height": 1173
+    "height": 1173,
+    "promptLength": 142
   },
   "realestate-tax-2022-q32": {
     "file": "realestate-tax-2022-q32.png",
     "width": 2149,
     "height": 694,
-    "promptSuffix": "(단, 법령에 따른 적격증명서류를 수취·보관하고 있으며, 주어진 조건 이외에는 고려하지 않음)"
+    "promptSuffix": "(단, 법령에 따른 적격증명서류를 수취·보관하고 있으며, 주어진 조건 이외에는 고려하지 않음)",
+    "promptLength": 133
   },
   "realestate-tax-2023-q35": {
     "file": "realestate-tax-2023-q35.png",
     "width": 2609,
     "height": 1052,
-    "promptSuffix": "(단, 법령에 따른 적격증명서류를 수취·보관하고 있고, 기획재정부령으로 정하는 이자율은 연 4%로 가정하며 주어진 조건 이외에는 고려하지 않음)"
+    "promptSuffix": "(단, 법령에 따른 적격증명서류를 수취·보관하고 있고, 기획재정부령으로 정하는 이자율은 연 4%로 가정하며 주어진 조건 이외에는 고려하지 않음)",
+    "promptLength": 190
   },
   "realestate-tax-2023-q40": {
     "file": "realestate-tax-2023-q40.png",
     "width": 2607,
     "height": 1263,
-    "promptSuffix": "(단, 2023년에 A주택 외 양도한 자산은 없으며, 법령에 따른 적격증명서류를 수취·보관하고 있고 주어진 조건 이외에는 고려하지 않음)"
+    "promptSuffix": "(단, 2023년에 A주택 외 양도한 자산은 없으며, 법령에 따른 적격증명서류를 수취·보관하고 있고 주어진 조건 이외에는 고려하지 않음)",
+    "promptLength": 150
   },
   "realestate-tax-2024-q36": {
     "file": "realestate-tax-2024-q36.png",
     "width": 2609,
-    "height": 1904
+    "height": 1904,
+    "promptLength": 75
   },
   "realestate-tax-2024-q40": {
     "file": "realestate-tax-2024-q40.png",
     "width": 2607,
     "height": 1257,
-    "promptSuffix": "(단, 아래 자산 외의 양도자산은 없고, 양도소득과세표준 예정신고는 모두 하지 않았으며, 감면소득금액은 없다고 가정함)"
+    "promptSuffix": "(단, 아래 자산 외의 양도자산은 없고, 양도소득과세표준 예정신고는 모두 하지 않았으며, 감면소득금액은 없다고 가정함)",
+    "promptLength": 132
   },
   "realestate-tax-2025-q40": {
     "file": "realestate-tax-2025-q40.png",
     "width": 2608,
-    "height": 1552
+    "height": 1552,
+    "promptLength": 116
   },
   "realestate-2026-q19": {
-    "file": "realestate-2026-q19.png",
-    "width": 920,
-    "height": 116
+    "file": "realestate-2026-q19-stem.webp",
+    "width": 1033,
+    "height": 396,
+    "fullPrompt": true
   },
   "realestate-2026-q26": {
     "file": "realestate-2026-q26.png",
@@ -546,23 +562,27 @@
     "file": "realestate-tax-2026-q38.png",
     "width": 940,
     "height": 425,
-    "promptSuffix": "(단, 주어진 자료 외에는 고려하지 않음)"
+    "promptSuffix": "(단, 주어진 자료 외에는 고려하지 않음)",
+    "promptLength": 86
   },
   "realestate-tax-2026-q39": {
     "file": "realestate-tax-2026-q39.png",
     "width": 940,
     "height": 348,
-    "promptSuffix": "(단, 법령에 따른 적격증명서류를 수취·보관하고 있고, 주어진 자료 외에는 고려하지 않음)"
+    "promptSuffix": "(단, 법령에 따른 적격증명서류를 수취·보관하고 있고, 주어진 자료 외에는 고려하지 않음)",
+    "promptLength": 159
   },
   "broker-law-2026-q23": {
     "file": "broker-law-2026-q23.png",
     "width": 935,
-    "height": 405
+    "height": 405,
+    "promptLength": 66
   },
   "broker-law-2026-q24": {
     "file": "broker-law-2026-q24.png",
     "width": 935,
     "height": 325,
-    "promptSuffix": "(단, 다른 조건은 고려하지 않음)"
+    "promptSuffix": "(단, 다른 조건은 고려하지 않음)",
+    "promptLength": 69
   }
 }

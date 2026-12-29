@@ -7,6 +7,8 @@ type ImageEntry = {
   width: number;
   height: number;
   promptSuffix?: string;
+  promptLength?: number;
+  fullPrompt?: boolean;
   includesItemLabels?: boolean;
   /** 선지가 그림인 문항(2026 부동산학개론 33번의 수식 선지) — 선지 번호별 원본 그림 */
   choiceImages?: Record<string, { file: string; width: number; height: number }>;
@@ -15,6 +17,8 @@ type ImageEntry = {
 export type RealestateOriginalMaterial = {
   figure: ExamTrackMaterial;
   promptSuffix?: string;
+  promptLength?: number;
+  fullPrompt?: boolean;
   includesItemLabels?: boolean;
   /** 선지 번호 → 원본 선지 그림 주소 */
   choiceImages?: Record<string, string>;
@@ -35,6 +39,8 @@ export function getRealestateOriginalMaterial(
       originalPaper: true,
     },
     promptSuffix: image.promptSuffix,
+    promptLength: image.promptLength,
+    fullPrompt: image.fullPrompt,
     includesItemLabels: image.includesItemLabels,
     ...(image.choiceImages
       ? { choiceImages: Object.fromEntries(Object.entries(image.choiceImages).map(([key, row]) => [key, `/exam-materials/${row.file}`])) }
@@ -54,4 +60,14 @@ export function withOriginalChoiceImages<T extends { key: string }>(
   const images = original?.choiceImages;
   if (!images) return [...items];
   return items.map((item) => (images[item.key] ? { ...item, image: images[item.key], imageAfterReveal: true } : item));
+}
+
+/** 문제 전체와 자료 부분을 구분해 학습 화면과 매일 10문제에 같은 범위를 쓴다. */
+export function realtorReadingSource(original: RealestateOriginalMaterial) {
+  const { figure, promptLength, fullPrompt } = original;
+  return {
+    pictures: [{ ...figure, originalPaper: Boolean(fullPrompt), displayWidth: figure.width }],
+    cut: promptLength,
+    full: fullPrompt,
+  };
 }

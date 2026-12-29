@@ -9,7 +9,7 @@ export type ReadingSource = {
   text?: string;
   full?: boolean;
 };
-type Entry = [[string, number, number][], number, string?];
+type Entry = [[string, number, number][], number, string?, boolean?];
 const candidates = new Set<string>(ocrIds);
 const index = mapping as unknown as Record<string, Entry>;
 
@@ -21,13 +21,13 @@ export function readingSource(id?: string, existing?: ExamTrackMaterial): Readin
     return { ocr, pictures: [existing], full: existing.originalPaper };
   }
   if (!entry) return;
-  const [pictures, cut, text] = entry;
+  const [pictures, cut, text, full] = entry;
   return {
     pictures: pictures.map(([key, width, height]) => ({
       image: key.startsWith("/") ? key : `/exam/reading/${key}.webp`,
       width, height, displayWidth: width,
     })),
-    cut, text, ocr,
+    cut, text, ocr, full,
   };
 }
 

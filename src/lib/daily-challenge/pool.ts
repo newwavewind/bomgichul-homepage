@@ -1,7 +1,7 @@
 import { pcQuestionLocation, pcQuestionOffers, type PcQuestionLocation } from "@/lib/pc-access/study-context";
 import "server-only";
 import { readingSource } from "@/lib/exam-track/reading";
-import { getRealestateOriginalMaterial } from "@/lib/realestate-original-exam-materials";
+import { getRealestateOriginalMaterial, realtorReadingSource } from "@/lib/realestate-original-exam-materials";
 
 import { EXAM_SUBJECTS } from "@/lib/constants";
 import { CURRENT_NOTE } from "@/lib/current-note";
@@ -803,9 +803,8 @@ function buildPresentation(
       : [];
 
   const realtor = !exam.id && exam.subject ? getRealestateOriginalMaterial({subject: exam.subject as ExamSubject, year: exam.year, questionNo: exam.questionNo}) : undefined;
-  const realtorPicture = realtor?.figure && !realtor.choiceImages ? { ...realtor.figure, originalPaper: false, displayWidth: realtor.figure.width } : undefined;
   return {
-    original: realtorPicture ? { pictures: [realtorPicture] } : readingSource(exam.id ?? (exam.subject + "-" + exam.year + "-q" + exam.questionNo), exam.material),
+    original: realtor?.figure && !realtor.choiceImages ? realtorReadingSource(realtor) : readingSource(exam.id ?? (exam.subject + "-" + exam.year + "-q" + exam.questionNo), exam.material),
     promptItems,
     notice: exam.notice,
     passage: exam.passage,
