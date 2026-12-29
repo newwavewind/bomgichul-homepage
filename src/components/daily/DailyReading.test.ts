@@ -27,3 +27,17 @@ describe("매일 10문제의 원문과 글자 전환", () => {
     expect(html).not.toContain(hidden);
   });
 });
+
+it("세무사 2020년 33번의 부문공통원가는 네 부문을 합친 한 칸에 표시한다", () => {
+  const q = getDailyPool("semusa").find(row => row.id === "semusa:hoegyegaeron:2020:제57회:33")!;
+  const show = (presentation: typeof q.presentation) => renderToStaticMarkup(React.createElement(DailyQuestionBody, {
+    stem: q.stem, presentation, subjectId: q.subjectId, questionNo: 33,
+  }));
+  const paper = show(q.presentation);
+  expect(paper).toContain("글자로 보기");
+  expect(paper).not.toContain("<table");
+  const letters = show({...q.presentation, original: undefined, material: undefined});
+  expect(letters).toMatch(/rowSpan="2"/i);
+  expect(letters).toMatch(/colSpan="4"[^>]*>￦200,000/i);
+  expect(letters).not.toMatch(/전 부문 합계|구분/);
+});
