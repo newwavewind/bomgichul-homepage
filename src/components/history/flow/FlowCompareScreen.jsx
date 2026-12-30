@@ -1,10 +1,12 @@
 'use client'
 // 앱(사료한국사)에서 옮긴 파일 — scripts/sync-history-flow.mjs 로 다시 만든다. 손으로 고치지 않는다.
-// 흐름·비교 — 기출로만 정리가 안 되는 것을 비교표·사건 흐름 30장으로 다시 묶은 화면(2026-12-30)
+// 흐름·비교 — 기출로만 정리가 안 되는 것을 비교표·사건 흐름으로 다시 묶은 화면(2026-12-30)
 // 판형: C 필기 노트(모눈종이·형광펜·포스트잇). 지도의 만화 판형과 일부러 다르게 — 「내 필기 노트」처럼 읽히게
-import { useMemo, useState } from 'react'
+import { Suspense, lazy, useMemo, useState } from 'react'
 import ScreenHeaderD4, { useNativeBackHandler, withScreenBoundary, LockNotice } from '../map/webShims'
 import FlowMore from './FlowMore'
+import { useImageSrc } from '../map/webShims'
+import FC_PICS from '../../../lib/history-flow/data/pics.json'
 import { FC_ERA_LABELS, FC_ERA_ORDER, FC_SHEETS, FC_EXAM_TOTAL, fcSheetById, FLOW_ACCESS } from './flowData'
 
 const shuffle = list => {
@@ -12,7 +14,39 @@ const shuffle = list => {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] }
   return a
 }
-const yearText = (year, date) => `${year < 0 ? `기원전 ${-year}` : year}${date ? `.${date}` : ''}`
+// date 가 「1946.2」처럼 연도까지 담고 있으면 연도를 다시 붙이지 않는다(「1946.1946.2」 방지)
+// 마디 그림 — 사료 사진·인물 초상(scripts/flow-compare-pics.mjs 가 만든 pics.json). 누르면 사료 카드·인물 사전으로
+const FlowMap = () => null
+const picKey = ref => (ref.saryo ? `s:${ref.saryo}:${ref.i ?? 0}` : `p:${ref.person}`)
+function NodePics({ p, ctx }) {
+  const list = [p.pic, ...(p.pics ?? [])].filter(Boolean).map(ref => FC_PICS[picKey(ref)]).filter(Boolean)
+  if (!list.length) return null
+  return (
+    <div className={`fcn-pics${list.length > 1 ? ' is-multi' : ''}`}>
+      {list.map(pic => {
+        const open = pic.saryo ? ctx.onOpenSaryo && (() => ctx.onOpenSaryo(pic.saryo)) : ctx.onOpenPerson && (() => ctx.onOpenPerson(pic.person))
+        const Tag = open ? 'button' : 'figure'
+        return (
+          <Tag key={pic.src} {...(open ? { type: 'button', onClick: open } : {})} className={`fcn-pic${pic.person ? ' is-person' : ''}`}>
+            <img src={useImageSrc(pic.src)} alt={pic.alt} loading="lazy" decoding="async" />
+            <span className="fcn-pic__c">
+              <b>{pic.cap}</b>
+              {pic.credit ? <small>{pic.credit}</small> : null}
+              {open ? <em>{pic.saryo ? '사료 카드 보기 ›' : '인물 사전 보기 ›'}</em> : null}
+            </span>
+          </Tag>
+        )
+      })}
+    </div>
+  )
+}
+
+const yearText = (year, date) => {
+  const y = year < 0 ? `기원전 ${-year}` : String(year)
+  if (!date) return y
+  const d = String(date)
+  return year > 0 && (d === y || d.startsWith(`${y}.`) || d.startsWith(`${y}~`)) ? d : `${y}.${d}`
+}
 
 // 칸 글에서 시험에 갈리는 말(key)을 형광펜으로
 function Marked({ t, k }) {
@@ -131,11 +165,11 @@ function CompareSheet({ sheet, ctx }) {
           ))}
         </div>
       </div>
-      {hide ? <p className="fcn-tip">가린 칸을 누르면 하나씩 열려요. 열 이름만 보고 떠올려 보세요.</p> : <p className="fcn-tip">칸을 누르면 그 칸이 나온 기출이 열려요. <mark>형광펜</mark>은 시험에서 갈리는 말, <span className="fcn-add">보충</span>은 선지엔 없지만 사전으로 채운 칸이에요.</p>}
+      {hide ? <p className="fcn-tip">가린 칸을 누르면 하나씩 열려요. 열 이름만 보고 떠올려 보세요.</p> : <p className="fcn-tip">칸을 누르면 그 칸이 나온 기출이 열려요. <mark>형광펜</mark>은 정답을 고르는 열쇠가 되는 말이에요.</p>}
 
       {sheet.traps?.length ? (
         <section className="fcn-traps">
-          <h3 className="fcn-h3">헷갈리는 짝</h3>
+          <h3 className="fcn-h3 fcn-h3--trap"><span className="fcn-h3__m">이것과 저것</span>시험이 노리는 함정<small>{sheet.traps.length}가지</small></h3>
           {sheet.traps.map((tr, i) => (
             <div key={i} className="fcn-postit" style={{ '--r': `${i % 2 ? 0.8 : -1}deg` }}>
               <p className="fcn-postit__ab"><b>{tr.a}</b><span aria-hidden> ↔ </span><b>{tr.b}</b></p>
@@ -168,8 +202,7 @@ function RowCells({ row, visible, hide, shown, reveal, openCell, setOpenCell, ct
             {hidden ? <span className="fcn-td__hide">눌러서 보기</span> : (
               <>
                 <span><Marked t={cell.t} k={cell.key} /></span>
-                {cell.add ? <span className="fcn-add">보충</span> : null}
-                {cell.exams?.length ? (openCell === key ? <NoteExams ids={cell.exams} ctx={ctx} /> : <span className="fcn-td__n">기출 {cell.exams.length}</span>) : null}
+                                {cell.exams?.length ? (openCell === key ? <NoteExams ids={cell.exams} ctx={ctx} /> : <span className="fcn-td__n">기출 {cell.exams.length}</span>) : null}
               </>
             )}
           </div>
@@ -198,11 +231,13 @@ function FlowSheet({ sheet, ctx }) {
       ) : null}
       <ol className="fcn-tl">
         {panels.map((p, i) => (
-          <li key={p.id} className={`fcn-pn${p.add ? ' is-add' : ''}`}>
-            <p className="fcn-yr">{yearText(p.year, p.date)}{p.add ? <span className="fcn-add">보충</span> : null}</p>
+          <li key={p.id} className="fcn-pn">
+            <p className="fcn-yr">{yearText(p.year, p.date)}</p>
             <h3 className="fcn-pn__t"><mark>{p.title}</mark></h3>
             {p.cause ? <p className="fcn-cr"><span className="fcn-cr__k">까닭</span>{p.cause}</p> : null}
             {p.result ? <p className="fcn-cr"><span className="fcn-cr__k fcn-cr__k--r">결과</span>{p.result}</p> : null}
+            <NodePics p={p} ctx={ctx} />
+            {p.map ? <Suspense fallback={<div className="fcn-map is-loading" />}><FlowMap map={p.map} /></Suspense> : null}
             {p.bubble ? (
               <p className="fcn-postit fcn-postit--sm" style={{ '--r': `${i % 2 ? 0.7 : -1}deg` }}>
                 「{p.bubble}」{p.speaker ? <small> — {p.speaker}</small> : null}
@@ -323,7 +358,7 @@ function SheetQuiz({ sheet, onDone }) {
 }
 
 // ── 한 장 ──
-function SheetView({ sheet, ctx, quiz, onQuiz }) {
+function SheetView({ sheet, ctx, quiz, onQuiz, prev, next, onGo }) {
   return (
     <article className="fcn-sheet">
       <p className="fcn-k">{FC_ERA_LABELS[sheet.era]} · {sheet.kind === 'compare' ? '비교표' : '흐름'} · 기출 {sheet.exams.length}문항</p>
@@ -342,6 +377,10 @@ function SheetView({ sheet, ctx, quiz, onQuiz }) {
         </section>
       ) : null}
       <Sources sources={sheet.sources} />
+      <nav className="fcn-pager" aria-label="다른 장으로">
+        {prev ? <button type="button" className="fcn-pager__b" onClick={() => onGo(prev.id)}><small>← 이전 장</small><span>{prev.title}</span></button> : <span />}
+        {next ? <button type="button" className="fcn-pager__b fcn-pager__b--next" onClick={() => onGo(next.id)}><small>다음 장 →</small><span>{next.title}</span></button> : <span />}
+      </nav>
     </article>
   )
 }
@@ -358,11 +397,14 @@ function LockedSheet({ sheet }) {
   )
 }
 
-function FlowCompareScreen({ exams = [], settings, state, onChange, onBack, isExamLocked, onOpenExam }) {
+function FlowCompareScreen({ exams = [], settings, state, onChange, onBack, isExamLocked, onOpenExam, onOpenSaryo, onOpenPerson }) {
   const sheet = state?.sheetId ? fcSheetById.get(state.sheetId) : null
   const examsById = useMemo(() => new Map(exams.map(exam => [exam.id, exam])), [exams])
-  const ctx = { examsById, isExamLocked, onOpenExam }
+  const ctx = { examsById, isExamLocked, onOpenExam, onOpenSaryo, onOpenPerson }
   const close = () => onChange({ sheetId: null, quiz: false })
+  const order = FC_SHEETS.filter(s => (state?.filter ?? 'all') === 'all' || s.kind === state?.filter)
+  const at = sheet ? order.findIndex(s => s.id === sheet.id) : -1
+  const go = sheetId => { onChange({ sheetId, quiz: false }); window.scrollTo?.(0, 0) }
 
   useNativeBackHandler(() => {
     if (sheet && state?.quiz) onChange({ quiz: false })
@@ -380,7 +422,7 @@ function FlowCompareScreen({ exams = [], settings, state, onChange, onBack, isEx
           backLabel={sheet ? '흐름·비교 목록으로' : '뒤로 가기'}
         />
         {sheet?.locked ? <LockedSheet sheet={sheet} /> : sheet ? (
-          <SheetView sheet={sheet} ctx={ctx} quiz={Boolean(state?.quiz)} onQuiz={quiz => onChange({ quiz })} />
+          <SheetView sheet={sheet} ctx={ctx} quiz={Boolean(state?.quiz)} onQuiz={quiz => onChange({ quiz })} prev={at > 0 ? order[at - 1] : null} next={at >= 0 && at < order.length - 1 ? order[at + 1] : null} onGo={go} />
         ) : (<>
           <FlowMore />
           <SheetList filter={state?.filter ?? 'all'} onFilter={filter => onChange({ filter })} onOpen={sheetId => { onChange({ sheetId, quiz: false }); window.scrollTo?.(0, 0) }} />

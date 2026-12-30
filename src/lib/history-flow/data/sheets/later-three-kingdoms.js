@@ -34,46 +34,110 @@ export default {
     "한국사심화-80-Q8",
     "한국사심화-80-Q10",
     "한국사심화-81-Q9",
-    "한국사심화-81-Q10"
+    "한국사심화-81-Q10",
+    "한국사심화-71-Q9"
   ],
   "sources": [
-    { "t": "한국민족문화대백과사전 · 견훤", "url": "https://encykorea.aks.ac.kr/Article/E0002178" },
-    { "t": "한국민족문화대백과사전 · 후백제", "url": "https://encykorea.aks.ac.kr/Article/E0065738" },
-    { "t": "한국민족문화대백과사전 · 궁예", "url": "https://encykorea.aks.ac.kr/Article/E0006789" },
-    { "t": "한국민족문화대백과사전 · 태봉", "url": "https://encykorea.aks.ac.kr/Article/E0058942" },
-    { "t": "한국민족문화대백과사전 · 마진", "url": "https://encykorea.aks.ac.kr/Article/E0017454" },
-    { "t": "한국민족문화대백과사전 · 광평성", "url": "https://encykorea.aks.ac.kr/Article/E0005319" },
-    { "t": "한국민족문화대백과사전 · 태조", "url": "https://encykorea.aks.ac.kr/Article/E0059032" },
-    { "t": "한국민족문화대백과사전 · 경애왕", "url": "https://encykorea.aks.ac.kr/Article/E0002669" },
-    { "t": "한국민족문화대백과사전 · 공산전투", "url": "https://encykorea.aks.ac.kr/Article/E0004338" },
-    { "t": "한국민족문화대백과사전 · 신숭겸", "url": "https://encykorea.aks.ac.kr/Article/E0033141" },
-    { "t": "한국민족문화대백과사전 · 고창전투", "url": "https://encykorea.aks.ac.kr/Article/E0003996" },
-    { "t": "한국민족문화대백과사전 · 유금필", "url": "https://encykorea.aks.ac.kr/Article/E0041304" },
-    { "t": "한국민족문화대백과사전 · 신검", "url": "https://encykorea.aks.ac.kr/Article/E0032617" },
-    { "t": "한국민족문화대백과사전 · 경순왕", "url": "https://encykorea.aks.ac.kr/Article/E0002611" },
-    { "t": "한국민족문화대백과사전 · 사심관", "url": "https://encykorea.aks.ac.kr/Article/E0025783" },
-    { "t": "한국민족문화대백과사전 · 일리천전투", "url": "https://encykorea.aks.ac.kr/Article/E0047180" }
+    {
+      "t": "한국민족문화대백과사전 · 견훤",
+      "url": "https://encykorea.aks.ac.kr/Article/E0002178"
+    },
+    {
+      "t": "한국민족문화대백과사전 · 후백제",
+      "url": "https://encykorea.aks.ac.kr/Article/E0065738"
+    },
+    {
+      "t": "한국민족문화대백과사전 · 궁예",
+      "url": "https://encykorea.aks.ac.kr/Article/E0006789"
+    },
+    {
+      "t": "한국민족문화대백과사전 · 태봉",
+      "url": "https://encykorea.aks.ac.kr/Article/E0058942"
+    },
+    {
+      "t": "한국민족문화대백과사전 · 마진",
+      "url": "https://encykorea.aks.ac.kr/Article/E0017454"
+    },
+    {
+      "t": "한국민족문화대백과사전 · 광평성",
+      "url": "https://encykorea.aks.ac.kr/Article/E0005319"
+    },
+    {
+      "t": "한국민족문화대백과사전 · 태조",
+      "url": "https://encykorea.aks.ac.kr/Article/E0059032"
+    },
+    {
+      "t": "한국민족문화대백과사전 · 경애왕",
+      "url": "https://encykorea.aks.ac.kr/Article/E0002669"
+    },
+    {
+      "t": "한국민족문화대백과사전 · 공산전투",
+      "url": "https://encykorea.aks.ac.kr/Article/E0004338"
+    },
+    {
+      "t": "한국민족문화대백과사전 · 신숭겸",
+      "url": "https://encykorea.aks.ac.kr/Article/E0033141"
+    },
+    {
+      "t": "한국민족문화대백과사전 · 고창전투",
+      "url": "https://encykorea.aks.ac.kr/Article/E0003996"
+    },
+    {
+      "t": "한국민족문화대백과사전 · 유금필",
+      "url": "https://encykorea.aks.ac.kr/Article/E0041304"
+    },
+    {
+      "t": "한국민족문화대백과사전 · 신검",
+      "url": "https://encykorea.aks.ac.kr/Article/E0032617"
+    },
+    {
+      "t": "한국민족문화대백과사전 · 경순왕",
+      "url": "https://encykorea.aks.ac.kr/Article/E0002611"
+    },
+    {
+      "t": "한국민족문화대백과사전 · 사심관",
+      "url": "https://encykorea.aks.ac.kr/Article/E0025783"
+    },
+    {
+      "t": "한국민족문화대백과사전 · 일리천전투",
+      "url": "https://encykorea.aks.ac.kr/Article/E0047180"
+    }
   ],
   "periods": [
-    { "label": "후삼국 시대", "from": 900, "to": 936 },
-    { "label": "궁예 정권", "from": 901, "to": 918 }
+    {
+      "label": "후삼국 시대",
+      "from": 900,
+      "to": 936
+    },
+    {
+      "label": "궁예 정권",
+      "from": 901,
+      "to": 918
+    }
   ],
   "panels": [
     {
       "id": "mujin",
       "year": 892,
       "title": "견훤, 무진주에서 자립",
-      "cause": "서남해 방어 장교였다가 진성 여왕 때 혼란을 틈타 세력을 모음",
-      "result": "무진주(광주)를 차지하고 스스로 왕이라 함. 아직 신라 관직 이름을 내세움",
+      "cause": "상주 가은현 출신, 서남해 방어 장교였다가 진성 여왕 때 혼란을 틈타 세력을 모은다",
+      "result": "무진주(광주)를 차지하고 스스로 왕이라 한다. 아직 신라 관직 이름을 내세운다",
       "link": "later",
-      "exams": ["한국사심화-80-Q10"]
+      "exams": [
+        "한국사심화-80-Q10",
+        "한국사심화-73-Q10"
+      ],
+      "pic": {
+        "saryo": "saryo-gyeonhwon-chulsaeng",
+        "i": 0
+      }
     },
     {
       "id": "hubaekje",
       "year": 900,
       "title": "견훤, 완산주에 도읍 — 후백제",
-      "cause": "백제 의자왕의 원한을 풀겠다고 내세움",
-      "result": "완산주(전주)에서 후백제 왕을 칭함. 오월에 사신, 검교태보 벼슬을 받음",
+      "cause": "백제 의자왕의 원한을 풀겠다고 내세운다",
+      "result": "완산주(전주)에서 후백제 왕을 칭한다. 오월에서 검교태보, 925 후당에서 백제왕 칭호를 받는다",
       "link": "later",
       "confuse": "후백제 건국을 892년(무진주)으로 적은 기록도 있어요. 시험은 대개 900년 완산주. 오월·후당 외교 = 견훤",
       "exams": [
@@ -85,28 +149,38 @@ export default {
         "한국사심화-80-Q10",
         "한국사심화-81-Q9",
         "한국사심화-65-Q49"
-      ]
+      ],
+      "pic": {
+        "saryo": "saryo-gyeonhwon-owol",
+        "i": 1
+      }
     },
     {
       "id": "hugoguryeo",
       "year": 901,
       "title": "궁예, 후고구려 건국",
-      "cause": "기훤·양길(북원) 밑에 있다가 양길을 꺾고 독립. 송악 왕건 집안이 귀부",
-      "result": "송악에서 나라 이름을 고려(후고구려)라 하고 고구려 계승을 내세움",
+      "cause": "신라 왕족이라 전한다. 기훤·양길(북원) 밑에 있다가 독립하고, 송악 왕건 집안이 귀부한다",
+      "result": "송악에서 나라 이름을 고려(후고구려)라 하고 고구려 계승을 내세운다",
       "link": "later",
       "confuse": "양길(북원=원주) 밑에서 자란 사람 = 궁예. 무진주·완산주에서 일어난 사람 = 견훤",
       "exams": [
         "한국사심화-71-Q12",
         "한국사심화-79-Q9",
-        "한국사심화-77-Q9"
-      ]
+        "한국사심화-77-Q9",
+        "한국사심화-72-Q9",
+        "한국사심화-75-Q10"
+      ],
+      "pic": {
+        "saryo": "saryo-yanggil-gihwon",
+        "i": 0
+      }
     },
     {
       "id": "naju",
       "year": 903,
       "title": "왕건, 금성을 빼앗아 나주로",
-      "cause": "궁예가 왕건에게 수군을 맡겨 후백제 뒤쪽을 침",
-      "result": "후백제 금성을 차지하고 이름을 나주로 고침 — 견훤을 뒤에서 위협",
+      "cause": "궁예가 왕건에게 수군을 맡겨 후백제 뒤쪽을 친다",
+      "result": "후백제 금성을 차지하고 이름을 나주로 고친다 — 견훤을 뒤에서 위협한다",
       "link": "then",
       "exams": [
         "한국사심화-76-Q10",
@@ -118,8 +192,8 @@ export default {
       "id": "majin",
       "year": 904,
       "title": "국호 마진, 광평성 설치",
-      "cause": "궁예가 나라 틀을 다시 짬(연호 무태)",
-      "result": "최고 관청 광평성 아래 여러 관부를 둠. 이듬해(905) 도읍을 철원으로",
+      "cause": "궁예가 나라 틀을 다시 짠다(연호 무태)",
+      "result": "최고 관청 광평성 아래 여러 관부를 둔다. 이듬해(905) 도읍을 철원으로 옮긴다",
       "link": "later",
       "confuse": "광평성 = 궁예(태봉). 발해 중앙은 정당성·선조성·중대성 3성. 발해·가야 문제에 광평성이 오답으로 자주 나와요",
       "exams": [
@@ -143,8 +217,8 @@ export default {
       "id": "taebong",
       "year": 911,
       "title": "국호 태봉, 연호 수덕만세",
-      "cause": "궁예가 스스로 미륵불이라 하며 권력을 한 손에 쥠",
-      "result": "뒤에 연호를 정개로 바꿈. 관심법으로 신하를 의심해 민심을 잃음",
+      "cause": "궁예가 스스로 미륵불이라 하며 권력을 한 손에 쥔다",
+      "result": "뒤에 연호를 정개로 바꾼다. 관심법으로 신하를 의심해 민심을 잃는다",
       "link": "later",
       "confuse": "궁예 연호: 무태·성책·수덕만세·정개. 국호 순서: 고려(후고구려)→마진(904)→태봉(911)",
       "exams": [
@@ -153,27 +227,51 @@ export default {
         "한국사심화-81-Q9",
         "한국사심화-73-Q10",
         "한국사심화-80-Q8"
-      ]
+      ],
+      "pic": {
+        "saryo": "saryo-gungye-taebong",
+        "i": 0
+      }
     },
     {
       "id": "goryeo",
       "year": 918,
       "date": "6월",
       "title": "왕건 즉위 — 고려 건국",
-      "cause": "홍유·배현경·신숭겸·복지겸이 왕건을 받들어 궁예를 몰아냄",
-      "result": "철원에서 즉위, 국호 고려·연호 천수. 이듬해 송악으로 도읍을 옮김",
+      "cause": "홍유·배현경·신숭겸·복지겸이 왕건을 받들어 궁예를 몰아낸다",
+      "result": "철원에서 즉위해 국호를 고려, 연호를 천수라 한다. 이듬해 송악으로 도읍을 옮긴다",
       "link": "later",
       "exams": [
         "한국사심화-79-Q9",
         "한국사심화-77-Q9"
+      ],
+      "pics": [
+        {
+          "person": "wang-geon"
+        },
+        {
+          "saryo": "saryo-gaegyeong-songak-f3",
+          "i": 0
+        }
+      ]
+    },
+    {
+      "id": "balhae",
+      "year": 926,
+      "title": "발해 멸망 — 유민을 받아들임",
+      "cause": "거란(요)의 공격으로 발해가 무너진다",
+      "result": "세자 대광현 등 유민이 고려로 온다(934) — 같은 고구려 계승국으로 품는다",
+      "link": "later",
+      "exams": [
+        "한국사심화-71-Q9"
       ]
     },
     {
       "id": "gyeongae",
       "year": 927,
       "title": "견훤, 경주 습격",
-      "cause": "신라 경애왕이 고려와 가까워지자 견훤이 신라를 침",
-      "result": "포석정의 경애왕을 자결하게 하고 김부(경순왕)를 왕으로 세움",
+      "cause": "신라 경애왕이 고려와 가까워지자 견훤이 신라를 친다",
+      "result": "포석정의 경애왕을 자결하게 하고 김부(경순왕)를 왕으로 세운다",
       "link": "then",
       "exams": [
         "한국사심화-72-Q9",
@@ -181,14 +279,18 @@ export default {
         "한국사심화-76-Q10",
         "한국사심화-77-Q9",
         "한국사심화-81-Q9"
-      ]
+      ],
+      "pic": {
+        "saryo": "saryo-gongsan-poseokjeong-927",
+        "i": 0
+      }
     },
     {
       "id": "gongsan",
       "year": 927,
       "title": "공산 전투 — 고려 대패",
-      "cause": "신라를 도우러 간 왕건이 돌아가는 견훤군과 팔공산에서 맞섬",
-      "result": "신숭겸·김락이 전사, 왕건은 겨우 몸을 피함",
+      "cause": "신라를 도우러 간 왕건이 돌아가는 견훤군과 팔공산에서 맞선다",
+      "result": "신숭겸·김락이 전사하고, 왕건은 겨우 몸을 피한다",
       "bubble": "신숭겸이 왕 대신 싸우다 죽었다",
       "speaker": "고려군",
       "link": "later",
@@ -202,14 +304,18 @@ export default {
         "한국사심화-79-Q9",
         "한국사심화-72-Q9",
         "한국사심화-69-Q17"
-      ]
+      ],
+      "pic": {
+        "saryo": "saryo-gongsan-poseokjeong-927",
+        "i": 1
+      }
     },
     {
       "id": "gochang",
       "year": 930,
       "title": "고창 전투 — 고려 대승",
-      "cause": "견훤이 고창(안동)을 에워쌈. 유금필 등이 싸우기를 주장",
-      "result": "후백제군 8천여 명을 잃음. 김선평·권행 등 호족 도움, 고창은 안동부로",
+      "cause": "견훤이 고창(안동)을 에워싼다. 유금필 등이 싸우기를 주장한다",
+      "result": "후백제군 8천여 명을 잃는다. 김선평·권행 등 호족이 돕고, 고창은 안동부가 된다",
       "link": "later",
       "confuse": "고창 전투 지명 = 지금의 안동. 안동은 공민왕이 홍건적을 피해 간 복주와 같은 곳이라 지역사 문제에 함께 나와요",
       "exams": [
@@ -218,15 +324,19 @@ export default {
         "한국사심화-75-Q10",
         "한국사심화-76-Q10",
         "한국사심화-78-Q10"
-      ]
+      ],
+      "pic": {
+        "saryo": "saryo-gochang-jeontu",
+        "i": 0
+      }
     },
     {
       "id": "geumsan",
       "year": 935,
       "date": "3월",
       "title": "견훤, 금산사에 갇힘 → 고려로",
-      "cause": "견훤이 넷째 아들 금강에게 왕위를 주려 하자 맏아들 신검이 반발",
-      "result": "신검이 금강을 죽이고 즉위. 견훤은 나주로 탈출해 고려에 몸을 맡김",
+      "cause": "견훤이 넷째 아들 금강에게 왕위를 주려 하자 맏아들 신검이 반발한다",
+      "result": "신검이 금강을 죽이고 즉위한다. 견훤은 나주로 탈출해 고려에 몸을 맡긴다",
       "bubble": "왕건이 나를 상보로 높여 주었다",
       "speaker": "견훤",
       "link": "then",
@@ -238,14 +348,18 @@ export default {
         "한국사심화-81-Q9",
         "한국사심화-70-Q10",
         "한국사심화-65-Q49"
-      ]
+      ],
+      "pic": {
+        "saryo": "saryo-gyeonhwon-gwisun-935",
+        "i": 0
+      }
     },
     {
       "id": "silla",
       "year": 935,
       "title": "신라 경순왕, 고려에 항복",
-      "cause": "견훤까지 고려에 오자 경순왕이 나라를 지킬 뜻을 접음",
-      "result": "신라는 경주가 됨. 김부를 경주 사심관으로 — 사심관 제도의 시작",
+      "cause": "견훤까지 고려에 오자 경순왕이 나라를 지킬 뜻을 접는다",
+      "result": "신라는 경주가 된다. 김부를 경주 사심관으로 삼는다 — 사심관 제도의 시작이다",
       "link": "then",
       "confuse": "경주 사심관이 된 사람 = 경순왕 김부, 삼은 사람 = 왕건. 견훤·궁예 문제의 단골 오답",
       "exams": [
@@ -257,15 +371,18 @@ export default {
         "한국사심화-79-Q9",
         "한국사심화-67-Q15",
         "한국사심화-69-Q14"
-      ]
+      ],
+      "pic": {
+        "person": "r-silla-56"
+      }
     },
     {
       "id": "illicheon",
       "year": 936,
       "date": "9월",
       "title": "일리천 전투 — 후삼국 통일",
-      "cause": "견훤이 신검을 쳐 달라고 청하자 왕건이 대군을 일으킴",
-      "result": "구미 일리천에서 신검군 대패, 신검 항복. 뒤에 『정계』·『계백료서』를 펴냄",
+      "cause": "견훤이 신검을 쳐 달라고 청하자 왕건이 대군을 일으킨다",
+      "result": "구미 일리천에서 신검군이 대패하고 신검이 항복한다. 뒤에 『정계』·『계백료서』를 펴낸다",
       "link": "then",
       "confuse": "정계·계백료서·훈요 10조 = 왕건. 광평성 = 궁예. 오월·후당 외교 = 견훤",
       "exams": [
@@ -278,7 +395,11 @@ export default {
         "한국사심화-79-Q9",
         "한국사심화-80-Q10",
         "한국사심화-81-Q9"
-      ]
+      ],
+      "pic": {
+        "saryo": "saryo-ilicheon",
+        "i": 0
+      }
     }
   ]
 }

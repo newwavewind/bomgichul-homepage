@@ -36,6 +36,11 @@ s = rep(s, "import ScreenHeaderD4 from '../../ScreenHeaderD4'\nimport { useNativ
   "import ScreenHeaderD4, { useNativeBackHandler, withScreenBoundary, LockNotice } from '../map/webShims'\n")
 s = rep(s, "fcSheetById } from '../../../data/subjects/history/flowCompare/index.js'", "fcSheetById, FLOW_ACCESS } from './flowData'")
 s = s.replace(/^import '\.\.\/\.\.\/\.\.\/styles\/[\w-]+\.css'\n/m, '')
+// 그림 표(pics.json)는 옮긴 데이터 폴더에서, 사료 그림은 R2 주소로. 마디 지도는 앱에서 뺐다(2026-12-30) — 홈페이지는 지도 부품 없이
+s = rep(s, "import FC_PICS from '../../../data/subjects/history/flowCompare/pics.json'", "import FC_PICS from '../../../lib/history-flow/data/pics.json'")
+s = rep(s, "const FlowMap = lazy(() => import('./FlowMap'))", 'const FlowMap = () => null')
+s = rep(s, '<img src={pic.src}', '<img src={useImageSrc(pic.src)}')
+s = rep(s, "import FC_PICS from", "import { useImageSrc } from '../map/webShims'\nimport FC_PICS from")
 // PRO 장 — 목록에 다 보이고(PRO 표시), 열면 앱 다운로드 안내
 s = rep(s, "`비교표 · ${s.cols.length}열` : `흐름 · ${s.panels.length}칸`", "`비교표 · ${s.cols?.length ?? s.colCount}열` : `흐름 · ${s.panels?.length ?? s.panelCount}칸`")
 s = rep(s, "className={`fcn-card fcn-card--${s.kind}`}", "className={`fcn-card fcn-card--${s.kind}${s.locked ? ' is-locked' : ''}`}")
