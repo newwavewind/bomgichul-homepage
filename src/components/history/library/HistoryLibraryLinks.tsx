@@ -4,6 +4,7 @@ export const historyLibraryLinks = [
   { key: "sources", title: "사료 모음집", href: "/history/library?view=sources" },
   { key: "people", title: "인물 사전", href: "/history/library?view=people" },
   { key: "map", title: "역사 지도", href: "/history/map" },
+  { key: "flow", title: "흐름·비교 노트", href: "/history/flow" },
 ] as const;
 
 export function HistoryLibraryLinks() {

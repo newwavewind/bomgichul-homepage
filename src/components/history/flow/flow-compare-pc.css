@@ -1,0 +1,13 @@
+/* 홈페이지 흐름·비교 노트 — 앱 판형 위에 얹는 PC용 손질 */
+.hflow-web .fcn-card.is-locked { opacity: 0.8; }
+.hflow-web .fcn-sheet .hmw-lock { margin-top: 14px; }
+.hflow-web .pb-bottom-nav { padding-bottom: 40px; }
+@media (min-width: 900px) {
+  .hflow-web .fcn > .cc-d4-inner { max-width: 1120px; }
+  .hflow-web .fcn-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
+  .hflow-web .fcn-group__k { grid-column: 1 / -1; }
+  .hflow-web .fcn-tl { max-width: 820px; }
+}
+@media (min-width: 1280px) {
+  .hflow-web .fcn-group { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

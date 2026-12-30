@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 const paths=JSON.parse(readFileSync('.next/server/app-paths-manifest.json','utf8'))
 const required=[
  '/api/daily/app/route',
- '/history/library/page', '/history/map/page', '/api/pc-access/history-library/route', '/api/pc-access/history-figures/[file]/route', '/api/history/question-preview/route',
+ '/history/library/page', '/history/map/page', '/history/flow/page', '/api/pc-access/history-library/route', '/api/pc-access/history-figures/[file]/route', '/api/history/question-preview/route',
  '/api/pc-access/web/route', '/api/pc-access/mobile/route',
  '/api/pc-access/study/route', '/api/pc-access/question-data/route', '/api/exam-sources/route',
  '/api/pc-access/lecture/[lecture]/route', '/api/pc-access/lecture/[lecture]/[scene]/route',
