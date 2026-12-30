@@ -36,27 +36,39 @@ export function withScreenBoundary(Screen) {
 }
 
 const connectHref = '/pc-pro/history?subject=history-history#history-pc-plan'
-function ProButtons() {
-  return ACCESS.state === 'login' ? (
+export const APP_STORE = 'https://apps.apple.com/kr/app/id6833074462'
+export const PLAY_STORE = 'https://play.google.com/store/apps/details?id=com.sanghyun.history'
+
+function StoreButtons() {
+  return (
     <div className="hmw-lock__btns">
-      <Link className="hmw-btn hmw-btn--pri" href={`/login?next=${encodeURIComponent('/history/map')}`}>로그인하고 Pro 연결</Link>
-      <Link className="hmw-btn" href={connectHref}>PC Pro 알아보기</Link>
-    </div>
-  ) : (
-    <div className="hmw-lock__btns">
-      <Link className="hmw-btn hmw-btn--pri" href={connectHref}>한국사 심화 구매 연결</Link>
+      <a className="hmw-btn hmw-btn--pri" href={APP_STORE} target="_blank" rel="noopener">App Store에서 받기</a>
+      <a className="hmw-btn hmw-btn--pri" href={PLAY_STORE} target="_blank" rel="noopener">Google Play에서 받기</a>
     </div>
   )
 }
+function ConnectLine() {
+  if (ACCESS.state === 'granted') return null
+  return (
+    <p className="hmw-lock__sub">
+      앱을 이미 구매했다면{' '}
+      {ACCESS.state === 'login'
+        ? <><Link href={`/login?next=${encodeURIComponent('/history/map')}`}>로그인</Link>하고 </>
+        : null}
+      <Link href={connectHref}>PC Pro로 연결</Link>하면 이 홈페이지에서도 모두 열려요.
+    </p>
+  )
+}
 
-// 잠긴 지도를 열었을 때
+// 잠긴 지도·장소·인물을 열었을 때
 export function LockNotice({ what }) {
   return (
     <section className="hmw-lock htm-card">
-      <p className="htm-card__k">PC Pro</p>
-      <h3 className="htm-card__t">{what}는 PC Pro에서 열려요</h3>
-      <p className="htm-card__d">사료한국사 앱을 구매했다면 이 계정에 연결해 지도 {ACCESS.mapTotal}장과 인물 발자취 {ACCESS.trailTotal}명을 모두 볼 수 있어요. 지금은 시대마다 한 장씩, 지도 {ACCESS.mapOpen}장이 무료로 열려 있어요.</p>
-      <ProButtons />
+      <p className="htm-card__k">PRO</p>
+      <h3 className="htm-card__t">{what}는 PRO에서 열려요</h3>
+      <p className="htm-card__d">사료한국사 앱 PRO에서 지도 {ACCESS.mapTotal}장, 인물 발자취 {ACCESS.trailTotal}명, 장소 사전과 지도 문제를 모두 볼 수 있어요. 홈페이지에서는 지도 {ACCESS.mapOpen}장과 인물 {ACCESS.trailOpen}명이 무료로 열려 있어요.</p>
+      <StoreButtons />
+      <ConnectLine />
     </section>
   )
 }
@@ -66,8 +78,9 @@ export function LockedMore() {
   if (ACCESS.granted) return null
   return (
     <div className="hmw-more">
-      <p><b>무료로 지도 {ACCESS.mapOpen}장·인물 발자취 {ACCESS.trailOpen}명</b>이 열려 있어요. 장소 사전과 지도 문제도 연 지도 안에서 쓸 수 있어요. 앱을 구매했다면 PC Pro로 연결해 지도 {ACCESS.mapTotal}장·인물 {ACCESS.trailTotal}명을 모두 여세요.</p>
-      <ProButtons />
+      <p><b>지도 {ACCESS.mapTotal}장·인물 발자취 {ACCESS.trailTotal}명</b>이 모두 실려 있어요. 이 가운데 지도 {ACCESS.mapOpen}장·인물 {ACCESS.trailOpen}명은 무료로 바로 열리고, <b>PRO</b> 표시가 붙은 것은 사료한국사 앱 PRO에서 열려요.</p>
+      <StoreButtons />
+      <ConnectLine />
     </div>
   )
 }

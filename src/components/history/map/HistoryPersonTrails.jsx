@@ -5,6 +5,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { BASES } from '@/lib/history-map/data/bases'
 import { ALL_TRAILS as TRAILS, TRAIL_ERAS } from './mapData'
+import { LockNotice } from './webShims'
 import { ExamChips } from './HistoryMapView'
 
 const fmt = v => v.toFixed(1)
@@ -273,7 +274,7 @@ function TrailMap({ trail, at, follow, onStop, onArrive }) {
 }
 
 export default function HistoryPersonTrails({ examsById, isExamLocked, onOpenExam, onOpenPerson, initialId = null }) {
-  const [trailId, setTrailId] = useState(() => (TRAILS.some(t => t.id === initialId) ? initialId : TRAILS[0]?.id))
+  const [trailId, setTrailId] = useState(() => (TRAILS.some(t => t.id === initialId) ? initialId : (TRAILS.find(t => !t.locked) ?? TRAILS[0])?.id))
   const trail = TRAILS.find(t => t.id === trailId) ?? TRAILS[0]
   const eras = TRAIL_ERAS.filter(era => TRAILS.some(t => t.era === era))
   const [era, setEra] = useState(trail.era)
@@ -301,26 +302,27 @@ export default function HistoryPersonTrails({ examsById, isExamLocked, onOpenExa
     <section className="htr">
       <div className="htr-eras" role="tablist" aria-label="시대">
         {eras.map(e => (
-          <button key={e} type="button" role="tab" aria-selected={e === era} className={`htr-era${e === era ? ' is-on' : ''}`} onClick={() => { setEra(e); const first = TRAILS.find(t => t.era === e); if (first && trail.era !== e) setTrailId(first.id) }}>
+          <button key={e} type="button" role="tab" aria-selected={e === era} className={`htr-era${e === era ? ' is-on' : ''}`} onClick={() => { setEra(e); const first = TRAILS.find(t => t.era === e && !t.locked) ?? TRAILS.find(t => t.era === e); if (first && trail.era !== e) setTrailId(first.id) }}>
             {e}<small>{TRAILS.filter(t => t.era === e).length}명</small>
           </button>
         ))}
       </div>
       <div className="htr-people" role="tablist" aria-label="인물">
         {shown.map(t => (
-          <button key={t.id} type="button" role="tab" aria-selected={t.id === trail.id} className={`htr-person${t.id === trail.id ? ' is-on' : ''}`} onClick={() => setTrailId(t.id)}>
-            <b>{t.name}</b><small>{new Set(t.stops.flatMap(s => s.exams)).size}</small>
+          <button key={t.id} type="button" role="tab" aria-selected={t.id === trail.id} className={`htr-person${t.id === trail.id ? ' is-on' : ''}${t.locked ? ' is-locked' : ''}`} onClick={() => setTrailId(t.id)}>
+            <b>{t.name}</b><small>{t.locked ? 'PRO' : new Set(t.stops.flatMap(s => s.exams)).size}</small>
           </button>
         ))}
       </div>
 
       <div className="htr-head">
-        <p className="htr-head__k">{trail.life} · 발자취 {n}곳 · 기출 {examTotal}문항</p>
+        <p className="htr-head__k">{trail.life} · 발자취 {trail.locked ? trail.stopCount : n}곳 · 기출 {trail.locked ? trail.examCount : examTotal}문항</p>
         <h2 className="htr-head__t">{trail.name}{trail.hanja ? <span lang="ko-Hani">{trail.hanja}</span> : null}</h2>
         <p className="htr-head__d">{trail.summary}</p>
         {trail.person && onOpenPerson ? <button type="button" className="hpd-ev__map" onClick={() => onOpenPerson(trail.person)}>인물 사전에서 {trail.name} 보기 ›</button> : null}
       </div>
 
+      {trail.locked ? <LockNotice what={`${trail.name}의 발자취`} /> : <>
       <div className="htr-mapwrap">
         <TrailMap trail={trail} at={at} follow={follow} onStop={go} onArrive={() => setArrived(Date.now())} />
         {follow ? <button type="button" className="htr-overview" onClick={() => { setArrived(0); setFollow(false); setPlaying(false) }}>전체 보기</button> : null}
@@ -374,6 +376,7 @@ export default function HistoryPersonTrails({ examsById, isExamLocked, onOpenExa
           ))}
         </ul>
       </details>
+      </>}
     </section>
   )
 }

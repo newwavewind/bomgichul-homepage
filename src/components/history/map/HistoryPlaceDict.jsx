@@ -4,7 +4,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { MapCanvas, ExamChips, sliceFrame } from './HistoryMapView'
 import { BASES } from '@/lib/history-map/data/bases'
-import { ERA_LABELS, ERA_ORDER, MAP_CATALOG } from './mapData'
+import { ERA_LABELS, ERA_ORDER, MAP_CATALOG, LOCKED_PLACES } from './mapData'
+import { LockNotice } from './webShims'
 import { buildPlaceIndex } from '@/lib/history-map/data/places'
 
 let cached = null
@@ -16,6 +17,7 @@ export function placeIndex() {
 
 // 장소 사전 목록과 같은 차례(여러 시대에 거듭 나오는 곳 → 기출 많은 순) — 이전·다음 단추가 이 차례를 따른다
 let orderCached = null
+export const placeIndexAll = () => [...placeIndex(), ...LOCKED_PLACES].sort((a, b) => b.examCount - a.examCount)
 export function placeOrder() {
   if (!orderCached) {
     const all = placeIndex()
@@ -180,7 +182,7 @@ export function PlaceDetail({ place, examsById, isExamLocked, onOpenExam, onOpen
 }
 
 export default function HistoryPlaceDict({ onOpenPlace }) {
-  const all = placeIndex()
+  const all = useMemo(() => placeIndexAll(), [])
   const [query, setQuery] = useState('')
   const list = useMemo(() => {
     const q = query.trim()
@@ -192,7 +194,7 @@ export default function HistoryPlaceDict({ onOpenPlace }) {
   const row = place => (
     <button key={place.id} type="button" className="hpd-row" onClick={() => onOpenPlace(place.id)}>
       <span className="hpd-row__t">{place.name}{place.others.length ? <em>{place.others.slice(0, 3).join(' · ')}</em> : null}</span>
-      <span className="hpd-row__n"><b>{place.examCount}</b>문항</span>
+      <span className="hpd-row__n">{place.locked ? <em className="hmw-pro">PRO</em> : null}<b>{place.examCount}</b>문항</span>
     </button>
   )
   return (

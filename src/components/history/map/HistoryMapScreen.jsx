@@ -8,7 +8,7 @@ import { useNativeBackHandler } from './webShims'
 import { ERA_LABELS, ERA_ORDER, MAP_CATALOG, mapById } from './mapData'
 import HistoryMapView from './HistoryMapView'
 import HistoryMapQuiz from './HistoryMapQuiz'
-import HistoryPlaceDict, { PlaceDetail, placeIndex } from './HistoryPlaceDict'
+import HistoryPlaceDict, { PlaceDetail, placeIndex, placeIndexAll } from './HistoryPlaceDict'
 import HistoryPlaceHunt from './HistoryPlaceHunt'
 import HistoryPersonTrails, { trailCount } from './HistoryPersonTrails'
 import MapMiniQuiz from './MapMiniQuiz'
@@ -30,7 +30,7 @@ function MapCatalog({ sort, onSort, onOpen, onQuiz, onHunt, quizCount }) {
       </span>
       <span className="hmc-card__n">
         <span><b>{item.examCount}</b> 문항</span>
-        {item.locked ? <em>PC Pro</em> : item.ready ? null : <em>준비 중</em>}
+        {item.locked ? <em>PRO</em> : item.ready ? null : <em>준비 중</em>}
       </span>
     </button>
   )
@@ -80,7 +80,7 @@ function HistoryMapScreen({
   const trails = Boolean(state?.trails)
   const tab = state?.tab === 'places' || state?.tab === 'trails' ? state.tab : 'maps'
   const placeKey = state?.placeKey ?? null
-  const placeEntry = useMemo(() => (placeKey ? placeIndex().find(p => p.id === placeKey) : null), [placeKey])
+  const placeEntry = useMemo(() => (placeKey ? placeIndexAll().find(p => p.id === placeKey) : null), [placeKey])
   const screenKey = [mapId ?? '', quiz ?? '', hunt ? 'h' : '', trails ? 't' : '', state?.trailId ?? '', tab, placeKey ?? ''].join('|')
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' })
@@ -121,7 +121,7 @@ function HistoryMapScreen({
           backLabel="지도 목록으로"
         />
         {placeEntry && (quiz || hunt) ? (
-          <PlaceDetail place={placeEntry} examsById={examsById} isExamLocked={isExamLocked} onOpenExam={onOpenExam} onOpenMap={openMapAt} onGoPlace={id => onChange({ placeKey: id })} />
+          placeEntry.locked ? <LockNotice what={`「${placeEntry.name}」`} /> : <PlaceDetail place={placeEntry} examsById={examsById} isExamLocked={isExamLocked} onOpenExam={onOpenExam} onOpenMap={openMapAt} onGoPlace={id => onChange({ placeKey: id })} />
         ) : quiz ? (
           <HistoryMapQuiz
             key={quiz}
@@ -138,7 +138,7 @@ function HistoryMapScreen({
         ) : trails ? (
           <HistoryPersonTrails key={state?.trailId ?? 'all'} initialId={state?.trailId} examsById={examsById} isExamLocked={isExamLocked} onOpenExam={onOpenExam} onOpenPerson={onOpenPerson} />
         ) : placeEntry ? (
-          <PlaceDetail place={placeEntry} examsById={examsById} isExamLocked={isExamLocked} onOpenExam={onOpenExam} onOpenMap={openMapAt} onGoPlace={id => onChange({ placeKey: id })} />
+          placeEntry.locked ? <LockNotice what={`「${placeEntry.name}」`} /> : <PlaceDetail place={placeEntry} examsById={examsById} isExamLocked={isExamLocked} onOpenExam={onOpenExam} onOpenMap={openMapAt} onGoPlace={id => onChange({ placeKey: id })} />
         ) : <>
         {current ? (
           <div className="hmc-head">
@@ -160,7 +160,7 @@ function HistoryMapScreen({
           <>
           <LockedMore />
           <div className="hpd-tabs" role="tablist" aria-label="보기">
-            {[['maps', '지도', `${MAP_CATALOG.length}장`], ['places', '장소 사전', `${placeIndex().length}곳`], ['trails', '인물 발자취', `${trailCount()}명`]].map(([id, name, sub]) => (
+            {[['maps', '지도', `${MAP_CATALOG.length}장`], ['places', '장소 사전', `${placeIndexAll().length}곳`], ['trails', '인물 발자취', `${trailCount()}명`]].map(([id, name, sub]) => (
               <button key={id} type="button" role="tab" aria-selected={tab === id} className={`hpd-tab${tab === id ? ' is-on' : ''}`} onClick={() => onChange({ tab: id })}>{name}<small>{sub}</small></button>
             ))}
           </div>

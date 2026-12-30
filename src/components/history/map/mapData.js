@@ -11,6 +11,7 @@ export const TRAIL_ERAS = ['고대', '고려', '조선', '근현대']
 export let MAP_CATALOG = []
 export let mapById = new Map()
 export let ALL_TRAILS = []
+export let LOCKED_PLACES = []
 export let ACCESS = { granted: false, state: 'login', mapTotal: 0, mapOpen: 0, trailTotal: 0, trailOpen: 0 }
 export let examHref = () => null
 
@@ -19,6 +20,7 @@ export function setMapData(data) {
   MAP_CATALOG = data.catalog
   mapById = new Map(MAP_CATALOG.map(item => [item.id, item]))
   ALL_TRAILS = data.trails
+  LOCKED_PLACES = data.lockedPlaces ?? []
   ACCESS = data.access
   const links = data.examLinks ?? {}
   examHref = id => links[id] ?? null

@@ -44,8 +44,15 @@ const swaps = [
   [/^import '\.\.\/\.\.\/\.\.\/styles\/[\w-]+\.css'\n/gm, ''],
 ]
 // 화면 데이터가 서버에서 늦게 들어와도(무료/구매 범위가 바뀌어도) 다시 계산하게 — 모듈에 한 번 굳혀 두던 값들
+const PLACE_LINE = '<PlaceDetail place={placeEntry} examsById={examsById} isExamLocked={isExamLocked} onOpenExam={onOpenExam} onOpenMap={openMapAt} onGoPlace={id => onChange({ placeKey: id })} />'
+const patchAll = { HistoryMapScreen: [[PLACE_LINE, 'placeEntry.locked ? <LockNotice what={`「${placeEntry.name}」`} /> : ' + PLACE_LINE]] }
 const patches = {
   HistoryPlaceDict: [
+    // PC Pro 지도에만 있는 장소도 목록에는 보이게(이름·문항 수만, 누르면 PRO 안내)
+    ["import { ERA_LABELS, ERA_ORDER, MAP_CATALOG } from './mapData'", "import { ERA_LABELS, ERA_ORDER, MAP_CATALOG, LOCKED_PLACES } from './mapData'\nimport { LockNotice } from './webShims'"],
+    ['let orderCached = null\n', 'let orderCached = null\nexport const placeIndexAll = () => [...placeIndex(), ...LOCKED_PLACES].sort((a, b) => b.examCount - a.examCount)\n'],
+    ['  const all = placeIndex()\n  const [query', '  const all = useMemo(() => placeIndexAll(), [])\n  const [query'],
+    ['<span className="hpd-row__n"><b>{place.examCount}</b>문항</span>', '<span className="hpd-row__n">{place.locked ? <em className="hmw-pro">PRO</em> : null}<b>{place.examCount}</b>문항</span>'],
     ['let cached = null\n', 'let cached = null\nlet cachedFor = null\n'],
     ['  if (!cached) cached = buildPlaceIndex(MAP_CATALOG)\n', '  if (!cached || cachedFor !== MAP_CATALOG) { cached = buildPlaceIndex(MAP_CATALOG); cachedFor = MAP_CATALOG; orderCached = null }\n'],
   ],
@@ -56,14 +63,26 @@ const patches = {
   ],
   HistoryPersonTrails: [
     ['export const TRAIL_COUNT = TRAILS.length', 'export const trailCount = () => TRAILS.length'],
+    // PC Pro 인물 — 목록에 다 보이고, 고르면 이름·한 줄 소개와 PRO 안내
+    ["import { ALL_TRAILS as TRAILS, TRAIL_ERAS } from './mapData'", "import { ALL_TRAILS as TRAILS, TRAIL_ERAS } from './mapData'\nimport { LockNotice } from './webShims'"],
+    ['useState(() => (TRAILS.some(t => t.id === initialId) ? initialId : TRAILS[0]?.id))', 'useState(() => (TRAILS.some(t => t.id === initialId) ? initialId : (TRAILS.find(t => !t.locked) ?? TRAILS[0])?.id))'],
+    ['const first = TRAILS.find(t => t.era === e)', 'const first = TRAILS.find(t => t.era === e && !t.locked) ?? TRAILS.find(t => t.era === e)'],
+    ["className={`htr-person${t.id === trail.id ? ' is-on' : ''}`}", "className={`htr-person${t.id === trail.id ? ' is-on' : ''}${t.locked ? ' is-locked' : ''}`}"],
+    ['<b>{t.name}</b><small>{new Set(t.stops.flatMap(s => s.exams)).size}</small>', '<b>{t.name}</b><small>{t.locked ? \'PRO\' : new Set(t.stops.flatMap(s => s.exams)).size}</small>'],
+    ['· 발자취 {n}곳 · 기출 {examTotal}문항', '· 발자취 {trail.locked ? trail.stopCount : n}곳 · 기출 {trail.locked ? trail.examCount : examTotal}문항'],
+    ['\n      <div className="htr-mapwrap">', '\n      {trail.locked ? <LockNotice what={`${trail.name}의 발자취`} /> : <>\n      <div className="htr-mapwrap">'],
+    ['      </details>\n    </section>\n  )\n}', '      </details>\n      </>}\n    </section>\n  )\n}'],
   ],
   HistoryMapScreen: [
+    ["import HistoryPlaceDict, { PlaceDetail, placeIndex } from './HistoryPlaceDict'", "import HistoryPlaceDict, { PlaceDetail, placeIndex, placeIndexAll } from './HistoryPlaceDict'"],
+    ['(placeKey ? placeIndex().find(p => p.id === placeKey) : null)', '(placeKey ? placeIndexAll().find(p => p.id === placeKey) : null)'],
+    ["`${placeIndex().length}곳`", "`${placeIndexAll().length}곳`"],
     ['import HistoryPersonTrails, { TRAIL_COUNT }', 'import HistoryPersonTrails, { trailCount }'],
     ['`${TRAIL_COUNT}명`', '`${trailCount()}명`'],
     // 잠긴 지도(PC Pro) — 카드는 보이고, 열면 안내
     ['        ) : current?.spec ? (<>', '        ) : current?.locked ? (\n          <LockNotice what={`「${current.title}」 지도`} />\n        ) : current?.spec ? (<>'],
     ["import { withScreenBoundary } from './webShims'", "import { withScreenBoundary, LockNotice, LockedMore } from './webShims'"],
-    ["{item.ready ? null : <em>준비 중</em>}", "{item.locked ? <em>PC Pro</em> : item.ready ? null : <em>준비 중</em>}"],
+    ["{item.ready ? null : <em>준비 중</em>}", "{item.locked ? <em>PRO</em> : item.ready ? null : <em>준비 중</em>}"],
     ["className={`hmc-card${item.ready ? '' : ' is-soon'}`}", "className={`hmc-card${item.ready ? '' : ' is-soon'}${item.locked ? ' is-locked' : ''}`}"],
     ['        {!current ? (\n          <>\n          <div className="hpd-tabs"', '        {!current ? (\n          <>\n          <LockedMore />\n          <div className="hpd-tabs"'],
   ],
@@ -75,6 +94,10 @@ for (const name of COMPONENTS) {
   for (const [a, b] of patches[name] ?? []) {
     if (!s.includes(a)) throw new Error(`${name}: 고칠 자리를 못 찾음 — ${a.slice(0, 60)}`)
     s = s.replace(a, b)
+  }
+  for (const [a, b] of patchAll[name] ?? []) {
+    if (!s.includes(a)) throw new Error(`${name}: 고칠 자리를 못 찾음 — ${a.slice(0, 60)}`)
+    s = s.split(a).join(b)
   }
   if (/data\/subjects|\.\.\/\.\.\//.test(s.replace(/@\/lib\/history-map\/data\/[\w-]+/g, ''))) throw new Error(`${name}: 옮기지 못한 import 가 남음`)
   fs.writeFileSync(path.join(COMP_OUT, `${name}.jsx`), `'use client'\n// @ts-nocheck — 앱(사료한국사) ${name}.jsx 를 scripts/sync-history-map.mjs 가 옮긴 파일. 여기서 고치지 말고 앱을 고친 뒤 다시 옮긴다.\n${s}`)
