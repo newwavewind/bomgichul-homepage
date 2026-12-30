@@ -3,6 +3,7 @@ import Link from "next/link";
 export const historyLibraryLinks = [
   { key: "sources", title: "사료 모음집", href: "/history/library?view=sources" },
   { key: "people", title: "인물 사전", href: "/history/library?view=people" },
+  { key: "map", title: "역사 지도", href: "/history/map" },
 ] as const;
 
 export function HistoryLibraryLinks() {

@@ -1,0 +1,62 @@
+/* 홈페이지 역사 지도 — 앱 화면(만화 판형)은 그대로 두고, 웹 머리말·PC 넓은 화면 배치만 더한다 */
+.hmap-web { --lux-shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.06); --d4-screen-inset-x: 16px; }
+.hmap-web .app-screen-d4.lux.hmap { min-height: auto; background-attachment: scroll !important; }
+.hmap-web .cc-d4-inner { max-width: 560px; margin: 0 auto; padding: 8px 16px 48px; }
+.hmap-web .hmap-credit { margin: 24px 0 0; color: #a8a29e; font-size: 11.5px; text-align: center; }
+
+/* 웹 머리말 */
+.hmap-web .hmw-head { display: flex; align-items: center; gap: 6px; margin: 14px 0 12px; }
+.hmap-web .hmw-head__t { margin: 0; color: #1c1917; font-size: 26px; font-weight: 800; letter-spacing: -0.03em; }
+.hmap-web .hmw-head__back { display: inline-grid; place-items: center; width: 38px; height: 38px; margin-left: -8px; border: 0; border-radius: 999px; background: none; color: #1c1917; cursor: pointer; }
+.hmap-web .hmw-head__back:hover { background: rgba(28, 25, 23, 0.07); }
+.hmap-web .hmw-crumb { margin: 0; padding-top: 14px; font-size: 13px; }
+.hmap-web .hmw-crumb a { color: #78716c; text-decoration: none; }
+.hmap-web .hmw-crumb a:hover { color: #1c1917; }
+[data-theme="dark"] .hmap-web .hmw-head__t, [data-theme="dark"] .hmap-web .hmw-head__back { color: #fafaf9; }
+
+/* PC Pro 안내 */
+.hmap-web .hmw-more { margin: 0 0 16px; padding: 14px 16px; border: 2px solid #1c1917; border-radius: 10px; background: #fffbeb; box-shadow: 3px 3px 0 #1c1917; color: #1c1917; font-size: 14px; line-height: 1.65; word-break: keep-all; }
+.hmap-web .hmw-more p { margin: 0; }
+.hmap-web .hmw-lock__btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.hmap-web .hmw-btn { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 16px; border: 2px solid #1c1917; border-radius: 10px; background: #fff; color: #1c1917; font-size: 14px; font-weight: 800; text-decoration: none; box-shadow: 2px 2px 0 #1c1917; }
+.hmap-web .hmw-btn--pri { background: #fde047; }
+.hmap-web .hmw-btn:active { transform: translate(2px, 2px); box-shadow: none; }
+.hmap-web .hmc-card.is-locked .hmc-card__n em { font-style: normal; font-size: 11px; font-weight: 800; color: #a16207; }
+[data-theme="dark"] .hmap-web .hmw-more { background: #2a2210; color: #fafaf9; border-color: #57534e; box-shadow: 3px 3px 0 #000; }
+.hmap-web .hmw-error { padding: 24px; text-align: center; }
+
+/* ── PC: 넓은 화면 ── */
+@media (min-width: 900px) {
+  .hmap-web .cc-d4-inner { max-width: 1180px; padding: 8px 32px 64px; }
+  .hmap-web .hmw-head__t { font-size: 30px; }
+  /* 지도 목록·장소 사전·인물 목록: 카드를 여러 줄로 */
+  .hmap-web .hmc-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .hmap-web .lux-hero { max-width: 760px; }
+  .hmap-web .hpd-tabs { max-width: 560px; }
+  /* 지도 한 장: 왼쪽 지도(따라 내려옴) · 오른쪽 설명 */
+  .hmap-web .htm { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(380px, 0.88fr); column-gap: 28px; align-items: start; }
+  .hmap-web .htm > * { grid-column: 2; min-width: 0; }
+  .hmap-web .htm > .htm-steps { grid-column: 1 / -1; }
+  .hmap-web .htm > .hmap-mapwrap { grid-column: 1; grid-row: 2 / span 40; position: sticky; top: 84px; align-self: start; }
+  .hmap-web .htm > .htm-legend, .hmap-web .htm > .hmap-tip { margin-top: 0; }
+  .hmap-web .htm > .htm-card:first-of-type { margin-top: 0; }
+  .hmap-web .hmc-head { margin-bottom: 8px; }
+  /* 장소 사전: 시간 여행 지도 왼쪽 · 설명 오른쪽 */
+  .hmap-web .hpd-tt { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(360px, 0.88fr); column-gap: 28px; align-items: start; }
+  .hmap-web .hpd-tt > * { min-width: 0; }
+  .hmap-web .hpd-tt > .hmap-mapwrap { position: sticky; top: 84px; }
+  .hmap-web .hpd-tt > .hpd-tt__panel { margin-top: 0; }
+  /* 지도 문제·장소 찾기: 지도가 화면을 넘지 않게 가운데 좁은 폭 */
+  .hmap-web .hmq, .hmap-web .hmm { max-width: 600px; margin-inline: auto; }
+  /* 인물 발자취: 왼쪽 지도(따라 내려옴) · 오른쪽 따라가기·목록 */
+  .hmap-web .htr { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(380px, 0.88fr); column-gap: 28px; align-items: start; }
+  .hmap-web .htr > * { grid-column: 2; min-width: 0; }
+  .hmap-web .htr > .htr-eras, .hmap-web .htr > .htr-people, .hmap-web .htr > .htr-head { grid-column: 1 / -1; }
+  .hmap-web .htr > .htr-mapwrap { grid-column: 1; grid-row: 4 / span 20; position: sticky; top: 84px; align-self: start; }
+  .hmap-web .htr > .htr-panel { margin-top: 0; }
+}
+@media (min-width: 1280px) {
+  .hmap-web .hmc-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.hmap-web .hmw-crumbwrap { padding-bottom: 0; }
+.hmap-web .app-screen-d4.lux.hmap { padding-top: 0 !important; }
